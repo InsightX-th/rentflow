@@ -1,0 +1,60 @@
+import { createHash, randomBytes } from "node:crypto";
+import { Injectable } from "@nestjs/common";
+import { Prisma, type User } from "@prisma/client";
+import * as bcrypt from "bcryptjs";
+import { PrismaService } from "../prisma/prisma.service";
+import { isRole } from "./permissions";
+
+export const SESSION_COOKIE = "rentflow_session";
+export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+export const publicUser = {
+  id: true, email: true, name: true, role: true,
+} satisfies Prisma.UserSelect;
+export type PublicUser = Pick<User, keyof typeof publicUser>;
+
+function tokenHash(token: string) {
+  return createHash("sha256").update(token).digest("hex");
+}
+
+@Injectable()
+export class AuthService {
+  private readonly dummyHash = bcrypt.hash(randomBytes(32).toString("hex"), 12);
+
+  constructor(private readonly prisma: PrismaService) {}
+
+  async login(email: string, password: string) {
+    if (Buffer.byteLength(password, "utf8") > 72) return null;
+    const user = await this.prisma.user.findUnique({
+      where: { email: email.trim().toLowerCase() },
+      select: { ...publicUser, passwordHash: true, isActive: true },
+    });
+    const matched = await bcrypt.compare(password, user ? user.passwordHash : await this.dummyHash);
+    if (!matched || !user?.isActive || !isRole(user.role)) return null;
+
+    const token = randomBytes(32).toString("base64url");
+    const now = new Date();
+    await this.prisma.$transaction([
+      this.prisma.session.deleteMany({ where: { userId: user.id, expiresAt: { lte: now } } }),
+      this.prisma.session.create({
+        data: { tokenHash: tokenHash(token), userId: user.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
+      }),
+    ]);
+    const { id, email: address, name, role } = user;
+    return { token, user: { id, email: address, name, role } };
+  }
+
+  async getUser(token: string) {
+    if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
+    const session = await this.prisma.session.findUnique({
+      where: { tokenHash: tokenHash(token) },
+      select: { expiresAt: true, user: { select: { ...publicUser, isActive: true } } },
+    });
+    if (!session || session.expiresAt <= new Date() || !session.user.isActive || !isRole(session.user.role)) return null;
+    const { id, email, name, role } = session.user;
+    return { id, email, name, role };
+  }
+
+  async logout(token: string) {
+    await this.prisma.session.deleteMany({ where: { tokenHash: tokenHash(token) } });
+  }
+}

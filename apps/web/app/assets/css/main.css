@@ -1,0 +1,178 @@
+@import "tailwindcss";
+@import "@nuxt/ui";
+
+/* ───────────────────────────────────────────────────────────
+   RentFlow design tokens (new design)
+   Nuxt UI v4 resolves every component and semantic utility
+   through the --ui-* variables below, so overriding them here
+   restyles the whole app consistently in light and dark mode.
+   ─────────────────────────────────────────────────────────── */
+
+@theme {
+  --font-sans: "Inter", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  /* Primary — indigo */
+  --ui-color-primary-50: #eef2ff;
+  --ui-color-primary-100: #e0e7ff;
+  --ui-color-primary-200: #c7d2fe;
+  --ui-color-primary-300: #a5b4fc;
+  --ui-color-primary-400: #818cf8;
+  --ui-color-primary-500: #6366f1;
+  --ui-color-primary-600: #4f46e5;
+  --ui-color-primary-700: #4338ca;
+  --ui-color-primary-800: #3730a3;
+  --ui-color-primary-900: #312e81;
+  --ui-color-primary-950: #1e1b4b;
+  --ui-primary: var(--ui-color-primary-600);
+
+  /* Success — green */
+  --ui-color-success-50: #f0fdf4;
+  --ui-color-success-100: #dcfce7;
+  --ui-color-success-200: #bbf7d0;
+  --ui-color-success-300: #86efac;
+  --ui-color-success-400: #4ade80;
+  --ui-color-success-500: #22c55e;
+  --ui-color-success-600: #16a34a;
+  --ui-color-success-700: #15803d;
+  --ui-color-success-800: #166534;
+  --ui-color-success-900: #14532d;
+  --ui-color-success-950: #052e16;
+  --ui-success: var(--ui-color-success-600);
+
+  /* Warning — amber */
+  --ui-color-warning-50: #fffbeb;
+  --ui-color-warning-100: #fef3c7;
+  --ui-color-warning-200: #fde68a;
+  --ui-color-warning-300: #fcd34d;
+  --ui-color-warning-400: #fbbf24;
+  --ui-color-warning-500: #f59e0b;
+  --ui-color-warning-600: #d97706;
+  --ui-color-warning-700: #b45309;
+  --ui-color-warning-800: #92400e;
+  --ui-color-warning-900: #78350f;
+  --ui-color-warning-950: #451a03;
+  --ui-warning: var(--ui-color-warning-600);
+
+  /* Error — red */
+  --ui-color-error-50: #fef2f2;
+  --ui-color-error-100: #fee2e2;
+  --ui-color-error-200: #fecaca;
+  --ui-color-error-300: #fca5a5;
+  --ui-color-error-400: #f87171;
+  --ui-color-error-500: #ef4444;
+  --ui-color-error-600: #dc2626;
+  --ui-color-error-700: #b91c1c;
+  --ui-color-error-800: #991b1b;
+  --ui-color-error-900: #7f1d1d;
+  --ui-color-error-950: #450a0a;
+  --ui-error: var(--ui-color-error-600);
+
+  /* Info — sky */
+  --ui-color-info-50: #f0f9ff;
+  --ui-color-info-100: #e0f2fe;
+  --ui-color-info-200: #bae6fd;
+  --ui-color-info-300: #7dd3fc;
+  --ui-color-info-400: #38bdf8;
+  --ui-color-info-500: #0ea5e9;
+  --ui-color-info-600: #0284c7;
+  --ui-color-info-700: #0369a1;
+  --ui-color-info-800: #075985;
+  --ui-color-info-900: #0c4a6e;
+  --ui-color-info-950: #082f49;
+  --ui-info: var(--ui-color-info-600);
+
+  /* Secondary — slate */
+  --ui-secondary: #64748b;
+
+  /* Semantic surfaces & text (light) */
+  --ui-bg: #f6f7fa;
+  --ui-bg-muted: #eef0f4;
+  --ui-bg-elevated: #ffffff;
+  --ui-bg-accented: #e9ebf1;
+  --ui-bg-inverted: #101828;
+
+  --ui-text: #101828;
+  --ui-text-toned: #364153;
+  --ui-text-muted: #6a7282;
+  --ui-text-dimmed: #98a2b3;
+  --ui-text-highlighted: #000000;
+  --ui-text-inverted: #ffffff;
+
+  --ui-border: #e6e8ee;
+  --ui-border-muted: #eceef3;
+  --ui-border-accented: #d3d7e0;
+  --ui-border-inverted: #101828;
+
+  color-scheme: light;
+}
+
+.dark {
+  --ui-primary: var(--ui-color-primary-400);
+
+  --ui-bg: #0a0c12;
+  --ui-bg-muted: #11141c;
+  --ui-bg-elevated: #151924;
+  --ui-bg-accented: #1d2331;
+  --ui-bg-inverted: #e6e9f0;
+
+  --ui-text: #e6e9f0;
+  --ui-text-toned: #b3bac9;
+  --ui-text-muted: #8a93a6;
+  --ui-text-dimmed: #5b6476;
+  --ui-text-highlighted: #ffffff;
+  --ui-text-inverted: #0a0c12;
+
+  --ui-border: #232937;
+  --ui-border-muted: #1b212e;
+  --ui-border-accented: #313a4d;
+  --ui-border-inverted: #e6e9f0;
+
+  color-scheme: dark;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    text-rendering: optimizeLegibility;
+  }
+
+  /* Thai glyphs fall back to Noto Sans Thai (Inter has no Thai coverage). */
+  :lang(th) {
+    font-family: "Noto Sans Thai", "Inter", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--ui-border-accented);
+    border-radius: 9999px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}
+
+/* Utility: soft status pill used across tables and cards. */
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  border-radius: 9999px;
+  padding: 0.125rem 0.625rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  font-weight: 500;
+  white-space: nowrap;
+}

@@ -1,0 +1,546 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// Users & Auth
+// ─────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  name         String
+  role         String   // OWNER | PROJECT_MANAGER | SALES | WAREHOUSE | TECHNICIAN | FINANCE | CREW
+  phone        String?
+  avatarUrl    String?
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  projectsAsManager Project[]   @relation("ProjectManager")
+  timeLogs          TimeLog[]
+  activityLogs      ActivityLog[]
+  assignments       Assignment[]
+  sessions          Session[]
+  createdTasks      Task[] @relation("TaskCreator")
+  assignedTasks     Task[] @relation("TaskAssignee")
+
+  @@map("users")
+}
+
+model Session {
+  tokenHash String   @id
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ─────────────────────────────────────────────
+// Customers & Suppliers (CRM)
+// ─────────────────────────────────────────────
+
+model Customer {
+  id        String   @id @default(cuid())
+  name      String
+  type      String   @default("COMPANY") // COMPANY | PERSON
+  taxId     String?
+  contact   String?
+  email     String?
+  phone     String?
+  address   String?
+  province  String?
+  group     String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  projects  Project[]
+  invoices  Invoice[]
+  quotations Quotation[]
+
+  @@map("customers")
+}
+
+model Supplier {
+  id        String   @id @default(cuid())
+  name      String
+  contact   String?
+  email     String?
+  phone     String?
+  address   String?
+  notes     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  equipment Equipment[]
+  subrentals Subrental[]
+
+  @@map("suppliers")
+}
+
+// ─────────────────────────────────────────────
+// Equipment Catalog & Inventory
+// ─────────────────────────────────────────────
+
+model Category {
+  id       String  @id @default(cuid())
+  name     String
+  slug     String  @unique
+  icon     String?
+  parentId String?
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children Category[] @relation("CategoryTree")
+
+  equipment Equipment[]
+
+  @@map("categories")
+}
+
+model Equipment {
+  id          String  @id @default(cuid())
+  sku         String  @unique
+  name        String
+  brand       String
+  model       String
+  category    String // e.g. LINE_ARRAY, SUBWOOFER, MOVING_HEAD, LED_WALL, MIXER, MIC
+  description String?
+  spec        Json? // technical specs
+  dailyRate   Decimal @db.Decimal(10, 2)
+  weeklyRate  Decimal? @db.Decimal(10, 2)
+  monthlyRate Decimal? @db.Decimal(10, 2)
+  replacementValue Decimal? @db.Decimal(10, 2)
+  imageUrl    String?
+  totalQty    Int     @default(0)
+  availableQty Int    @default(0)
+  status      String  @default("AVAILABLE") // AVAILABLE | RESERVED | OUT | MAINTENANCE | RETIRED
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  categoryId  String?
+  categoryRef Category? @relation(fields: [categoryId], references: [id])
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  units       EquipmentUnit[]
+  reservations Reservation[]
+  maintenanceLogs MaintenanceLog[]
+  inspections  Inspection[]
+  kitItems     EquipmentKitItem[]
+
+  @@map("equipment")
+}
+
+model EquipmentUnit {
+  id          String  @id @default(cuid())
+  serialNumber String @unique
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  status      String  @default("AVAILABLE") // AVAILABLE | RESERVED | OUT | MAINTENANCE | RETIRED
+  warehouseId String?
+  warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
+  qrCode      String?
+  rfidTag     String?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reservations ReservationUnit[]
+  maintenanceLogs MaintenanceLog[]
+
+  @@map("equipment_units")
+}
+
+model Warehouse {
+  id        String  @id @default(cuid())
+  name      String
+  code      String  @unique
+  location  String?
+  isActive  Boolean @default(true)
+
+  units     EquipmentUnit[]
+  stockMoves StockMove[]
+
+  @@map("warehouses")
+}
+
+model StockMove {
+  id          String   @id @default(cuid())
+  type        String // IN | OUT | TRANSFER | ADJUST
+  equipmentId String
+  unitId      String?
+  warehouseId String
+  warehouse   Warehouse @relation(fields: [warehouseId], references: [id])
+  qty         Int      @default(1)
+  projectId   String?
+  reference   String?
+  notes       String?
+  createdBy   String?
+  createdAt   DateTime @default(now())
+
+  @@map("stock_moves")
+}
+
+// ─────────────────────────────────────────────
+// Projects, Quotations, Contracts, Bookings
+// ─────────────────────────────────────────────
+
+model Project {
+  id          String   @id @default(cuid())
+  code        String   @unique // PRJ-2026-0001
+  name        String
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  managerId   String?
+  manager     User?    @relation("ProjectManager", fields: [managerId], references: [id])
+  venue       String?
+  province    String?
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("DRAFT") // DRAFT | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED
+  budget      Decimal? @db.Decimal(12, 2)
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  reservations Reservation[]
+  quotations   Quotation[]
+  contracts    Contract[]
+  invoices     Invoice[]
+  assignments  Assignment[]
+  timeLogs     TimeLog[]
+
+  @@map("projects")
+}
+
+model Quotation {
+  id          String   @id @default(cuid())
+  number      String   @unique // QT-2026-0001
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  title       String
+  status      String   @default("DRAFT") // DRAFT | SENT | ACCEPTED | REJECTED | EXPIRED
+  total       Decimal  @db.Decimal(12, 2)
+  validUntil  DateTime?
+  items       Json? // line items
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("quotations")
+}
+
+model Contract {
+  id          String   @id @default(cuid())
+  number      String   @unique // CT-2026-0001
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  title       String
+  status      String   @default("DRAFT") // DRAFT | ACTIVE | COMPLETED | TERMINATED
+  startDate   DateTime
+  endDate     DateTime
+  total       Decimal  @db.Decimal(12, 2)
+  terms       String?
+  fileUrl     String?
+  deposit     Decimal  @default(0) @db.Decimal(12, 2)
+  securityDeposit Decimal @default(0) @db.Decimal(12, 2)
+  acceptedBy  String?
+  acceptedAt  DateTime?
+  acceptanceRecordedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("contracts")
+}
+
+model Reservation {
+  id          String   @id @default(cuid())
+  projectId   String
+  project     Project  @relation(fields: [projectId], references: [id])
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  qty         Int      @default(1)
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("RESERVED") // RESERVED | OUT | RETURNED | CANCELLED
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  units       ReservationUnit[]
+
+  @@index([equipmentId, startDate, endDate])
+  @@map("reservations")
+}
+
+model ReservationUnit {
+  id            String   @id @default(cuid())
+  reservationId String
+  reservation   Reservation @relation(fields: [reservationId], references: [id])
+  unitId        String
+  unit          EquipmentUnit @relation(fields: [unitId], references: [id])
+  outAt         DateTime?
+  returnedAt    DateTime?
+  conditionOut  String?
+  conditionIn   String?
+
+  @@map("reservation_units")
+}
+
+// ─────────────────────────────────────────────
+// Maintenance & Inspection
+// ─────────────────────────────────────────────
+
+model MaintenanceLog {
+  id          String   @id @default(cuid())
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  unitId      String?
+  unit        EquipmentUnit? @relation(fields: [unitId], references: [id])
+  type        String // PREVENTIVE | REPAIR | CALIBRATION
+  status      String   @default("OPEN") // OPEN | IN_PROGRESS | DONE
+  description String
+  reportedBy  String?
+  assignedTo  String?
+  cost        Decimal? @db.Decimal(10, 2)
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("maintenance_logs")
+}
+
+model Inspection {
+  id          String   @id @default(cuid())
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  unitId      String?
+  type        String // OUT | IN | PERIODIC
+  result      String   @default("PASS") // PASS | FAIL | NOTE
+  checklist   Json?
+  inspectedBy String?
+  notes       String?
+  createdAt   DateTime @default(now())
+
+  @@map("inspections")
+}
+
+// ─────────────────────────────────────────────
+// Resources: Team, Transport, Time
+// ─────────────────────────────────────────────
+
+model Assignment {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      String? // CREW | DRIVER | TECHNICIAN
+  startDate DateTime
+  endDate   DateTime
+  notes     String?
+
+  @@map("assignments")
+}
+
+model Vehicle {
+  id        String  @id @default(cuid())
+  plate     String  @unique
+  name      String
+  type      String  @default("TRUCK")
+  capacity  String?
+  driverId  String?
+  isActive  Boolean @default(true)
+
+  trips     TransportTrip[]
+
+  @@map("vehicles")
+}
+
+model TransportTrip {
+  id        String   @id @default(cuid())
+  vehicleId String
+  vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  projectId String?
+  type      String // DELIVERY | RETURN
+  scheduledAt DateTime
+  from      String
+  to        String
+  status    String   @default("SCHEDULED") // SCHEDULED | IN_PROGRESS | DONE | CANCELLED
+  notes     String?
+
+  @@map("transport_trips")
+}
+
+model TimeLog {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id])
+  clockIn   DateTime
+  clockOut  DateTime?
+  notes     String?
+
+  @@map("time_logs")
+}
+
+// ─────────────────────────────────────────────
+// Finance: Invoices & Payments
+// ─────────────────────────────────────────────
+
+model Invoice {
+  id          String   @id @default(cuid())
+  number      String   @unique // INV-2026-0001
+  projectId   String?
+  project     Project? @relation(fields: [projectId], references: [id])
+  customerId  String
+  customer    Customer @relation(fields: [customerId], references: [id])
+  status      String   @default("DRAFT") // DRAFT | SENT | PARTIAL | PAID | OVERDUE | CANCELLED
+  issueDate   DateTime @default(now())
+  dueDate     DateTime
+  subtotal    Decimal  @db.Decimal(12, 2)
+  vat         Decimal  @db.Decimal(10, 2)
+  total       Decimal  @db.Decimal(12, 2)
+  paid        Decimal  @db.Decimal(12, 2) @default(0)
+  items       Json?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  payments    Payment[]
+
+  @@map("invoices")
+}
+
+model Payment {
+  id        String   @id @default(cuid())
+  invoiceId String
+  invoice   Invoice  @relation(fields: [invoiceId], references: [id])
+  amount    Decimal  @db.Decimal(12, 2)
+  method    String   @default("TRANSFER") // TRANSFER | CASH | CARD | QR
+  reference String?
+  paidAt    DateTime @default(now())
+  notes     String?
+
+  @@map("payments")
+}
+
+// ─────────────────────────────────────────────
+// Subrental
+// ─────────────────────────────────────────────
+
+model Subrental {
+  id          String   @id @default(cuid())
+  supplierId  String?
+  supplier    Supplier? @relation(fields: [supplierId], references: [id])
+  equipmentName String
+  qty         Int      @default(1)
+  rate        Decimal  @db.Decimal(10, 2)
+  startDate   DateTime
+  endDate     DateTime
+  projectId   String?
+  status      String   @default("ACTIVE")
+  notes       String?
+
+  @@map("subrentals")
+}
+
+// ─────────────────────────────────────────────
+// System: Documents & Activity
+// ─────────────────────────────────────────────
+
+model Document {
+  id        String   @id @default(cuid())
+  name      String
+  type      String // CONTRACT | QUOTATION | INVOICE | INSPECTION | OTHER
+  fileUrl   String
+  mimeType  String?
+  size      Int?
+  projectId String?
+  uploadedBy String?
+  createdAt DateTime @default(now())
+
+  @@map("documents")
+}
+
+model ActivityLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  entity    String?
+  entityId  String?
+  detail    Json?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+model Task {
+  id          String    @id @default(cuid())
+  title       String
+  description String?
+  status      String    @default("OPEN")
+  dueAt       DateTime?
+  createdById String
+  assigneeId  String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  createdBy   User      @relation("TaskCreator", fields: [createdById], references: [id])
+  assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
+
+  @@index([createdById, status])
+  @@index([assigneeId, status])
+  @@map("tasks")
+}
+
+model BookingRequest {
+  id          String   @id @default(cuid())
+  name        String
+  email       String
+  phone       String?
+  description String
+  startDate   DateTime
+  endDate     DateTime
+  status      String   @default("NEW")
+  createdAt   DateTime @default(now())
+
+  @@index([status, createdAt])
+  @@map("booking_requests")
+}
+
+model EquipmentKit {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  description String?
+  items       EquipmentKitItem[]
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("equipment_kits")
+}
+
+model EquipmentKitItem {
+  kitId       String
+  kit         EquipmentKit @relation(fields: [kitId], references: [id], onDelete: Cascade)
+  equipmentId String
+  equipment    Equipment @relation(fields: [equipmentId], references: [id], onDelete: Restrict)
+  quantity     Int
+
+  @@id([kitId, equipmentId])
+  @@index([equipmentId])
+  @@map("equipment_kit_items")
+}

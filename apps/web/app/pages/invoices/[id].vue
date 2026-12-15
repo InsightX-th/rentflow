@@ -1,0 +1,289 @@
+<script setup lang="ts">
+import { z } from "zod";
+import type { InvoiceDetail } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate, formatDateTime } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+const route = useRoute();
+
+const canWrite = computed(() => can("invoices", "write"));
+const id = computed(() => String(route.params.id ?? ""));
+
+const {
+  data: invoice,
+  pending,
+  error,
+  refresh,
+} = await useFetch<InvoiceDetail>(() => `/api/proxy/invoices/${id.value}`);
+
+watch(id, () => refresh());
+
+const outstanding = computed(() => {
+  if (!invoice.value) return 0;
+  return Number(invoice.value.total) - Number(invoice.value.paid);
+});
+
+const canAcceptPayment = computed(() =>
+  invoice.value ? ["SENT", "PARTIAL", "OVERDUE"].includes(invoice.value.status) : false,
+);
+
+function errorMessage(err: unknown): string {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+}
+
+// ── Send (DRAFT → SENT) ──────────────────────────────────────
+const sending = ref(false);
+
+async function sendInvoice() {
+  if (!invoice.value) return;
+  sending.value = true;
+  try {
+    await api.updateInvoice(invoice.value.id, { status: "SENT" });
+    toast.add({ title: t("invoices.saved"), color: "success", icon: "solar:check-circle-linear" });
+    await refresh();
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    sending.value = false;
+  }
+}
+
+// ── Payment modal ────────────────────────────────────────────
+const payOpen = ref(false);
+const payForm = reactive({
+  amount: "",
+  method: "TRANSFER",
+  reference: "",
+  paidAt: "",
+  notes: "",
+});
+
+const methodOptions = ["TRANSFER", "CASH", "CARD", "QR"].map((m) => ({
+  label: t(`invoices.${m}`),
+  value: m,
+}));
+
+const paySchema = z.object({
+  amount: z.string().min(1, t("common.required")),
+});
+
+function openPay() {
+  Object.assign(payForm, {
+    amount: outstanding.value > 0 ? String(outstanding.value) : "",
+    method: "TRANSFER",
+    reference: "",
+    paidAt: new Date().toISOString().slice(0, 10),
+    notes: "",
+  });
+  payError.value = "";
+  payOpen.value = true;
+}
+
+const savingPay = ref(false);
+const payError = ref("");
+
+async function onSubmitPay() {
+  if (!invoice.value) return;
+  payError.value = "";
+  const amount = Number(payForm.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    payError.value = t("common.required");
+    return;
+  }
+  if (amount > outstanding.value) {
+    payError.value = t("invoices.overpay");
+    return;
+  }
+  savingPay.value = true;
+  try {
+    const body: Record<string, unknown> = { amount };
+    if (payForm.method) body.method = payForm.method;
+    if (payForm.reference.trim()) body.reference = payForm.reference.trim();
+    if (payForm.paidAt) body.paidAt = payForm.paidAt;
+    if (payForm.notes.trim()) body.notes = payForm.notes.trim();
+
+    await api.addPayment(invoice.value.id, body);
+    toast.add({ title: t("invoices.paymentSaved"), color: "success", icon: "solar:check-circle-linear" });
+    payOpen.value = false;
+    await refresh();
+  } catch (err) {
+    payError.value = errorMessage(err);
+  } finally {
+    savingPay.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-6">
+    <PageHeader :title="invoice?.number || t('common.loading')" :subtitle="invoice?.customer?.name">
+      <template #actions>
+        <StatusBadge v-if="invoice" :status="invoice.status" kind="invoice" />
+        <UButton
+          v-if="canWrite && invoice?.status === 'DRAFT'"
+          color="primary"
+          icon="solar:airplane-linear"
+          :loading="sending"
+          @click="sendInvoice"
+        >
+          {{ t("invoiceStatus.SENT") }}
+        </UButton>
+        <UButton
+          v-if="canWrite && canAcceptPayment"
+          color="primary"
+          icon="solar:wallet-linear"
+          @click="openPay"
+        >
+          {{ t("invoices.addPayment") }}
+        </UButton>
+      </template>
+    </PageHeader>
+
+    <UButton variant="link" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/invoices')">
+      {{ t("common.back") }}
+    </UButton>
+
+    <ErrorState v-if="error" :message="String(error)" @retry="refresh" />
+
+    <div v-else-if="pending && !invoice" class="space-y-4">
+      <USkeleton class="h-40 w-full rounded-2xl" />
+      <USkeleton class="h-64 w-full rounded-2xl" />
+    </div>
+
+    <template v-else-if="invoice">
+      <!-- ── Summary ─────────────────────────────────────── -->
+      <section class="rounded-2xl border border-default bg-elevated p-5">
+        <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div>
+            <dt class="text-xs text-muted">{{ t("invoices.customer") }}</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default">{{ invoice.customer?.name ?? "—" }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">{{ t("invoices.project") }}</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default">
+              <NuxtLink
+                v-if="invoice.project"
+                :to="`/projects/${invoice.project.id}`"
+                class="text-primary hover:underline"
+              >
+                {{ invoice.project.code }} — {{ invoice.project.name }}
+              </NuxtLink>
+              <span v-else>—</span>
+            </dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">{{ t("common.status") }}</dt>
+            <dd class="mt-0.5"><StatusBadge :status="invoice.status" kind="invoice" /></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">{{ t("invoices.issueDate") }}</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatDate(invoice.issueDate) }}</dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">{{ t("invoices.dueDate") }}</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatDate(invoice.dueDate) }}</dd>
+          </div>
+        </dl>
+
+        <div class="mt-5 grid gap-3 border-t border-default pt-5 sm:grid-cols-4">
+          <div class="rounded-xl bg-muted px-4 py-3">
+            <p class="text-xs text-muted">{{ t("invoices.subtotal") }}</p>
+            <p class="mt-1 text-sm font-semibold text-default tabular-nums">{{ formatMoney(invoice.subtotal) }}</p>
+          </div>
+          <div class="rounded-xl bg-muted px-4 py-3">
+            <p class="text-xs text-muted">{{ t("invoices.vat") }}</p>
+            <p class="mt-1 text-sm font-semibold text-default tabular-nums">{{ formatMoney(invoice.vat) }}</p>
+          </div>
+          <div class="rounded-xl bg-muted px-4 py-3">
+            <p class="text-xs text-muted">{{ t("invoices.total") }}</p>
+            <p class="mt-1 text-sm font-semibold text-default tabular-nums">{{ formatMoney(invoice.total) }}</p>
+          </div>
+          <div class="rounded-xl bg-primary-soft px-4 py-3">
+            <p class="text-xs text-primary">{{ t("invoices.outstanding") }}</p>
+            <p class="mt-1 text-sm font-bold text-primary tabular-nums">{{ formatMoney(outstanding) }}</p>
+          </div>
+        </div>
+
+        <div v-if="invoice.notes" class="mt-4 border-t border-default pt-4">
+          <p class="text-xs text-muted">{{ t("invoices.notes") }}</p>
+          <p class="mt-1 whitespace-pre-line text-sm text-toned">{{ invoice.notes }}</p>
+        </div>
+      </section>
+
+      <!-- ── Payments ────────────────────────────────────── -->
+      <section class="rounded-2xl border border-default bg-elevated p-5">
+        <h2 class="mb-4 text-sm font-semibold text-default">
+          {{ t("invoices.payments") }}
+          <span class="ml-1 text-muted">({{ invoice.payments?.length ?? 0 }})</span>
+        </h2>
+        <EmptyState v-if="!invoice.payments?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
+        <div v-else class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead>
+              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <th class="px-3 py-2 font-medium">{{ t("invoices.amount") }}</th>
+                <th class="px-3 py-2 font-medium">{{ t("invoices.method") }}</th>
+                <th class="px-3 py-2 font-medium">{{ t("invoices.reference") }}</th>
+                <th class="px-3 py-2 font-medium">{{ t("invoices.paidAt") }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-default">
+              <tr v-for="pay in invoice.payments" :key="pay.id">
+                <td class="px-3 py-2.5 font-semibold text-default tabular-nums">{{ formatMoney(pay.amount) }}</td>
+                <td class="px-3 py-2.5 text-toned">{{ t(`invoices.${pay.method}`) }}</td>
+                <td class="px-3 py-2.5 text-xs text-muted">{{ pay.reference || "—" }}</td>
+                <td class="px-3 py-2.5 text-xs text-muted tabular-nums">{{ formatDateTime(pay.paidAt) }}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </template>
+
+    <!-- ── Payment modal ─────────────────────────────────── -->
+    <UModal v-model:open="payOpen" :title="t('invoices.addPayment')">
+      <template #body>
+        <UForm :state="payForm" :schema="paySchema" class="space-y-4" @submit="onSubmitPay">
+          <UAlert v-if="payError" :title="payError" color="error" variant="subtle" icon="solar:danger-triangle-linear" />
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="t('invoices.amount')" name="amount" required :hint="`${t('invoices.remaining')}: ${formatMoney(outstanding)}`">
+              <UInput v-model="payForm.amount" type="number" min="0" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('invoices.method')" name="method">
+              <USelect v-model="payForm.method" :items="methodOptions" class="w-full" />
+            </UFormField>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="t('invoices.reference')" name="reference">
+              <UInput v-model="payForm.reference" class="w-full" />
+            </UFormField>
+            <UFormField :label="t('invoices.paidAt')" name="paidAt">
+              <UInput v-model="payForm.paidAt" type="date" class="w-full" />
+            </UFormField>
+          </div>
+
+          <UFormField :label="t('invoices.notes')" name="notes">
+            <UTextarea v-model="payForm.notes" :rows="2" class="w-full" />
+          </UFormField>
+
+          <div class="flex justify-end gap-2">
+            <UButton variant="outline" color="neutral" @click="payOpen = false">
+              {{ t("common.cancel") }}
+            </UButton>
+            <UButton type="submit" color="primary" :loading="savingPay">
+              {{ t("common.save") }}
+            </UButton>
+          </div>
+        </UForm>
+      </template>
+    </UModal>
+  </div>
+</template>

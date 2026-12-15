@@ -1,0 +1,45 @@
+import { Module } from "@nestjs/common";
+import { ConfigModule } from "@nestjs/config";
+import { APP_GUARD } from "@nestjs/core";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { PrismaModule } from "./prisma/prisma.module";
+import { AuthModule } from "./auth/auth.module";
+import { SessionGuard } from "./auth/session.guard";
+import { UsersModule } from "./users/users.module";
+import { EquipmentModule } from "./equipment/equipment.module";
+import { ProjectsModule } from "./projects/projects.module";
+import { InventoryModule } from "./inventory/inventory.module";
+import { InvoicesModule } from "./invoices/invoices.module";
+import { DashboardModule } from "./dashboard/dashboard.module";
+import { CustomersModule } from "./customers/customers.module";
+import { RentalsModule } from "./rentals/rentals.module";
+import { OperationsModule } from "./operations/operations.module";
+
+@Module({
+  imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
+    PrismaModule,
+    AuthModule,
+    UsersModule,
+    EquipmentModule,
+    ProjectsModule,
+    InventoryModule,
+    InvoicesModule,
+    DashboardModule,
+    CustomersModule,
+    RentalsModule,
+    OperationsModule,
+  ],
+  providers: [
+    {
+      provide: APP_GUARD,
+      useClass: ThrottlerGuard,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: SessionGuard,
+    },
+  ],
+})
+export class AppModule {}

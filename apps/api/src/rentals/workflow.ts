@@ -1,0 +1,115 @@
+import {
+  applyDecorators, ArgumentsHost, BadRequestException, Catch, ConflictException,
+  ExceptionFilter, NotFoundException,
+} from "@nestjs/common";
+import { Prisma } from "@prisma/client";
+import { IsDefined, IsISO8601, IsObject, IsString, Matches, MaxLength, ValidateBy, ValidateIf, ValidateNested } from "class-validator";
+import { Type } from "class-transformer";
+import type { Response } from "express";
+
+export const IfProvided = () => ValidateIf((_object, value: unknown) => value !== undefined);
+export const Text = (max = 200) => applyDecorators(IsString(), Matches(/\S/), MaxLength(max));
+export const DateInput = () => applyDecorators(IsISO8601({ strict: true, strictSeparator: true }),
+  Matches(/^\d{4}-\d{2}-\d{2}(?:T.*(?:Z|[+-]\d\d:\d\d))?$/));
+export function Money(digits = 10) {
+  const format = new RegExp(`^\\d{1,${digits}}(?:\\.\\d{1,2})?$`);
+  return ValidateBy({
+    name: "money",
+    validator: {
+      validate: (value: unknown) =>
+        (typeof value === "string" || typeof value === "number") && format.test(String(value)),
+      defaultMessage: (args) => `${args?.property ?? "value"} must be a non-negative amount with up to two decimal places`,
+    },
+  });
+}
+
+export function jsonValue(value: unknown): value is Prisma.InputJsonValue | null {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+  if (typeof value === "number") return Number.isFinite(value);
+  if (Array.isArray(value)) return value.every(jsonValue);
+  return typeof value === "object" &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null) &&
+    Object.values(value).every(jsonValue);
+}
+
+export const JsonInput = () => ValidateBy({
+  name: "jsonInput",
+  validator: { validate: jsonValue, defaultMessage: (args) => `${args?.property ?? "value"} must be JSON` },
+});
+
+export function prismaJson(value: Prisma.InputJsonValue | null | undefined) {
+  return value === null ? Prisma.DbNull : value;
+}
+
+export function dates(start: string | Date, end: string | Date) {
+  const startDate = new Date(start);
+  const endDate = new Date(end);
+  if (!(startDate < endDate)) throw new BadRequestException("endDate must be after startDate");
+  return { startDate, endDate };
+}
+
+export function required<T>(value: T | undefined | null, field: string): T {
+  if (value === undefined || value === null) throw new BadRequestException(`${field} is required`);
+  return value;
+}
+
+export function paging(page = "1", pageSize = "20") {
+  const parsedPage = Number.parseInt(page, 10);
+  const p = Number.isSafeInteger(parsedPage) ? Math.min(10_000_000, Math.max(1, parsedPage)) : 1;
+  const ps = Math.min(100, Math.max(1, Number.parseInt(pageSize, 10) || 20));
+  return { page: p, pageSize: ps, skip: (p - 1) * ps, take: ps };
+}
+
+// PostgreSQL holds this lock until commit, including across API processes.
+export async function lockRow(tx: Prisma.TransactionClient, table: "equipment" | "projects" | "invoices" | "quotations" | "contracts" | "users", id: string) {
+  const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM ${Prisma.raw(table)} WHERE "id" = ${id} FOR UPDATE`;
+  if (!rows.length) throw new NotFoundException("Record not found");
+}
+
+export async function projectCustomer(tx: Prisma.TransactionClient, projectId: string | null | undefined, customerId: string) {
+  if (!projectId) return;
+  await lockRow(tx, "projects", projectId);
+  const project = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
+  if (project.customerId !== customerId) throw new BadRequestException("Customer must match the project");
+}
+
+@Catch(Prisma.PrismaClientKnownRequestError)
+export class WorkflowErrors implements ExceptionFilter {
+  catch(error: Prisma.PrismaClientKnownRequestError, host: ArgumentsHost) {
+    const response = host.switchToHttp().getResponse<Response>();
+    const conflicts = ["P2002", "P2003", "P2014", "P2034"];
+    if (error.code === "P2025") {
+      response.status(404).json({ statusCode: 404, message: "Record not found" });
+    } else if (conflicts.includes(error.code)) {
+      response.status(409).json({ statusCode: 409, message: "Record already exists, is in use, or conflicts with another update" });
+    } else {
+      response.status(500).json({ statusCode: 500, message: "Internal server error" });
+    }
+  }
+}
+
+export function checkCapacity(peak: number, capacity: number) {
+  if (peak > capacity) throw new ConflictException("Insufficient equipment for this period");
+}
+
+export function referenceId(
+  id: string | null | undefined, relation: ConnectDto | undefined, field: string,
+) {
+  if (id !== undefined && relation !== undefined && id !== relation.connect.id) {
+    throw new BadRequestException(`${field} and connect must match`);
+  }
+  return id === undefined ? relation?.connect.id : id;
+}
+
+class RecordIdDto {
+  @Text() id: string;
+}
+
+export class ConnectDto {
+  @IsDefined() @IsObject() @ValidateNested() @Type(() => RecordIdDto)
+  connect: RecordIdDto;
+}
+
+export const Connect = () => applyDecorators(
+  IfProvided(), IsObject(), ValidateNested(), Type(() => ConnectDto),
+);
