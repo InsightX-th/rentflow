@@ -15,7 +15,7 @@
     <!-- Access denied for roles outside the reports matrix -->
     <div
       v-if="!allowed"
-      class="flex flex-col items-center justify-center rounded-2xl border border-default bg-elevated px-6 py-12 text-center"
+      class="flex flex-col items-center justify-center panel px-6 py-12 text-center"
     >
       <div class="flex h-12 w-12 items-center justify-center rounded-full bg-muted">
         <UIcon name="solar:lock-linear" class="h-6 w-6 text-dimmed" />
@@ -122,7 +122,7 @@
       <RevenueChart />
 
       <!-- Invoice breakdown -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           <h2 class="text-sm font-semibold text-default">
             {{ t("reports.invoiceBreakdown") }}
@@ -139,9 +139,9 @@
           {{ t("reports.noInvoices") }}
         </p>
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack class="stack-table w-full text-sm">
             <thead>
-              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                 <th class="px-3 py-2 font-medium">{{ t("common.status") }}</th>
                 <th class="px-3 py-2 text-right font-medium">{{ t("common.items") }}</th>
                 <th class="px-3 py-2 text-right font-medium">{{ t("common.total") }}</th>
@@ -165,7 +165,7 @@
       </section>
 
       <!-- Upcoming jobs (14 days) -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h2 class="text-sm font-semibold text-default">
             {{ t("reports.upcomingJobs") }}

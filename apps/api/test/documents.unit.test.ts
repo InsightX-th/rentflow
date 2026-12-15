@@ -30,7 +30,7 @@ describe("PDF template", () => {
       issuedAt: evil, validity: { days: 1, expiresAt: evil }, signs: [evil, evil], orderNumber: evil, period: evil, shippingMethod: evil,
       customer: { name: evil, billingName: evil, address: evil, phone: evil, email: evil, taxId: evil },
       items: [{ name: evil, variant: evil, detail: evil, quantity: evil, unitPrice: evil, discount: evil, total: evil }],
-      summary: [{ label: evil, value: evil, note: evil }], netAmount: evil, netText: evil, banks: [{ name: evil, account: evil }],
+      summary: [{ label: evil, value: evil, note: evil }], netAmount: evil, netText: evil, banks: [{ name: evil, account: evil, logo: null }],
       payment: null, notes: [evil], terms: { title: evil, paragraphs: [evil] }, checks: null,
     });
     expect(html).not.toContain("<img");

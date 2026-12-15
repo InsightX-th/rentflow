@@ -1,3 +1,5 @@
+import { maySee, navItemFor } from "~/config/navigation";
+
 /**
  * Global route guard.
  *
@@ -23,4 +25,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (user.value && to.path === "/login") {
     return navigateTo("/dashboard");
   }
+
+  const entry = navItemFor(to.path);
+  if (user.value && entry && !maySee(entry, useCan().can)) return navigateTo("/dashboard");
 });

@@ -14,7 +14,7 @@
     </div>
 
     <!-- Card -->
-    <div class="rounded-2xl border border-default bg-elevated p-6 shadow-sm">
+    <div class="panel p-6 shadow-sm">
       <h2 class="mb-5 text-lg font-semibold text-default">{{ t("auth.signInTitle") }}</h2>
 
       <UAlert
@@ -67,10 +67,9 @@
           block
           color="primary"
           size="xl"
-          class="h-11"
+          class="h-12 justify-center text-base"
           :loading="loading"
           :label="loading ? t('auth.signingIn') : t('auth.signIn')"
-          trailing-icon="solar:arrow-right-linear"
         />
       </UForm>
     </div>
@@ -93,8 +92,8 @@ const router = useRouter();
 const route = useRoute();
 
 const schema = z.object({
-  email: z.string().min(1, t("common.required")).email(),
-  password: z.string().min(1, t("common.required")),
+  email: z.string().min(1, t("validation.email")).email(t("validation.emailFormat")),
+  password: z.string().min(1, t("validation.password")),
 });
 
 const state = reactive({ email: "", password: "" });

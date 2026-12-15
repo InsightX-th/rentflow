@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
+import { seedDemoJobs } from "./seed-demo-jobs";
 
 const prisma = new PrismaClient();
 
@@ -145,6 +146,9 @@ const main = async () => {
     }
   }
   console.log(`✓ ${customers.length} customers`);
+
+  await seedDemoJobs(prisma);
+  console.log("✓ demo jobs");
 
   console.log("Seed complete!");
 };

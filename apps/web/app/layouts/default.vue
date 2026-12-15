@@ -1,179 +1,89 @@
 <template>
-  <div class="flex h-screen overflow-hidden bg-default">
-    <!-- ── Sidebar (desktop) ─────────────────────────────── -->
-    <aside
-      class="hidden w-64 shrink-0 flex-col border-r border-default bg-elevated lg:flex"
-    >
-      <div class="flex h-16 items-center border-b border-default px-4">
-        <AppLogo />
-      </div>
+  <div class="flex h-dvh overflow-hidden bg-shell print:block print:h-auto print:overflow-visible print:bg-white">
+    <a href="#main" class="sr-only z-50 rounded-xl bg-primary px-4 py-2 text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">ข้ามไปเนื้อหา</a>
 
-      <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
-        <div v-for="section in navSections" :key="section.key">
-          <p
-            class="mb-2 px-2.5 text-[13px] font-semibold leading-[18px] uppercase tracking-wider text-muted"
-          >
-            {{ t(section.key) }}
-          </p>
-          <ul class="space-y-0.5">
-            <li v-for="item in section.items" :key="item.to">
-              <NuxtLink
-                :to="item.to"
-                class="group relative flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors"
-                :class="
-                  isActive(item.to)
-                    ? 'bg-primary-soft font-semibold text-primary'
-                    : 'text-toned hover:bg-muted hover:text-default'
-                "
-              >
-                <span
-                  v-if="isActive(item.to)"
-                  class="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-primary"
-                />
-                <UIcon :name="item.icon" class="h-5 w-5 shrink-0" />
-                <span class="truncate">{{ t(item.key) }}</span>
-              </NuxtLink>
-            </li>
-          </ul>
-        </div>
-
-      </nav>
-
-      <div class="border-t border-default p-3">
-        <div class="flex items-center gap-2.5 rounded-xl px-2.5 py-2">
-          <UAvatar
-            :alt="user?.name || ''"
-            size="sm"
-            class="bg-primary-soft font-semibold text-primary"
-          >
-            {{ user?.name?.[0] ?? "?" }}
-          </UAvatar>
-          <div class="min-w-0 flex-1">
-            <p class="truncate text-xs font-semibold text-default">{{ user?.name }}</p>
-            <p class="truncate text-[10px] text-muted">
-              {{ user?.role ? t(`roles.${user.role}`) : "" }}
-            </p>
-          </div>
-        </div>
-      </div>
-    </aside>
-
-    <!-- ── Sidebar (mobile drawer) ───────────────────────── -->
-    <Teleport to="body">
-      <Transition name="fade">
-        <div
-          v-if="mobileOpen"
-          class="fixed inset-0 z-40 lg:hidden"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div class="absolute inset-0 bg-black/40" @click="mobileOpen = false" />
-          <aside
-            class="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col border-r border-default bg-elevated shadow-xl"
-          >
-            <div class="flex h-16 items-center justify-between border-b border-default px-4">
-              <AppLogo />
-              <UButton
-                icon="solar:close-linear"
-                variant="ghost"
-                color="neutral"
-                size="sm"
-                :aria-label="t('common.close')"
-                @click="mobileOpen = false"
-              />
-            </div>
-            <nav class="flex-1 space-y-6 overflow-y-auto px-3 py-5">
-              <div v-for="section in navSections" :key="section.key">
-                <p
-                  class="mb-2 px-2.5 text-[13px] font-semibold leading-[18px] uppercase tracking-wider text-muted"
-                >
-                  {{ t(section.key) }}
-                </p>
-                <ul class="space-y-0.5">
-                  <li v-for="item in section.items" :key="item.to">
-                    <NuxtLink
-                      :to="item.to"
-                      class="flex items-center gap-3 rounded-xl px-2.5 py-2 text-sm transition-colors"
-                      :class="
-                        isActive(item.to)
-                          ? 'bg-primary-soft font-semibold text-primary'
-                          : 'text-toned hover:bg-muted hover:text-default'
-                      "
-                    >
-                      <UIcon :name="item.icon" class="h-5 w-5 shrink-0" />
-                      <span class="truncate">{{ t(item.key) }}</span>
-                    </NuxtLink>
-                  </li>
-                </ul>
-              </div>
-            </nav>
-          </aside>
-        </div>
-      </Transition>
-    </Teleport>
-
-    <!-- ── Main ──────────────────────────────────────────── -->
-    <div class="flex min-w-0 flex-1 flex-col">
-      <header
-        class="flex h-16 shrink-0 items-center gap-2 border-b border-default bg-elevated px-4"
-      >
+    <aside class="hidden shrink-0 flex-col transition-[width] duration-200 lg:flex print:hidden" :class="collapsed ? 'w-[4.5rem]' : 'w-64'">
+      <div class="flex h-16 items-center gap-1 px-3.5" :class="collapsed && 'justify-center'">
+        <AppLogo v-if="!collapsed" class="flex-1" />
         <UButton
-          icon="solar:hamburger-menu-linear"
+          :icon="collapsed ? 'solar:sidebar-minimalistic-bold' : 'solar:sidebar-minimalistic-linear'"
           variant="ghost"
           color="neutral"
-          class="lg:hidden"
-          :aria-label="t('nav.workspace')"
-          @click="mobileOpen = true"
+          size="sm"
+          :aria-label="collapsed ? t('nav.expand') : t('nav.collapse')"
+          :aria-expanded="!collapsed"
+          @click="collapsed = !collapsed"
         />
+      </div>
+      <SideNav :collapsed="collapsed" :badges="badges" />
+    </aside>
 
-        <div class="ml-auto flex items-center gap-1.5">
-          <WorkspaceTools />
-          <LocaleToggle />
-          <ThemeToggle />
-          <span class="mx-1 hidden h-6 w-px bg-default sm:block" />
-          <UserMenu />
-        </div>
+    <USlideover v-model:open="mobileOpen" side="left" :title="t('nav.menu')" :ui="{ content: 'max-w-[19rem] bg-shell', body: 'flex p-0 sm:p-0', header: 'min-h-16' }">
+      <template #title><AppLogo /></template>
+      <template #body><SideNav :badges="badges" class="pt-3" /></template>
+    </USlideover>
+
+    <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-default lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-default print:m-0 print:block print:overflow-visible print:border-0 print:bg-white">
+      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-default px-3 sm:px-4 lg:h-16 print:hidden">
+        <UButton icon="solar:hamburger-menu-linear" variant="ghost" color="neutral" size="lg" class="lg:hidden" :aria-label="t('nav.menu')" @click="mobileOpen = true" />
+        <AppLogo collapsed class="lg:hidden" />
+        <WorkspaceTools class="min-w-0 flex-1" />
+        <UserMenu />
       </header>
 
-      <main class="flex-1 overflow-y-auto">
-        <div class="mx-auto max-w-7xl p-4 md:p-6">
+      <main id="main" ref="main" tabindex="-1" class="flex-1 overflow-y-auto outline-none print:overflow-visible">
+        <div class="mx-auto w-full max-w-(--ui-container) p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-8 print:max-w-none print:p-0">
           <slot />
         </div>
       </main>
+
+      <nav class="grid shrink-0 grid-flow-col auto-cols-fr border-t border-default bg-elevated pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden" aria-label="เมนูลัด">
+        <NuxtLink
+          v-for="entry in shortcuts"
+          :key="entry.to"
+          :to="entry.to"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]"
+          :class="active?.to === entry.to ? 'font-semibold text-primary' : 'text-muted'"
+          :aria-current="active?.to === entry.to ? 'page' : undefined"
+        >
+          <UIcon :name="entry.icon" class="size-6" />
+          {{ entry.label }}
+        </NuxtLink>
+        <button type="button" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted" @click="mobileOpen = true">
+          <UIcon name="solar:hamburger-menu-linear" class="size-6" />
+          {{ t("nav.menu") }}
+        </button>
+      </nav>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { visibleNavigation } from "~/config/navigation";
+import { maySee, navItemFor } from "~/config/navigation";
 
-const { user } = useAuth();
 const { t } = useI18n();
+const { can } = useCan();
 const route = useRoute();
+const request = useRequestFetch();
 
-const navSections = computed(() => visibleNavigation(user.value?.role));
-
+const collapsed = useCookie<boolean>("rentflow_sidebar", { default: () => false, sameSite: "lax" });
 const mobileOpen = ref(false);
+const main = ref<HTMLElement>();
 
-watch(
-  () => route.fullPath,
-  () => {
-    mobileOpen.value = false;
-  },
-);
+await useAsyncData("brand", () => request<{ name: string; logo: string | null }>("/api/proxy/workspace/brand").catch(() => null));
+const { data: badges, refresh } = await useAsyncData("badges", () =>
+  request<Record<string, number>>("/api/proxy/workspace/badges").catch(() => null));
 
-const isActive = (to: string) => {
-  return route.path === to || route.path.startsWith(to + "/");
-};
+watch(() => route.path, () => {
+  mobileOpen.value = false;
+  main.value?.scrollTo({ top: 0 });
+  void refresh();
+});
+
+const active = computed(() => navItemFor(route.path));
+const shortLabels: Record<string, string> = { "/dashboard": "หน้าหลัก", "/projects": "โปรเจกต์", "/scanner": "สแกน", "/tasks": "งาน" };
+const shortcuts = computed(() => Object.entries(shortLabels).flatMap(([path, label]) => {
+  const entry = navItemFor(path);
+  return entry && maySee(entry, can) ? [{ ...entry, label }] : [];
+}));
 </script>
-
-<style scoped>
-.fade-enter-active,
-.fade-leave-active {
-  transition: opacity 0.2s ease;
-}
-.fade-enter-from,
-.fade-leave-to {
-  opacity: 0;
-}
-</style>

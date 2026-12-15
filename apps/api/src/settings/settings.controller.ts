@@ -49,7 +49,7 @@ export class CompanyController {
 
   @Put()
   async save(@Body() { banks, ...body }: CompanyDto, @Req() req: SessionRequest) {
-    const data = { ...body, banks: banks.map(({ name, account }) => ({ name, account })) };
+    const data = { ...body, banks: banks.map(({ name, account, logo }) => ({ name, account, logo: logo ?? null })) };
     const [company] = await this.db.$transaction([
       this.db.companyProfile.upsert({ where: { id: "default" }, create: data, update: data }),
       this.db.activityLog.create({ data: { userId: req.user.id, action: "UPDATE", entity: "company" } }),

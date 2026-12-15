@@ -22,6 +22,12 @@ export interface OperationColumn {
 
 export interface OperationConfig {
   title: string;
+  subtitle?: string;
+  createLabel?: string;
+  /** Page key of the KPI tiles above the table. */
+  kpis?: string;
+  /** Label of the date-range filter; omit when the list has no useful date. */
+  dateFilter?: string;
   resource: string;
   endpoint: string;
   columns: readonly OperationColumn[];
@@ -56,7 +62,7 @@ const dates = [{ key: "startDate", label: "เริ่ม", type: "date" }, { k
 
 export const operations: Record<string, OperationConfig> = {
   tasks: {
-    title: "งานและการแจ้งเตือน", resource: "tasks", endpoint: "tasks", allowDelete: true,
+    dateFilter: "กำหนดส่ง", title: "งานและการแจ้งเตือน", subtitle: "ติดตามงานของทีม และการแจ้งเตือนจากระบบ", createLabel: "งานใหม่", kpis: "tasks", resource: "tasks", endpoint: "tasks", allowDelete: true,
     columns: [{ key: "title", label: "งาน" }, { key: "assignee.name", label: "ผู้รับผิดชอบ" }, { key: "dueAt", label: "กำหนดส่ง", type: "date" }, status],
     fields: [
       text("title", "ชื่องาน", true), note("description", "รายละเอียด"), date("dueAt", "กำหนดส่ง"),
@@ -65,12 +71,12 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   suppliers: {
-    title: "ซัพพลายเออร์", resource: "suppliers", endpoint: "suppliers", allowDelete: true,
+    title: "ซัพพลายเออร์", subtitle: "พันธมิตรเช่าช่วงอุปกรณ์ ผู้ให้บริการ และผู้ขาย", createLabel: "เพิ่มซัพพลายเออร์", kpis: "suppliers", resource: "suppliers", endpoint: "suppliers", allowDelete: true,
     columns: [{ key: "name", label: "ชื่อ" }, { key: "contact", label: "ผู้ติดต่อ" }, { key: "email", label: "อีเมล" }, { key: "phone", label: "โทรศัพท์" }],
     fields: [text("name", "ชื่อ", true), text("contact", "ผู้ติดต่อ"), { key: "email", label: "อีเมล", type: "email" }, text("phone", "โทรศัพท์"), text("address", "ที่อยู่"), note()],
   },
   subrentals: {
-    title: "เช่าช่วง", resource: "subrentals", endpoint: "subrentals",
+    dateFilter: "ช่วงเช่า", title: "เช่าช่วง (Subrental)", subtitle: "เช่าอุปกรณ์จากซัพพลายเออร์เพื่อแก้ปัญหาอุปกรณ์ไม่พอ ติดตามสถานะและต้นทุน", createLabel: "สร้างคำขอเช่าช่วง", kpis: "subrentals", resource: "subrentals", endpoint: "subrentals",
     columns: [{ key: "equipmentName", label: "อุปกรณ์" }, { key: "supplier.name", label: "ซัพพลายเออร์" }, { key: "qty", label: "จำนวน" }, ...dates, status],
     fields: [
       text("equipmentName", "ชื่ออุปกรณ์", true), source("supplierId", "ซัพพลายเออร์", "suppliers"), project,
@@ -79,7 +85,7 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   maintenance: {
-    title: "ซ่อมบำรุง", resource: "maintenance", endpoint: "maintenance",
+    dateFilter: "วันที่แจ้ง", title: "ซ่อมบำรุง", subtitle: "ใบแจ้งซ่อม งานบำรุงรักษาเชิงป้องกัน และค่าใช้จ่าย", createLabel: "แจ้งซ่อม / บำรุงรักษา", kpis: "maintenance", resource: "maintenance", endpoint: "maintenance",
     columns: [{ key: "equipment.name", label: "อุปกรณ์" }, { key: "unit.serialNumber", label: "หมายเลขประจำเครื่อง" }, { key: "description", label: "รายละเอียด" }, status],
     fields: [
       { ...equipment, readonlyOnEdit: true }, { ...unit, readonlyOnEdit: true },
@@ -89,7 +95,7 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   inspections: {
-    title: "ตรวจสภาพ", resource: "inspections", endpoint: "inspections", createOnly: true,
+    dateFilter: "วันที่ตรวจ", title: "ตรวจสภาพอุปกรณ์", subtitle: "ตรวจสภาพหลังรับคืนและก่อนให้เช่า", createLabel: "ตรวจสภาพใหม่", kpis: "inspections", resource: "inspections", endpoint: "inspections", createOnly: true,
     columns: [{ key: "equipment.name", label: "อุปกรณ์" }, { key: "type", label: "ประเภท", type: "status" }, { key: "result", label: "ผลตรวจ", type: "status" }, { key: "notes", label: "หมายเหตุ" }, { key: "createdAt", label: "เวลาตรวจ", type: "date" }],
     fields: [
       equipment, unit, select("type", "ประเภท", choices("OUT", "IN", "PERIODIC")),
@@ -97,7 +103,7 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   crew: {
-    title: "ตารางทีมงาน", resource: "team", endpoint: "team", allowDelete: true,
+    dateFilter: "ช่วงงาน", title: "ตารางทีมงาน", subtitle: "มอบหมายทีมงานเข้าโปรเจกต์ ระบบกันการจองคนซ้อนเวลา", createLabel: "มอบหมายทีมงาน", resource: "team", endpoint: "team", allowDelete: true,
     columns: [{ key: "user.name", label: "ทีมงาน" }, { key: "project.name", label: "โปรเจกต์" }, { key: "role", label: "หน้าที่", type: "status" }, ...dates],
     fields: [
       { ...project, required: true }, source("userId", "สมาชิก", "team/members", true),
@@ -105,7 +111,7 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   transport: {
-    title: "รอบขนส่ง", resource: "transport", endpoint: "transport",
+    dateFilter: "วันนัดหมาย", title: "วางแผนขนส่ง", subtitle: "จัดรถ คนขับ และเที่ยวรับ–ส่งอุปกรณ์", createLabel: "จัดรถขนส่ง", kpis: "transport", resource: "transport", endpoint: "transport",
     columns: [{ key: "vehicle.plate", label: "ทะเบียนรถ" }, { key: "from", label: "ต้นทาง" }, { key: "to", label: "ปลายทาง" }, { key: "scheduledAt", label: "นัดหมาย", type: "date" }, status],
     fields: [
       source("vehicleId", "รถ", "transport/vehicles", true), project, select("type", "ประเภท", choices("DELIVERY", "RETURN")),
@@ -114,16 +120,16 @@ export const operations: Record<string, OperationConfig> = {
     ],
   },
   vehicles: {
-    title: "รถขนส่ง", resource: "transport", endpoint: "transport/vehicles",
+    title: "รถขนส่ง", createLabel: "เพิ่มรถ", resource: "transport", endpoint: "transport/vehicles",
     columns: [{ key: "plate", label: "ทะเบียนรถ" }, { key: "name", label: "ชื่อรถ" }, { key: "type", label: "ประเภท", type: "status" }, { key: "capacity", label: "ความจุ" }],
     fields: [text("plate", "ทะเบียนรถ", true), text("name", "ชื่อรถ", true), select("type", "ประเภท", choices("TRUCK", "VAN", "CAR", "OTHER")), text("capacity", "ความจุ")],
   },
   audit: {
-    title: "ประวัติกิจกรรม", resource: "activity", endpoint: "activity",
+    dateFilter: "วันที่", title: "ประวัติกิจกรรมและบันทึกการตรวจสอบ", subtitle: "บันทึกทุกการเปลี่ยนแปลงข้อมูลในระบบ — ใครทำอะไร เมื่อไร", kpis: "activity", resource: "activity", endpoint: "activity",
     columns: [{ key: "createdAt", label: "เวลา", type: "date" }, { key: "user.name", label: "ผู้ทำรายการ" }, { key: "action", label: "การกระทำ", type: "status" }, { key: "entity", label: "ประเภทข้อมูล", type: "status" }, { key: "entityId", label: "รหัสรายการ" }],
   },
   time: {
-    title: "บันทึกเวลาทำงาน", resource: "time", endpoint: "time",
+    dateFilter: "วันที่เข้างาน", title: "บันทึกเวลาทำงาน", subtitle: "ชั่วโมงทำงานและล่วงเวลาของทีมงาน", kpis: "time", resource: "time", endpoint: "time",
     columns: [{ key: "user.name", label: "ผู้ปฏิบัติงาน" }, { key: "project.name", label: "โปรเจกต์" }, { key: "clockIn", label: "เข้างาน", type: "date" }, { key: "clockOut", label: "ออกงาน", type: "date" }, { key: "notes", label: "หมายเหตุ" }],
   },
 };

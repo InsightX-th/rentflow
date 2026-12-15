@@ -37,6 +37,7 @@
         :placeholder="t('rentals.selectStatus')"
         class="w-full sm:w-44"
       />
+      <DateRangeFilter v-model:from="from" v-model:to="to" label="ช่วงเช่า" @change="page = 1" />
       <UButton
         variant="ghost"
         color="neutral"
@@ -74,11 +75,11 @@
 
     <div v-else-if="data">
       <!-- Desktop table (≥640px) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+      <div class="hidden overflow-hidden panel sm:block">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("rentals.equipment") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("rentals.project") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("common.qty") }}</th>
@@ -109,7 +110,7 @@
                 <p class="text-xs text-muted font-mono">{{ item.project?.code }}</p>
               </td>
               <td class="px-4 py-3 text-toned tabular-nums">{{ item.qty }}</td>
-              <td class="px-4 py-3 text-toned tabular-nums">
+              <td class="px-4 py-3 text-toned tabular-nums sm:whitespace-nowrap">
                 {{ formatDate(item.startDate) }} – {{ formatDate(item.endDate) }}
               </td>
               <td class="px-4 py-3">
@@ -139,7 +140,7 @@
         <div
           v-for="item in data.items"
           :key="item.id"
-          class="rounded-2xl border border-default bg-elevated p-4"
+          class="panel p-4"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -196,10 +197,10 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('rentals.startDate')" name="startDate" required>
-              <UInput v-model="form.startDate" type="date" class="w-full" />
+              <DateField v-model="form.startDate" />
             </UFormField>
             <UFormField :label="t('rentals.endDate')" name="endDate" required>
-              <UInput v-model="form.endDate" type="date" class="w-full" />
+              <DateField v-model="form.endDate" />
             </UFormField>
           </div>
 
@@ -280,7 +281,11 @@ const projectFilter = ref("ALL");
 const equipmentFilter = ref("ALL");
 const statusFilter = ref("ALL");
 
+const from = ref("");
+const to = ref("");
 const query = computed(() => ({
+  from: from.value || undefined,
+  to: to.value || undefined,
   page: page.value,
   pageSize: PAGE_SIZE,
   projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
@@ -340,12 +345,14 @@ const statusFilterOptions = computed(() => [
 
 const hasActiveFilters = computed(
   () =>
-    projectFilter.value !== "ALL" ||
+    from.value !== "" || projectFilter.value !== "ALL" ||
     equipmentFilter.value !== "ALL" ||
     statusFilter.value !== "ALL",
 );
 
 const clearFilters = () => {
+  from.value = "";
+  to.value = "";
   projectFilter.value = "ALL";
   equipmentFilter.value = "ALL";
   statusFilter.value = "ALL";
@@ -364,10 +371,10 @@ const form = reactive({
 });
 
 const schema = z.object({
-  projectId: z.string().min(1, t("common.required")),
-  equipmentId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
+  projectId: z.string().min(1, t("validation.projectId")),
+  equipmentId: z.string().min(1, t("validation.equipmentId")),
+  startDate: z.string().min(1, t("validation.startDate")),
+  endDate: z.string().min(1, t("validation.endDate")),
 });
 
 const availability = ref<number | null>(null);

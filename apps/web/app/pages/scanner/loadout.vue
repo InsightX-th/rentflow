@@ -69,11 +69,11 @@
           icon="solar:check-circle-linear"
         />
 
-        <div v-else class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+        <div v-else class="hidden overflow-hidden panel sm:block">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("planning.equipment") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("planning.project") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("planning.period") }}</th>
@@ -101,7 +101,7 @@
                     <p class="text-toned">{{ rental.project?.name ?? "—" }}</p>
                     <p class="font-mono text-xs text-muted">{{ rental.project?.code }}</p>
                   </td>
-                  <td class="px-4 py-3 tabular-nums text-toned">
+                  <td class="px-4 py-3 tabular-nums text-toned sm:whitespace-nowrap">
                     {{ formatDate(rental.startDate) }} – {{ formatDate(rental.endDate) }}
                   </td>
                   <td class="px-4 py-3 text-right tabular-nums text-toned">{{ rental.qty }}</td>
@@ -143,7 +143,7 @@
           <div
             v-for="rental in pendingData.items"
             :key="rental.id"
-            class="rounded-2xl border border-default bg-elevated p-4"
+            class="panel p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -198,7 +198,7 @@
           icon="solar:box-linear"
         />
 
-        <div v-else class="overflow-hidden rounded-2xl border border-default bg-elevated">
+        <div v-else class="overflow-hidden panel">
           <ul class="divide-y divide-default">
             <li v-for="rental in doneData.items" :key="rental.id">
               <NuxtLink
@@ -340,7 +340,7 @@ const checkoutOpen = ref(false);
 const checkoutTarget = ref<Rental | null>(null);
 const checkoutForm = reactive({ warehouseId: "", notes: "" });
 const checkoutSchema = z.object({
-  warehouseId: z.string().min(1, t("common.required")),
+  warehouseId: z.string().min(1, t("validation.warehouseId")),
 });
 const checkoutError = ref("");
 const checkingOut = ref(false);

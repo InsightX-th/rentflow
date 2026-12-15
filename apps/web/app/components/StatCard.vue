@@ -1,6 +1,6 @@
 <template>
   <div
-    class="rounded-2xl border border-default bg-elevated p-4 transition-colors"
+    class="panel p-4 transition-colors"
     :class="to ? 'hover:border-primary/40' : ''"
   >
     <NuxtLink v-if="to" :to="to" class="block outline-none">

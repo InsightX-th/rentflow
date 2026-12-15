@@ -6,7 +6,7 @@ import { IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min } from "class-va
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { activeWarehouse, equipmentStock, peakBooked, reservationMovePrefix } from "./stock";
-import { checkCapacity, DateInput, dates, lockRow, paging, Text, WorkflowErrors } from "./workflow";
+import { checkCapacity, DateInput, dates, lockRow, paging, Text, WorkflowErrors, dayWindow, overlapping } from "./workflow";
 
 class PeriodDto {
   @Text() equipmentId: string;
@@ -44,6 +44,8 @@ class BookingQuery {
   @IsOptional() @IsIn(["RESERVED", "OUT", "RETURNED", "CANCELLED"]) status?: string;
   @IsOptional() @Text() page?: string;
   @IsOptional() @Text() pageSize?: string;
+  @IsOptional() @Text() from?: string;
+  @IsOptional() @Text() to?: string;
 }
 
 const include = {
@@ -61,7 +63,8 @@ export class RentalsController {
 
   @Get()
   async findAll(@Query() query: BookingQuery) {
-    const { page, pageSize, ...where } = query;
+    const { page, pageSize, from, to, ...filters } = query;
+    const where = { ...filters, ...overlapping(dayWindow(from, to)) };
     const { skip, take, ...pagination } = paging(page, pageSize);
     const [items, total] = await this.prisma.$transaction([
       this.prisma.reservation.findMany({ where, include, skip, take, orderBy: [{ startDate: "desc" }, { id: "asc" }] }),

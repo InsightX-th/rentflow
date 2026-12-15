@@ -16,7 +16,7 @@
       icon="solar:shield-warning-linear"
     />
 
-    <div v-else class="rounded-2xl border border-default bg-elevated p-6">
+    <div v-else class="panel p-6">
       <UForm :state="state" :schema="schema" class="space-y-5" @submit="onSubmit">
         <UAlert v-if="formError" :title="formError" color="error" variant="subtle" icon="solar:danger-triangle-linear" />
 
@@ -50,10 +50,10 @@
 
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField :label="t('projects.startDate')" name="startDate" required>
-            <UInput v-model="state.startDate" type="date" class="w-full" />
+            <DateField v-model="state.startDate" />
           </UFormField>
           <UFormField :label="t('projects.endDate')" name="endDate" required>
-            <UInput v-model="state.endDate" type="date" class="w-full" />
+            <DateField v-model="state.endDate" />
           </UFormField>
         </div>
 
@@ -93,6 +93,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText } from "@rentflow/shared";
 import { z } from "zod";
 import type { Customer, Paginated, Project, User } from "~/types/api";
 
@@ -106,11 +107,11 @@ const canWrite = computed(() => can("projects", "write"));
 const canReadUsers = computed(() => can("users", "read"));
 
 const schema = z.object({
-  code: z.string().min(1, t("common.required")),
-  name: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
+  code: z.string().min(1, t("validation.code")),
+  name: z.string().min(1, t("validation.name")).refine(isCleanText, t("validation.badWords")),
+  customerId: z.string().min(1, t("validation.customerId")),
+  startDate: z.string().min(1, t("validation.startDate")),
+  endDate: z.string().min(1, t("validation.endDate")),
 });
 
 const state = reactive({

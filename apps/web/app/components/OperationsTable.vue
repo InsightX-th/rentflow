@@ -1,40 +1,42 @@
 <template>
-  <section class="space-y-4">
-    <div class="flex flex-wrap items-center justify-between gap-2">
-      <h2 class="text-xl font-semibold">{{ config.title }}</h2>
-      <UButton v-if="canWrite" icon="solar:add-circle-linear" @click="show()">เพิ่มรายการ</UButton>
-    </div>
+  <section class="space-y-5">
+    <PageHeader v-if="!embedded" :title="config.title" :subtitle="config.subtitle">
+      <template #actions>
+        <slot name="actions" />
+        <UButton v-if="canWrite" icon="solar:add-circle-linear" @click="show()">{{ config.createLabel ?? "เพิ่มรายการ" }}</UButton>
+      </template>
+    </PageHeader>
     <UAlert v-if="!canRead" color="warning" title="บัญชีนี้ไม่มีสิทธิ์ดูข้อมูล" />
     <template v-else>
-      <UInput v-model="search" aria-label="ค้นหาในหน้านี้" placeholder="ค้นหาในหน้านี้" class="w-full sm:max-w-xs" />
+      <PageKpis v-if="config.kpis" ref="kpis" :page="config.kpis" />
       <UAlert v-if="error" color="error" title="โหลดข้อมูลไม่สำเร็จ">
         <template #description><UButton size="sm" variant="soft" @click="refresh()">ลองใหม่</UButton></template>
       </UAlert>
-      <p v-else-if="status === 'pending'" role="status">กำลังโหลด…</p>
-      <p v-else-if="!visible.length" class="rounded-lg border border-default p-4 text-muted">ไม่พบรายการ</p>
-      <div v-else class="overflow-hidden rounded-lg border border-default">
-        <div
-          v-for="row in visible"
-          :key="row.id"
-          class="grid gap-3 border-b border-default p-3 last:border-b-0 lg:grid-cols-[1fr_auto]"
-        >
-          <dl class="grid grid-cols-2 gap-3 md:flex md:flex-wrap md:gap-x-8">
-            <div v-for="column in config.columns" :key="column.key" class="min-w-0">
-              <dt class="text-sm text-muted">{{ column.label }}</dt>
-              <dd class="break-words text-sm font-medium">{{ display(getValue(row, column.key), column.type) }}</dd>
-            </div>
-          </dl>
-          <div v-if="canWrite && !config.createOnly" class="flex items-center gap-2">
-            <UButton size="sm" variant="soft" @click="show(row)">แก้ไข</UButton>
-            <UButton v-if="mayRemove(row)" size="sm" variant="ghost" color="error" @click="fault = ''; removing = row">ลบ</UButton>
+      <DataTable v-else :columns="columns" :rows="visible" :loading="status === 'pending'">
+        <template #toolbar>
+          <h2 v-if="embedded" class="mr-2 font-semibold text-highlighted">{{ config.title }}</h2>
+          <UInput v-model="search" icon="solar:magnifier-linear" aria-label="ค้นหาในหน้านี้" placeholder="ค้นหาในหน้านี้…" class="w-full sm:w-64" />
+          <USelect v-if="statusItems" v-model="statusFilter" :items="statusItems" aria-label="สถานะ" class="min-w-36" />
+          <DateRangeFilter v-if="config.dateFilter" v-model:from="from" v-model:to="to" :label="config.dateFilter" @change="page = 1" />
+          <UButton v-if="embedded && canWrite" icon="solar:add-circle-linear" variant="soft" @click="show()">{{ config.createLabel ?? "เพิ่มรายการ" }}</UButton>
+        </template>
+        <template v-for="column in config.columns.filter((item) => item.type === 'status')" :key="column.key" #[`cell-${column.key}`]="{ row }">
+          <UBadge :color="statusTone[String(getValue(row, column.key))] ?? 'neutral'" variant="subtle" class="rounded-full">
+            {{ display(getValue(row, column.key), "status") }}
+          </UBadge>
+        </template>
+        <template v-if="canWrite && !config.createOnly" #actions="{ row }">
+          <UButton variant="ghost" color="neutral" icon="solar:pen-linear" aria-label="แก้ไข" @click="show(row)" />
+          <UButton v-if="mayRemove(row)" variant="ghost" color="error" icon="solar:trash-bin-minimalistic-linear" aria-label="ลบ" @click="fault = ''; removing = row" />
+        </template>
+        <template v-if="page > 1 || rows.length === 50" #footer>
+          <div class="flex items-center justify-end gap-2 border-t border-default pt-3">
+            <UButton variant="soft" color="neutral" :disabled="page === 1 || status === 'pending'" @click="page--">ก่อนหน้า</UButton>
+            <span class="text-sm text-muted tabular-nums">หน้า {{ page }}</span>
+            <UButton variant="soft" color="neutral" :disabled="rows.length < 50 || status === 'pending'" @click="page++">ถัดไป</UButton>
           </div>
-        </div>
-      </div>
-      <div v-if="page > 1 || rows.length === 50" class="flex items-center gap-3">
-        <UButton variant="soft" :disabled="page === 1 || status === 'pending'" @click="page--">ก่อนหน้า</UButton>
-        <span class="text-sm text-muted">หน้า {{ page }}</span>
-        <UButton variant="soft" :disabled="rows.length < 50 || status === 'pending'" @click="page++">ถัดไป</UButton>
-      </div>
+        </template>
+      </DataTable>
     </template>
 
     <UModal v-model:open="open" :title="editing ? 'แก้ไขรายการ' : 'เพิ่มรายการ'">
@@ -59,6 +61,7 @@
               @update:model-value="setField(field, $event === '__none' ? '' : $event)"
             />
             <UTextarea v-else-if="field.type === 'textarea'" v-model="form[field.key]" :disabled="assignedOnly" class="w-full" />
+            <DateField v-else-if="field.type === 'datetime-local' && !assignedOnly" v-model="form[field.key]" time />
             <UInput
               v-else v-model="form[field.key]" :type="field.type ?? 'text'" :step="field.type === 'number' ? 'any' : undefined"
               :disabled="assignedOnly" class="w-full"
@@ -87,15 +90,18 @@
 </template>
 
 <script setup lang="ts">
+import type { DataColumn } from "~/types/table";
 import { operationLabels, type OperationConfig, type OperationField, type OperationOption, type OperationRecord, type OperationValue } from "~/config/operations";
 
-const props = defineProps<{ config: OperationConfig; revision?: number }>();
+const props = defineProps<{ config: OperationConfig; revision?: number; embedded?: boolean }>();
 const { can } = useCan();
 const { user } = useAuth();
 const request = useRequestFetch();
 const canRead = computed(() => can(props.config.resource));
 const canWrite = computed(() => can(props.config.resource, "write") && Boolean(props.config.fields?.length));
 const page = ref(1);
+const from = ref("");
+const to = ref("");
 const route = useRoute();
 const search = ref(typeof route.query.q === "string" ? route.query.q : "");
 watch(() => route.query.q, value => { search.value = typeof value === "string" ? value : ""; });
@@ -110,9 +116,9 @@ const fault = ref("");
 const { data: rows, status, error, refresh } = await useAsyncData(
   `operation-${props.config.endpoint}`,
   () => canRead.value
-    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { page: page.value } })
+    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { page: page.value, from: from.value || undefined, to: to.value || undefined } })
     : Promise.resolve([]),
-  { default: () => [], watch: [page, canRead, () => props.revision] },
+  { default: () => [], watch: [page, from, to, canRead, () => props.revision] },
 );
 
 const getValue = (row: OperationRecord, key: string): unknown => {
@@ -132,11 +138,27 @@ const display = (value: unknown, type?: string) => {
   return type === "status" ? operationLabels[String(value)] ?? String(value) : String(value);
 };
 
+const statusTone: Record<string, "success" | "warning" | "error" | "info" | "neutral" | "primary"> = {
+  OPEN: "warning", IN_PROGRESS: "primary", DONE: "success", ACTIVE: "primary", RETURNED: "success", CANCELLED: "neutral",
+  SCHEDULED: "warning", PASS: "success", FAIL: "error", NOTE: "warning", CREATE: "success", UPDATE: "primary", DELETE: "error",
+};
+const columns = computed<DataColumn<OperationRecord>[]>(() => props.config.columns.map((column) => ({
+  key: column.key, label: column.label, value: (row) => display(getValue(row, column.key), column.type),
+})));
+
+const statusFilter = ref("ALL");
+const statusItems = computed(() => {
+  const options = props.config.fields?.find((field) => field.key === "status")?.options;
+  return options && [{ label: "ทุกสถานะ", value: "ALL" }, ...options];
+});
 const visible = computed(() => {
   const query = search.value.trim().toLocaleLowerCase();
-  return query ? rows.value.filter(row => props.config.columns.some(column =>
-    display(getValue(row, column.key), column.type).toLocaleLowerCase().includes(query))) : rows.value;
+  return rows.value.filter((row) => (statusFilter.value === "ALL" || row.status === statusFilter.value) &&
+    (!query || props.config.columns.some((column) =>
+      display(getValue(row, column.key), column.type).toLocaleLowerCase().includes(query))));
 });
+const kpis = ref<{ refresh: () => Promise<void> }>();
+watch(rows, () => { void kpis.value?.refresh(); });
 
 const managesTasks = computed(() => ["OWNER", "PROJECT_MANAGER"].includes(user.value?.role ?? ""));
 const assignedOnly = computed(() => props.config.resource === "tasks" && Boolean(editing.value) &&
@@ -218,7 +240,7 @@ const save = async () => {
     const body: Record<string, OperationValue> = {};
     for (const field of formFields.value) {
       const value = form[field.key]?.trim();
-      if (field.required && !value) throw { data: { message: `กรุณาระบุ${field.label}` } };
+      if (field.required && !value) throw { data: { message: `กรุณา${field.options || field.source || field.type === "datetime-local" ? "เลือก" : "กรอก"}${field.label}` } };
       body[field.key] = !value ? null : field.type === "number" ? Number(value)
         : field.type === "datetime-local" ? new Date(value).toISOString() : value;
     }

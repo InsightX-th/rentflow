@@ -1,3 +1,9 @@
+ALTER TABLE "quotations"
+    ADD COLUMN "discount" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN "shippingFee" DECIMAL(12,2) NOT NULL DEFAULT 0,
+    ADD COLUMN "depositPercent" INTEGER NOT NULL DEFAULT 0 CHECK ("depositPercent" BETWEEN 0 AND 100),
+    ADD COLUMN "shippingMethod" TEXT;
+
 ALTER TABLE "projects" ADD COLUMN "warehouseStage" TEXT NOT NULL DEFAULT 'BOOKED';
 -- Existing projects start at the stage their reservations already show.
 UPDATE "projects" p SET "warehouseStage" = 'OUT'

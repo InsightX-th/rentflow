@@ -87,11 +87,11 @@
       </EmptyState>
 
       <div v-else-if="quotationData" class="space-y-3">
-        <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+        <div class="hidden overflow-hidden panel sm:block">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("documents.number") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.docTitle") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.project") }}</th>
@@ -131,7 +131,7 @@
                   <td class="px-4 py-3">
                     <StatusBadge :status="q.status" kind="quotation" />
                   </td>
-                  <td class="px-4 py-3 text-xs tabular-nums text-muted">
+                  <td class="px-4 py-3 text-xs tabular-nums text-muted sm:whitespace-nowrap">
                     {{ formatDate(q.updatedAt) }}
                   </td>
                   <td class="px-4 py-3 text-right">
@@ -168,7 +168,7 @@
           <div
             v-for="q in quotationData.items"
             :key="q.id"
-            class="rounded-2xl border border-default bg-elevated p-4"
+            class="panel p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -224,11 +224,11 @@
       </EmptyState>
 
       <div v-else-if="contractData" class="space-y-3">
-        <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+        <div class="hidden overflow-hidden panel sm:block">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("documents.number") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.docTitle") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.project") }}</th>
@@ -265,7 +265,7 @@
                   <td class="px-4 py-3">
                     <StatusBadge :status="c.status" kind="contract" />
                   </td>
-                  <td class="px-4 py-3 text-xs tabular-nums text-muted">
+                  <td class="px-4 py-3 text-xs tabular-nums text-muted sm:whitespace-nowrap">
                     {{ formatDate(c.updatedAt) }}
                   </td>
                   <td class="px-4 py-3 text-right">
@@ -302,7 +302,7 @@
           <div
             v-for="c in contractData.items"
             :key="c.id"
-            class="rounded-2xl border border-default bg-elevated p-4"
+            class="panel p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">
@@ -358,11 +358,11 @@
       </EmptyState>
 
       <div v-else-if="invoiceData" class="space-y-3">
-        <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+        <div class="hidden overflow-hidden panel sm:block">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("documents.number") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.customer") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("documents.project") }}</th>
@@ -400,7 +400,7 @@
                   <td class="px-4 py-3">
                     <StatusBadge :status="inv.status" kind="invoice" />
                   </td>
-                  <td class="px-4 py-3 text-xs tabular-nums text-muted">
+                  <td class="px-4 py-3 text-xs tabular-nums text-muted sm:whitespace-nowrap">
                     {{ formatDate(inv.dueDate) }}
                   </td>
                   <td class="px-4 py-3 text-right">
@@ -427,7 +427,7 @@
           <div
             v-for="inv in invoiceData.items"
             :key="inv.id"
-            class="rounded-2xl border border-default bg-elevated p-4"
+            class="panel p-4"
             @click="navigateTo(`/invoices/${inv.id}`)"
           >
             <div class="flex items-start justify-between gap-3">
@@ -585,8 +585,8 @@ const downloadPdf = (kind: "quotations" | "contracts", id: string) => {
 };
 
 const manageLink = computed(() => {
-  if (tab.value === "quotations") return "/rentals/quotations";
-  if (tab.value === "contracts") return "/rentals/contracts";
+  if (tab.value === "quotations") return "/quotations";
+  if (tab.value === "contracts") return "/contracts";
   return "/invoices";
 });
 

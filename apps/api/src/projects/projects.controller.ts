@@ -22,7 +22,7 @@ import { Prisma } from "@prisma/client";
 
 import { ProjectDto } from "./project.dto";
 import { activeReservations } from "../rentals/stock";
-import { dates, lockRow, referenceId, required, WorkflowErrors } from "../rentals/workflow";
+import { dates, lockRow, referenceId, required, WorkflowErrors, dayWindow, overlapping } from "../rentals/workflow";
 import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 
@@ -66,6 +66,8 @@ export class ProjectsController {
     @Query("status") status?: string,
     @Query("managerId") managerId?: string,
     @Query("warehouseId") warehouseId?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
   ) {
     const where: Prisma.ProjectWhereInput = {};
     if (search) {
@@ -77,6 +79,7 @@ export class ProjectsController {
     }
     if (status) where.status = status;
     if (managerId) where.managerId = managerId;
+    Object.assign(where, overlapping(dayWindow(from, to)));
     if (warehouseId) {
       if (!canAccess(req.user, "/api/inventory", "GET")) throw new ForbiddenException();
       where.reservations = { some: { units: { some: { unit: { warehouseId } } } } };

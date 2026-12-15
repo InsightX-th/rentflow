@@ -1,15 +1,16 @@
-import { Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req, Res, UseFilters } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, ForbiddenException, Get, Param, Patch, Post, Query, Req, Res, UseFilters } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { IsIn, IsOptional, IsString, IsUrl, MaxLength } from "class-validator";
+import { IsIn, IsInt, IsOptional, IsString, IsUrl, Max, MaxLength, Min } from "class-validator";
 import type { Response } from "express";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { contractDocument, quotationDocument } from "../documents/document-data";
+import { quotationAmounts } from "@rentflow/shared";
+import { contractDocument, pricedLines, quotationDocument } from "../documents/document-data";
 import { PdfService } from "./pdf.service";
 import { sendPdf } from "./send-pdf";
 import {
   DateInput, dates, IfProvided, JsonInput, lockRow, Money, paging, prismaJson,
-  projectCustomer, required, Text, WorkflowErrors,
+  projectCustomer, required, Text, WorkflowErrors, dayWindow, overlapping,
 } from "./workflow";
 
 class DocumentDto {
@@ -24,6 +25,10 @@ class QuotationDto extends DocumentDto {
   @IfProvided() @IsIn(["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"]) status?: string;
   @IsOptional() @DateInput() validUntil?: string | null;
   @IfProvided() @JsonInput() items?: Prisma.InputJsonValue | null;
+  @IfProvided() @Money() discount?: number | string;
+  @IfProvided() @Money() shippingFee?: number | string;
+  @IfProvided() @IsInt() @Min(0) @Max(100) depositPercent?: number;
+  @IsOptional() @IsString() @MaxLength(120) shippingMethod?: string | null;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
 }
 
@@ -44,6 +49,18 @@ class ContractAcceptanceDto {
 
 const quotationFields = ({ items, validUntil, ...fields }: QuotationDto) => {
   return { ...fields, items: prismaJson(items), validUntil: validUntil ? new Date(validUntil) : validUntil };
+};
+
+/** The API works out the total itself whenever the lines are priced; a total sent by the client is only a fallback. */
+const quotationTotal = (quotation: { items?: unknown; discount?: Prisma.Decimal.Value; shippingFee?: Prisma.Decimal.Value; depositPercent?: number }) => {
+  const lines = pricedLines(quotation.items);
+  if (!lines) return undefined;
+  const { withVat, price, extraDiscount } = quotationAmounts(lines, {
+    discount: Number(quotation.discount ?? 0), shippingFee: Number(quotation.shippingFee ?? 0), depositPercent: quotation.depositPercent ?? 0,
+  });
+  if (extraDiscount > price) throw new BadRequestException("ส่วนลดเพิ่มเติมมากกว่าราคาสินค้า");
+  if (withVat > 999_999_999_999) throw new BadRequestException("ยอดรวมสูงเกินไป");
+  return new Prisma.Decimal(withVat).div(100);
 };
 
 const quotationTransitions: Readonly<Record<string, readonly string[]>> = {
@@ -71,10 +88,11 @@ export class QuotationsController {
   async findAll(
     @Query("page") page?: string, @Query("pageSize") pageSize?: string, @Query("projectId") projectId?: string,
     @Query("customerId") customerId?: string, @Query("status") status?: string, @Query("search") search?: string,
+    @Query("from") from?: string, @Query("to") to?: string,
   ) {
     const { skip, take, ...pagination } = paging(page, pageSize);
     const contains = { contains: search, mode: Prisma.QueryMode.insensitive };
-    const where = { projectId, customerId, status, ...(search ? { OR: [{ number: contains }, { title: contains }] } : {}) };
+    const where = { projectId, customerId, status, createdAt: dayWindow(from, to), ...(search ? { OR: [{ number: contains }, { title: contains }] } : {}) };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.quotation.findMany({
         where, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
@@ -112,7 +130,7 @@ export class QuotationsController {
       return tx.quotation.create({
         data: {
           ...data, customerId, number: required(data.number, "number"),
-          title: required(data.title, "title"), total: required(data.total, "total"),
+          title: required(data.title, "title"), total: required(quotationTotal(body) ?? data.total, "total"),
         },
       });
     });
@@ -125,14 +143,20 @@ export class QuotationsController {
       await lockRow(tx, "quotations", id);
       const current = await tx.quotation.findUniqueOrThrow({ where: { id } });
       checkDocumentStatus(current.status, data.status, quotationTransitions);
-      const immutable = [data.number, data.title, data.projectId, data.customerId, data.total, data.validUntil, data.items];
+      const immutable = [data.number, data.title, data.projectId, data.customerId, data.total, data.validUntil, data.items,
+        data.discount, data.shippingFee, data.depositPercent, data.shippingMethod];
       if (current.status !== "DRAFT" && immutable.some((value) => value !== undefined)) {
         throw new ConflictException("Quotation details can only change while DRAFT");
       }
       if (data.customerId !== undefined || data.projectId !== undefined) {
         await projectCustomer(tx, data.projectId === undefined ? current.projectId : data.projectId, data.customerId ?? current.customerId);
       }
-      return tx.quotation.update({ where: { id }, data });
+      const priceChanged = [body.items, body.discount, body.shippingFee, body.total].some((value) => value !== undefined);
+      const total = priceChanged ? quotationTotal({
+        items: body.items === undefined ? current.items : body.items, discount: body.discount ?? current.discount,
+        shippingFee: body.shippingFee ?? current.shippingFee,
+      }) ?? data.total : undefined;
+      return tx.quotation.update({ where: { id }, data: { ...data, total } });
     });
   }
 }
@@ -146,10 +170,11 @@ export class ContractsController {
   async findAll(
     @Query("page") page?: string, @Query("pageSize") pageSize?: string, @Query("projectId") projectId?: string,
     @Query("status") status?: string, @Query("search") search?: string,
+    @Query("from") from?: string, @Query("to") to?: string,
   ) {
     const { skip, take, ...pagination } = paging(page, pageSize);
     const contains = { contains: search, mode: Prisma.QueryMode.insensitive };
-    const where = { projectId, status, ...(search ? { OR: [{ number: contains }, { title: contains }] } : {}) };
+    const where = { projectId, status, ...overlapping(dayWindow(from, to)), ...(search ? { OR: [{ number: contains }, { title: contains }] } : {}) };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.contract.findMany({
         where, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }], include: { project: { select: includeProject } },

@@ -9,6 +9,8 @@
       </template>
     </PageHeader>
 
+    <PageKpis page="customers" />
+
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
       <UInput
@@ -48,11 +50,11 @@
       </UButton>
     </EmptyState>
 
-    <div v-else-if="data" class="overflow-hidden rounded-2xl border border-default bg-elevated">
+    <div v-else-if="data" class="overflow-hidden panel">
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table v-stack class="stack-table w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("customers.name") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("customers.type") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("customers.contact") }}</th>
@@ -168,6 +170,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText } from "@rentflow/shared";
 import { z } from "zod";
 import type { Customer, Paginated } from "~/types/api";
 
@@ -231,7 +234,7 @@ const emptyForm = () => ({
 const form = reactive(emptyForm());
 
 const schema = z.object({
-  name: z.string().min(1, t("common.required")),
+  name: z.string().min(1, t("validation.name")).refine(isCleanText, t("validation.badWords")),
 });
 
 const typeOptions = [

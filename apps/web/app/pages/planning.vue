@@ -56,7 +56,7 @@
       </div>
 
       <!-- Shortage alerts -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h2 class="text-sm font-semibold text-default">
             {{ t("planning.shortageCount") }}
@@ -132,7 +132,7 @@
       </section>
 
       <!-- Upcoming projects (14 days) -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <div class="mb-3 flex items-center justify-between gap-2">
           <h2 class="text-sm font-semibold text-default">
             {{ t("planning.upcomingProjects") }}
@@ -211,11 +211,11 @@
 
         <div v-else class="space-y-3">
           <!-- Desktop table (≥640px) -->
-          <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+          <div class="hidden overflow-hidden panel sm:block">
           <div class="overflow-x-auto">
             <table class="w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("planning.equipment") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("planning.project") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("planning.period") }}</th>
@@ -246,7 +246,7 @@
                     <p class="text-toned">{{ booking.project?.name ?? "—" }}</p>
                     <p class="font-mono text-xs text-muted">{{ booking.project?.code }}</p>
                   </td>
-                  <td class="px-4 py-3 tabular-nums text-toned">
+                  <td class="px-4 py-3 tabular-nums text-toned sm:whitespace-nowrap">
                     {{ formatDate(booking.startDate) }} – {{ formatDate(booking.endDate) }}
                   </td>
                   <td class="px-4 py-3 text-right tabular-nums text-toned">{{ booking.qty }}</td>
@@ -286,7 +286,7 @@
           <div
             v-for="booking in filteredBookings"
             :key="booking.id"
-            class="rounded-2xl border border-default bg-elevated p-4"
+            class="panel p-4"
           >
             <div class="flex items-start justify-between gap-3">
               <div class="min-w-0">

@@ -1,158 +1,73 @@
 <template>
-  <div class="space-y-6">
-    <PageHeader :title="t('timeline.title')" :subtitle="t('timeline.subtitle')">
-      <template #actions>
-        <UButton
-          variant="ghost"
-          color="neutral"
-          icon="solar:refresh-linear"
-          :aria-label="t('common.retry')"
-          @click="refresh"
-        />
-      </template>
-    </PageHeader>
+  <div class="space-y-5">
+    <PageHeader title="ไทม์ไลน์ความพร้อมอุปกรณ์" subtitle="แถบ = ช่วงที่มีการจอง พร้อมจำนวนที่ยังว่าง · ช่องเปล่า = ว่างครบทุกชิ้น" />
 
-    <ErrorState v-if="error" :message="String(error)" @retry="refresh" />
-
-    <div v-else-if="pending" class="space-y-3">
-      <USkeleton class="h-10 w-full rounded-xl" />
-      <USkeleton class="h-96 w-full rounded-2xl" />
+    <div class="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+      <UInput v-model="search" icon="solar:magnifier-linear" placeholder="ค้นหาอุปกรณ์…" aria-label="ค้นหาอุปกรณ์" class="w-full sm:w-60" />
+      <USelect v-model="category" :items="categories" aria-label="หมวดหมู่" class="min-w-40 flex-1 sm:flex-none" />
+      <UCheckbox v-model="showAll" label="แสดงที่ไม่มีการจองด้วย" />
+      <DateRangeFilter v-model:from="rangeFrom" v-model:to="rangeTo" label="เลือกช่วงวัน" />
+      <div class="flex w-full items-center gap-2 sm:ml-auto sm:w-auto">
+        <UTabs v-model="length" :items="lengths" :content="false" class="mr-auto w-52" />
+        <UButton variant="outline" color="neutral" icon="solar:alt-arrow-left-linear" aria-label="ช่วงก่อน" @click="move(-1)" />
+        <UButton variant="outline" color="neutral" @click="rangeFrom = ''; rangeTo = ''; start = today">วันนี้</UButton>
+        <UButton variant="outline" color="neutral" icon="solar:alt-arrow-right-linear" aria-label="ช่วงถัดไป" @click="move(1)" />
+      </div>
     </div>
 
+    <p class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted">
+      <span v-for="item in legend" :key="item.label" class="flex items-center gap-1.5"><i class="size-3 rounded" :class="item.tone" />{{ item.label }}</span>
+    </p>
+    <UAlert v-if="truncated" color="warning" title="มีการจองหรืออุปกรณ์มากกว่า 100 รายการ ตัวเลขว่างอาจไม่ครบ" />
+
+    <ErrorState v-if="error" message="โหลดไทม์ไลน์ไม่สำเร็จ" @retry="refresh()" />
+    <EmptyState v-else-if="!rows.length" :title="showAll || search ? 'ไม่พบอุปกรณ์ตามตัวกรอง' : 'อุปกรณ์ว่างครบทุกชิ้นในช่วงนี้'" />
+
     <template v-else>
-      <!-- Toolbar + legend -->
-      <div class="flex flex-wrap items-center gap-2">
-        <UInput
-          v-model="search"
-          icon="solar:magnifier-linear"
-          :placeholder="t('timeline.searchPlaceholder')"
-          class="w-full sm:w-64"
-        />
-        <USelect
-          v-model="categoryFilter"
-          :items="categoryOptions"
-          class="w-full sm:w-48"
-        />
-        <UButton
-          v-if="hasActiveFilters"
-          variant="ghost"
-          color="neutral"
-          icon="solar:refresh-linear"
-          :aria-label="t('common.clearFilters')"
-          @click="clearFilters"
-        />
-        <span class="ml-auto text-xs tabular-nums text-muted">
-          {{ t("timeline.today") }}: {{ formatNumber(totalBookedToday) }}
-          {{ t("planning.units") }}
-        </span>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
-        <span class="flex items-center gap-1.5">
-          <span class="h-3 w-3 rounded-sm bg-success/20" />
-          {{ t("timeline.legendAvailable") }}
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="h-3 w-3 rounded-sm bg-warning/30" />
-          {{ t("timeline.legendPartial") }}
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="h-3 w-3 rounded-sm bg-error/30" />
-          {{ t("timeline.legendFull") }}
-        </span>
-        <span class="flex items-center gap-1.5">
-          <span class="h-3 w-3 rounded-sm bg-muted/60" />
-          {{ t("timeline.legendMaintenance") }}
-        </span>
-      </div>
-
-      <EmptyState
-        v-if="rows.length === 0"
-        :title="hasActiveFilters ? t('common.noFilterResults') : t('timeline.noEquipment')"
-        :description="hasActiveFilters ? undefined : t('common.emptyHint')"
-      >
-        <UButton
-          v-if="hasActiveFilters"
-          variant="outline"
-          color="neutral"
-          size="sm"
-          icon="solar:refresh-linear"
-          @click="clearFilters"
-        >
-          {{ t("common.clearFilters") }}
-        </UButton>
-      </EmptyState>
-
-      <!-- Grid -->
-      <div v-else class="overflow-hidden rounded-2xl border border-default bg-elevated">
-        <div class="overflow-x-auto">
-          <table class="w-full border-separate border-spacing-0 text-sm">
-            <thead>
-              <tr class="text-[10px] uppercase tracking-wider text-muted">
-                <th
-                  class="sticky left-0 z-10 min-w-44 border-b border-default bg-elevated px-3 py-2 text-left font-medium"
-                >
-                  {{ t("timeline.title") }}
-                </th>
-                <th
-                  v-for="day in days"
-                  :key="day.key"
-                  class="border-b border-default px-0 py-2 text-center font-medium"
-                  :class="day.isToday ? 'bg-primary/10 text-primary' : 'bg-elevated'"
-                  :title="day.key"
-                >
-                  <span class="block">{{ weekdayNarrow(day.date) }}</span>
-                  <span class="block tabular-nums">{{ dayNumber(day.date) }}</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr
-                v-for="item in rows"
-                :key="item.id"
-                class="text-sm"
-              >
-                <td
-                  class="sticky left-0 z-10 border-b border-default bg-elevated px-3 py-2"
-                >
-                  <NuxtLink
-                    :to="`/catalog/${item.id}`"
-                    class="block max-w-44 truncate font-medium text-default underline-offset-2 hover:text-primary hover:underline"
-                  >
-                    {{ item.name }}
-                  </NuxtLink>
-                  <p class="max-w-44 truncate font-mono text-[10px] text-muted">
-                    {{ item.sku }} · {{ item.totalQty }}
-                  </p>
-                </td>
-                <td
-                  v-for="day in days"
-                  :key="day.key"
-                  class="border-b border-default p-0.5 text-center"
-                  :class="day.isToday ? 'bg-primary/5' : ''"
-                >
-                  <span
-                    v-if="cell(item, day.key).booked > 0"
-                    class="mx-auto flex h-7 w-full min-w-6 items-center justify-center rounded-md text-[11px] font-semibold tabular-nums"
-                    :class="cellClasses[cell(item, day.key).state]"
-                    :title="t('timeline.bookedOf', {
-                      booked: cell(item, day.key).booked,
-                      total: item.totalQty,
-                    })"
-                  >
-                    {{ cell(item, day.key).booked }}
-                  </span>
-                  <span
-                    v-else-if="cell(item, day.key).state === 'maintenance'"
-                    class="mx-auto block h-7 w-full min-w-6 rounded-md bg-muted/60"
-                    :title="t('timeline.legendMaintenance')"
-                  />
-                </td>
-              </tr>
-            </tbody>
-          </table>
+      <div class="panel hidden overflow-x-auto md:block">
+        <div :style="{ minWidth: `${16 + days.length * 2.6}rem` }">
+          <div class="grid grid-cols-[16rem_1fr] border-b border-default bg-muted">
+            <span class="self-end px-4 pb-2 text-sm font-medium text-muted">{{ rows.length }} รายการ</span>
+            <div>
+              <div class="flex border-b border-default"><span v-for="month in months" :key="month.label" class="truncate border-l border-default px-2 py-1 text-xs font-semibold" :style="{ width: `${month.days / days.length * 100}%` }">{{ month.label }}</span></div>
+              <div class="grid" :style="columns">
+                <span v-for="key in days" :key="key" class="border-l border-default py-1.5 text-center" :class="key === today ? 'bg-primary text-white' : isWeekend(key) && 'bg-accented'">
+                  <span class="block text-xs opacity-80">{{ weekday.format(dayFrom(key)) }}</span><b class="tabular-nums">{{ Number(key.slice(8)) }}</b>
+                </span>
+              </div>
+            </div>
+          </div>
+          <div v-for="row in rows" :key="row.item.id" class="grid grid-cols-[16rem_1fr] border-b border-default last:border-0">
+            <NuxtLink :to="`/catalog/${row.item.id}`" class="min-w-0 px-4 py-2.5 hover:bg-muted">
+              <span class="line-clamp-2 text-sm font-semibold leading-snug text-highlighted">{{ row.item.name }}</span>
+              <span class="text-xs text-muted"><span class="font-mono">{{ row.item.sku }}</span> · ใช้ได้ {{ row.capacity }} ชิ้น</span>
+            </NuxtLink>
+            <div class="relative">
+              <div class="absolute inset-0 grid" :style="columns" aria-hidden="true"><i v-for="key in days" :key="key" class="border-l border-muted" :class="key === today ? 'bg-primary/8' : isWeekend(key) && 'bg-muted'" /></div>
+              <div class="relative grid h-full items-center" :style="columns">
+                <UPopover v-for="span in row.spans" :key="span.from">
+                  <button type="button" class="mx-0.5 h-9 min-w-0 truncate rounded-lg px-1 text-sm font-bold tabular-nums hover:brightness-110" :class="tone(span.free, row.capacity)" :style="{ gridColumn: `${span.from + 1} / span ${span.days}`, gridRow: 1 }" :aria-label="`${row.item.name} ${period(span)} ${state(span.free)}`">
+                    {{ span.days > 1 || count <= 7 ? state(span.free) : span.free }}
+                  </button>
+                  <template #content><StockSpanDetail :title="period(span)" :state="`${state(span.free)} จาก ${row.capacity} ชิ้น`" :bookings="span.bookings" /></template>
+                </UPopover>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
+
+      <ul class="space-y-3 md:hidden">
+        <li v-for="row in rows" :key="row.item.id" class="panel p-4">
+          <NuxtLink :to="`/catalog/${row.item.id}`" class="font-semibold text-highlighted">{{ row.item.name }}</NuxtLink>
+          <p class="text-xs text-muted">{{ row.item.sku }} · ใช้ได้ {{ row.capacity }} ชิ้น</p>
+          <p v-if="!row.spans.length" class="mt-2 text-sm text-success">ว่างครบทุกชิ้นตลอดช่วง</p>
+          <div v-for="span in row.spans" :key="span.from" class="mt-2 flex items-center gap-3 text-sm">
+            <span class="w-20 shrink-0 rounded-lg py-1.5 text-center font-bold" :class="tone(span.free, row.capacity)">{{ state(span.free) }}</span>
+            <span class="min-w-0"><b class="block">{{ period(span) }}</b><span class="block truncate text-xs text-muted">{{ span.bookings.map((booking) => booking.project?.name).filter(Boolean).join(", ") }}</span></span>
+          </div>
+        </li>
+      </ul>
     </template>
   </div>
 </template>
@@ -160,177 +75,68 @@
 <script setup lang="ts">
 import type { Equipment, Paginated, Rental } from "~/types/api";
 
-const { t, locale } = useI18n();
-const { formatNumber } = useFormat();
+useHead({ title: "ไทม์ไลน์ความพร้อมอุปกรณ์" });
+const request = useRequestFetch();
 
-const PAGE_SIZE = 100;
-const HORIZON_DAYS = 30;
-
-// ── Data ────────────────────────────────────────────────────────
-const {
-  data: equipmentData,
-  pending: equipmentPending,
-  error: equipmentError,
-  refresh: refreshEquipment,
-} = await useFetch<Paginated<Equipment>>("/api/proxy/equipment", {
-  query: { pageSize: PAGE_SIZE },
+const { data, error, refresh } = await useAsyncData("timeline", async () => {
+  const list = <T,>(path: string, status?: string) => request<Paginated<T>>(`/api/proxy/${path}`, { query: { pageSize: 100, status } });
+  const [equipment, reserved, out] = await Promise.all([list<Equipment>("equipment"), list<Rental>("rentals", "RESERVED"), list<Rental>("rentals", "OUT")]);
+  return { equipment, reserved, out };
 });
+const truncated = computed(() => Object.values(data.value ?? {}).some((page) => page.total > page.items.length));
 
-const {
-  data: reservedData,
-  pending: reservedPending,
-  error: reservedError,
-  refresh: refreshReserved,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "RESERVED", pageSize: PAGE_SIZE },
-});
-
-const {
-  data: outData,
-  pending: outPending,
-  error: outError,
-  refresh: refreshOut,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "OUT", pageSize: PAGE_SIZE },
-});
-
-const pending = computed(
-  () => equipmentPending.value || reservedPending.value || outPending.value,
-);
-const error = computed(
-  () => equipmentError.value ?? reservedError.value ?? outError.value,
-);
-
-const refresh = () => {
-  refreshEquipment();
-  refreshReserved();
-  refreshOut();
+const today = dayKey(new Date());
+const start = ref(today);
+const length = ref("14");
+const lengths = [{ label: "7 วัน", value: "7" }, { label: "14 วัน", value: "14" }, { label: "30 วัน", value: "30" }];
+/** A range picked on the calendar replaces the 7/14/30-day window (62 days at most, to stay readable). */
+const rangeFrom = ref("");
+const rangeTo = ref("");
+const count = computed(() => rangeFrom.value ? Math.min(62, daySpan(rangeFrom.value, rangeTo.value) + 1) : Number(length.value));
+const days = computed(() => Array.from({ length: count.value }, (_, index) => addDays(rangeFrom.value || start.value, index)));
+watch(length, () => { rangeFrom.value = ""; rangeTo.value = ""; });
+const move = (direction: 1 | -1) => {
+  const step = count.value * direction;
+  if (!rangeFrom.value) { start.value = addDays(start.value, step); return; }
+  rangeFrom.value = addDays(rangeFrom.value, step);
+  rangeTo.value = addDays(rangeTo.value, step);
 };
+const columns = computed(() => ({ gridTemplateColumns: `repeat(${days.value.length}, minmax(0, 1fr))` }));
 
-// ── Grid days (local time, next 30 days) ────────────────────────
-const dayKey = (date: Date): string => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-};
+const weekday = new Intl.DateTimeFormat("th-TH", { weekday: "short", timeZone: "UTC" });
+const monthName = new Intl.DateTimeFormat("th-TH", { month: "long", year: "numeric", timeZone: "UTC" });
+const shortDay = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "UTC" });
+const isWeekend = (key: string) => [0, 6].includes(dayFrom(key).getUTCDay());
+const months = computed(() => Object.entries(Object.groupBy(days.value, (key) => monthName.format(dayFrom(key)))).map(([label, keys]) => ({ label, days: keys?.length ?? 0 })));
 
-interface GridDay {
-  key: string;
-  date: Date;
-  isToday: boolean;
-}
-
-const days = computed<GridDay[]>(() => {
-  const result: GridDay[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 0; i < HORIZON_DAYS; i += 1) {
-    const date = new Date(today);
-    date.setDate(date.getDate() + i);
-    result.push({ key: dayKey(date), date, isToday: i === 0 });
-  }
-  return result;
-});
-
-const dayNumber = (date: Date) =>
-  new Intl.DateTimeFormat(locale.value, { day: "numeric" }).format(date);
-const weekdayNarrow = (date: Date) =>
-  new Intl.DateTimeFormat(locale.value, { weekday: "narrow" }).format(date);
-
-// ── Booked quantity per equipment per day ───────────────────────
-const activeBookings = computed<Rental[]>(() => [
-  ...(reservedData.value?.items ?? []),
-  ...(outData.value?.items ?? []),
-]);
-
-/** equipmentId → (dayKey → booked qty). Reservation dates are UTC-midnight
- *  ISO strings, so the YYYY-MM-DD prefix is the intended calendar date. */
-const bookedMap = computed(() => {
-  const map = new Map<string, Map<string, number>>();
-  for (const booking of activeBookings.value) {
-    const start = booking.startDate.slice(0, 10);
-    const end = booking.endDate.slice(0, 10);
-    let perDay = map.get(booking.equipmentId);
-    if (!perDay) {
-      perDay = new Map();
-      map.set(booking.equipmentId, perDay);
-    }
-    for (const day of days.value) {
-      if (day.key >= start && day.key <= end) {
-        perDay.set(day.key, (perDay.get(day.key) ?? 0) + booking.qty);
-      }
-    }
-  }
-  return map;
-});
-
-// ── Filters ─────────────────────────────────────────────────────
 const search = ref("");
-const categoryFilter = ref("ALL");
-
-const categoryOptions = computed(() => {
-  const categories = new Set<string>();
-  for (const item of equipmentData.value?.items ?? []) {
-    if (item.category) categories.add(item.category);
-  }
-  return [
-    { label: t("common.all"), value: "ALL" },
-    ...[...categories].sort().map((c) => ({ label: c, value: c })),
-  ];
-});
+const category = ref("ALL");
+const showAll = ref(false);
+const categories = computed(() => [{ label: "ทุกหมวด", value: "ALL" },
+  ...[...new Set(data.value?.equipment.items.map((item) => item.category).filter(Boolean))].sort().map((value) => ({ label: value, value }))]);
 
 const rows = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  return (equipmentData.value?.items ?? []).filter((item) => {
-    if (categoryFilter.value !== "ALL" && item.category !== categoryFilter.value) {
-      return false;
-    }
-    if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.sku.toLowerCase().includes(q) ||
-      item.brand.toLowerCase().includes(q)
-    );
-  });
+  const query = search.value.trim().toLowerCase();
+  const bookings = [...(data.value?.reserved.items ?? []), ...(data.value?.out.items ?? [])];
+  return (data.value?.equipment.items ?? [])
+    .filter((item) => (category.value === "ALL" || item.category === category.value) &&
+      (!query || `${item.name} ${item.sku} ${item.brand}`.toLowerCase().includes(query)))
+    .map((item) => {
+      const own = bookings.filter((booking) => booking.equipmentId === item.id);
+      // availableQty already leaves out units in repair; add back what is only out on a job.
+      const capacity = ["MAINTENANCE", "RETIRED"].includes(item.status) ? 0
+        : item.availableQty + own.filter((booking) => booking.status === "OUT").reduce((sum, booking) => sum + booking.qty, 0);
+      return { item, capacity, spans: stockSpans(days.value, capacity, own) };
+    })
+    .filter((row) => showAll.value || row.spans.length);
 });
 
-const hasActiveFilters = computed(
-  () => search.value.trim() !== "" || categoryFilter.value !== "ALL",
-);
-
-const clearFilters = () => {
-  search.value = "";
-  categoryFilter.value = "ALL";
+const state = (free: number) => free < 0 ? `ขาด ${-free}` : free === 0 ? "หมด" : `ว่าง ${free}`;
+const tones = { free: "bg-primary text-white", low: "bg-warning text-[#2b2800]", none: "bg-[#c92a2a] text-white" };
+const tone = (free: number, capacity: number) => free <= 0 ? tones.none : free <= capacity * 0.25 ? tones.low : tones.free;
+const legend = [{ label: "มีจอง ยังว่าง", tone: tones.free }, { label: "เหลือน้อย (ไม่เกิน 25%)", tone: tones.low }, { label: "หมด / ไม่พอ", tone: tones.none }];
+const period = (span: StockSpan) => {
+  const [from = "", to = ""] = [days.value[span.from], days.value[span.from + span.days - 1]];
+  return from === to ? shortDay.format(dayFrom(from)) : `${shortDay.format(dayFrom(from))} – ${shortDay.format(dayFrom(to))}`;
 };
-
-// ── Cell state ──────────────────────────────────────────────────
-type CellState = "maintenance" | "available" | "partial" | "full";
-
-const cell = (equipment: Equipment, key: string): { booked: number; state: CellState } => {
-  if (equipment.status === "MAINTENANCE" || equipment.status === "RETIRED") {
-    return { booked: 0, state: "maintenance" };
-  }
-  const booked = bookedMap.value.get(equipment.id)?.get(key) ?? 0;
-  if (booked === 0) return { booked, state: "available" };
-  if (booked >= equipment.totalQty) return { booked, state: "full" };
-  return { booked, state: "partial" };
-};
-
-const cellClasses: Record<CellState, string> = {
-  maintenance: "bg-muted/60 text-muted",
-  available: "bg-success/10 text-success",
-  partial: "bg-warning/15 text-warning",
-  full: "bg-error/15 text-error",
-};
-
-const totalBookedToday = computed(() => {
-  const key = days.value[0]?.key;
-  if (!key) return 0;
-  let sum = 0;
-  for (const item of equipmentData.value?.items ?? []) {
-    sum += bookedMap.value.get(item.id)?.get(key) ?? 0;
-  }
-  return sum;
-});
 </script>

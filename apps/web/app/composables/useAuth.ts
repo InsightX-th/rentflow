@@ -1,10 +1,14 @@
 import type { Role } from "@rentflow/shared";
 
+export type PermissionLevel = "NONE" | "READ" | "WRITE";
+
 export interface AuthUser {
   id: string;
   email: string;
   name: string;
   role: Role;
+  /** Resolved by the API for this role, including the owner's overrides. */
+  permissions: Record<string, PermissionLevel>;
 }
 
 const SESSION_COOKIE = "rentflow_session";

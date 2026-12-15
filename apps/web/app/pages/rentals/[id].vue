@@ -53,7 +53,7 @@
 
     <template v-else-if="rental">
       <!-- ── Summary ──────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">{{ t("rentals.detail") }}</h2>
         <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -94,7 +94,7 @@
       </section>
 
       <!-- ── Assigned units ───────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("rentals.units") }}
           <span class="ml-1 text-muted">({{ rental.units?.length ?? 0 }})</span>
@@ -105,9 +105,9 @@
           :description="t('common.emptyHint')"
         />
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack class="stack-table w-full text-sm">
             <thead>
-              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                 <th class="px-3 py-2 font-medium">#</th>
                 <th class="px-3 py-2 font-medium">{{ t("rentals.serialNumber") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("rentals.outAt") }}</th>
@@ -117,7 +117,7 @@
             <tbody class="divide-y divide-default">
               <tr v-for="(u, i) in rental.units" :key="u.id">
                 <td class="px-3 py-2 text-muted tabular-nums">{{ i + 1 }}</td>
-                <td class="px-3 py-2 font-mono text-default">{{ u.unit?.serialNumber ?? "—" }}</td>
+                <td class="px-3 py-2 font-mono text-default sm:whitespace-nowrap">{{ u.unit?.serialNumber ?? "—" }}</td>
                 <td class="px-3 py-2 text-toned">{{ u.outAt ? formatDateTime(u.outAt) : "—" }}</td>
                 <td class="px-3 py-2 text-toned">{{ u.returnedAt ? formatDateTime(u.returnedAt) : "—" }}</td>
               </tr>
@@ -251,7 +251,7 @@ const warehouseOptions = computed(() =>
 const checkoutOpen = ref(false);
 const checkoutForm = reactive({ warehouseId: "", notes: "" });
 const checkoutSchema = z.object({
-  warehouseId: z.string().min(1, t("common.required")),
+  warehouseId: z.string().min(1, t("validation.warehouseId")),
 });
 const checkoutError = ref("");
 const checkingOut = ref(false);

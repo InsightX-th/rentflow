@@ -15,8 +15,8 @@
         <div class="grid gap-3 sm:grid-cols-2">
           <UFormField label="แพ็กเกจ" required><USelect v-model="kitId" :items="kits.map(row => ({ label: row.name, value: row.id }))" class="w-full" /></UFormField>
           <UFormField label="โปรเจกต์" required><USelect v-model="projectId" :items="options" class="w-full" /></UFormField>
-          <UFormField label="เริ่มใช้งาน" required><UInput v-model="startDate" type="datetime-local" required class="w-full" /></UFormField>
-          <UFormField label="คืนอุปกรณ์" required><UInput v-model="endDate" type="datetime-local" required class="w-full" /></UFormField>
+          <UFormField label="เริ่มใช้งาน" required><DateField v-model="startDate" time /></UFormField>
+          <UFormField label="คืนอุปกรณ์" required><DateField v-model="endDate" time /></UFormField>
           <UFormField label="จำนวนชุด" required><UInput v-model="qty" type="number" min="1" max="10000" required /></UFormField>
         </div>
         <ul v-if="selected" class="space-y-1 text-sm">

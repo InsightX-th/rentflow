@@ -37,7 +37,8 @@ export interface RentalQuotationDocument {
   summary: { label: string; value: string; note?: string }[];
   netAmount: string;
   netText: string;
-  banks: { name: string; account: string }[];
+  /** Bank logos are validated PNG/JPEG data URIs, or null. */
+  banks: { name: string; account: string; logo: string | null }[];
   payment: { method: string; reference: string | null } | null;
   notes: string[];
   /** Long text (contract terms, long notes) that flows across pages after the items. */
@@ -135,7 +136,7 @@ export const rentalQuotationHtml = (doc: RentalQuotationDocument, fontFace = "")
     .join("");
   const banks = doc.banks
     .map(
-      (bank) => `<div class="bank"><div>
+      (bank) => `<div class="bank">${bank.logo ? `<img src="${e(bank.logo)}" alt="">` : ""}<div>
         <b>${e(bank.name)}</b><div>${e(bank.account)}</div><div class="muted">${e(doc.company.name)}</div>
       </div></div>`,
     )
@@ -295,6 +296,7 @@ ${doc.signs.map((sign) => `    <div class="sign"><div class="line"></div><b>${e(
   .left ul { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 1px; }
   .banks { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-top: 6px; }
   .bank { display: flex; gap: 10px; align-items: flex-start; }
+  .bank img { width: 26px; height: 26px; object-fit: contain; }
   .totals { width: 46%; }
   .totals table { width: 100%; }
   .totals th { text-align: right; padding: 2px 20px 2px 0; }

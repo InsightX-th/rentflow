@@ -37,7 +37,7 @@
 
     <template v-else-if="item">
       <!-- ── Info ─────────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">{{ t("common.details") }}</h2>
         <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -86,32 +86,35 @@
       </section>
 
       <!-- ── Units ────────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("catalog.units") }}
           <span class="ml-1 text-muted">({{ item.units?.length ?? 0 }})</span>
+          <UButton v-if="item.units?.length" :to="{ path: '/scanner/labels', query: { equipment: item.id } }" variant="outline" color="neutral" icon="solar:printer-linear" class="float-right">พิมพ์ฉลาก</UButton>
         </h2>
         <EmptyState v-if="!item.units?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack class="stack-table w-full text-sm">
             <thead>
-              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                 <th class="px-3 py-2 font-medium">{{ t("catalog.serialNumber") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("common.status") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("catalog.warehouse") }}</th>
-                <th class="px-3 py-2 font-medium">QR / RFID</th>
+                <th class="px-3 py-2 font-medium">รหัส QR / บาร์โค้ด</th>
+                <th class="px-3 py-2 font-medium">ฉลาก</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-default">
               <tr v-for="unit in item.units" :key="unit.id">
-                <td class="px-3 py-2.5 font-mono text-xs text-toned">{{ unit.serialNumber }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs text-toned sm:whitespace-nowrap">{{ unit.serialNumber }}</td>
                 <td class="px-3 py-2.5">
                   <StatusBadge :status="unit.status" kind="equipment" />
                 </td>
                 <td class="px-3 py-2.5 text-toned">{{ unit.warehouse?.name ?? "—" }}</td>
                 <td class="px-3 py-2.5 text-xs text-muted">
-                  {{ unit.qrCode || "—" }} <span v-if="unit.rfidTag">/ {{ unit.rfidTag }}</span>
+                  <span class="font-mono">{{ unitCode(unit) }}</span> <span v-if="unit.rfidTag">· RFID {{ unit.rfidTag }}</span>
                 </td>
+                <td class="px-3 py-1.5"><UButton variant="soft" icon="solar:qr-code-linear" @click="labelUnit = unit">ดูฉลาก</UButton></td>
               </tr>
             </tbody>
           </table>
@@ -119,7 +122,7 @@
       </section>
 
       <!-- ── Maintenance ──────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("catalog.maintenance") }}
           <span class="ml-1 text-muted">({{ item.maintenanceLogs?.length ?? 0 }})</span>
@@ -145,6 +148,17 @@
       </section>
     </template>
 
+    <UModal :open="Boolean(labelUnit)" title="ฉลาก QR / บาร์โค้ด" @update:open="(isOpen) => { if (!isOpen) labelUnit = undefined; }">
+      <template #body>
+        <div v-if="labelUnit && item" class="overflow-x-auto">
+          <UnitLabel :unit="{ ...labelUnit, equipment: item }" class="mx-auto rounded-lg ring ring-default" />
+        </div>
+      </template>
+      <template #footer>
+        <UButton v-if="labelUnit" :to="{ path: '/scanner/labels', query: { unit: labelUnit.id } }" icon="solar:printer-linear">พิมพ์ฉลากนี้</UButton>
+      </template>
+    </UModal>
+
     <!-- ── Edit modal ────────────────────────────────────── -->
     <EquipmentFormModal v-model:open="editOpen" :equipment="item" @saved="refresh" />
 
@@ -161,11 +175,11 @@
 </template>
 
 <script setup lang="ts">
-import type { EquipmentDetail } from "~/types/api";
+import type { EquipmentDetail, EquipmentUnit } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
-const { formatMoney, formatDate, formatDateTime } = useFormat();
+const { formatMoney, formatDateTime } = useFormat();
 const api = useApi();
 const toast = useToast();
 const router = useRouter();
@@ -182,6 +196,8 @@ const {
 } = await useFetch<EquipmentDetail>(() => `/api/proxy/equipment/${id.value}`);
 
 watch(id, () => refresh());
+
+const labelUnit = ref<EquipmentUnit>();
 
 // ── Edit ─────────────────────────────────────────────────────
 const editOpen = ref(false);

@@ -140,3 +140,19 @@ test("partial payment, concurrency, overpayment and retry", async () => {
   await request(`/invoices/${inconsistent.id}/payments`, "POST", { amount: "10" }, 409);
   assert.equal(await prisma.payment.count({ where: { invoiceId: inconsistent.id } }), 0);
 });
+
+test("the API prices a quotation itself and prints it", async () => {
+  const input = {
+    number: "QP-" + key, projectId: projectA.id, customerId: customer.id, title: "Priced", total: "1.00",
+    items: [{ description: "Speaker", quantity: 2, unitPrice: 4000, discountPercent: 12.5 }], discount: 700, depositPercent: 5,
+  };
+  const quotation = await request<Row & { total: string }>("/rentals/quotations", "POST", input, 201);
+  assert.equal(quotation.total, "6300");
+  const path = `/rentals/quotations/${quotation.id}`;
+  assert.equal((await request<{ total: string }>(path, "PATCH", { shippingFee: 100 })).total, "6400");
+  assert.equal((await request<{ total: string }>(path, "PATCH", { shippingMethod: "รับเอง" })).total, "6400");
+  await request(path, "PATCH", { discount: 99_999 }, 400);
+  const pdf = await raw(path + "/pdf");
+  assert.equal(pdf.status, 200);
+  assert.match(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), /^%PDF-/);
+});

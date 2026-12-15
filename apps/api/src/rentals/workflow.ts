@@ -48,6 +48,19 @@ export const dates = (start: string | Date, end: string | Date) => {
   return { startDate, endDate };
 };
 
+/** List filter: whole days in Thailand, both ends included. Undefined unless both are given. */
+export const dayWindow = (from?: string, to?: string): { gte: Date; lte: Date } | undefined => {
+  if (!from && !to) return undefined;
+  const valid = (day: string | undefined): day is string =>
+    typeof day === "string" && /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day));
+  if (!valid(from) || !valid(to) || from > to) throw new BadRequestException("ช่วงวันที่ไม่ถูกต้อง");
+  return { gte: new Date(`${from}T00:00:00+07:00`), lte: new Date(`${to}T23:59:59.999+07:00`) };
+};
+
+/** Records whose period touches the window. */
+export const overlapping = (window: { gte: Date; lte: Date } | undefined) =>
+  window ? { startDate: { lte: window.lte }, endDate: { gte: window.gte } } : {};
+
 export const required = <T>(value: T | undefined | null, field: string): T => {
   if (value === undefined || value === null) throw new BadRequestException(`${field} is required`);
   return value;

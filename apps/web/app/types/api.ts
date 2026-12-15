@@ -279,6 +279,7 @@ export interface DashboardStats {
 export interface RevenueMonth {
   month: string;
   value: number;
+  paid: number;
 }
 
 /** A project starting within the next 14 days (dashboard "upcoming jobs"). */
@@ -388,6 +389,10 @@ export interface Quotation {
   projectId: string | null;
   validUntil: string | null;
   items: unknown;
+  discount: Money;
+  shippingFee: Money;
+  depositPercent: number;
+  shippingMethod: string | null;
   notes: string | null;
   createdAt: string;
   updatedAt: string;

@@ -76,7 +76,7 @@ test("company details are validated before they reach documents", async () => {
   const company = { nameTh: "บริษัท ทดสอบ จำกัด", nameEn: "", taxId: "0105500000000", branch: "สำนักงานใหญ่", address: "กรุงเทพฯ", phone: "02-000-0000", email: "", website: "", logo: null, banks: [{ name: "ธนาคารทดสอบ", account: "000-0-00000-0" }] };
   expect(await app.call("company", "OWNER", "PUT", company)).toMatchObject({ nameTh: company.nameTh, banks: company.banks });
   await app.call("company", "OWNER", "PUT", { ...company, taxId: "123" }, 400);
-  await app.call("company", "OWNER", "PUT", { ...company, logo: "data:image/svg+xml;base64,PHN2Zz4=" }, 400);
+  await app.call("company", "OWNER", "PUT", { ...company, logo: "data:text/html;base64,PHN2Zz4=" }, 400);
   await app.call("company", "OWNER", "PUT", { ...company, logo: 'data:image/png;base64,AA"onerror="x' }, 400);
   expect(await app.call("workspace/brand", "CREW")).toMatchObject({ name: company.nameTh });
 });
@@ -87,4 +87,32 @@ test("every KPI page answers", async () => {
     expect(values.every(Number.isFinite), page).toBe(true);
   }
   await app.call("workspace/kpis/constructor", "OWNER", "GET", undefined, 404);
+});
+
+test("inappropriate words are refused wherever they are typed", async () => {
+  const response = await app.request("/api/customers", "OWNER", "POST", { name: "ไอ้บ้า" });
+  expect(response.status).toBe(400);
+  expect(((await response.json()) as { message: string }).message).toContain("คำที่ไม่เหมาะสม");
+  await app.call("customers", "OWNER", "POST", { name: "บ้านพัทยา", notes: "รอชำระหนี้ค่ามัดจำ" });
+});
+
+test("date filters use whole days in Thailand on every list", async () => {
+  const customer = await app.db.customer.create({ data: { name: "Range" } });
+  const project = await app.db.project.create({ data: {
+    code: `RANGE-${app.key}`, name: "Range", customerId: customer.id, startDate: new Date("2031-05-09T18:00:00Z"), endDate: new Date("2031-05-11T03:00:00Z"),
+  } });
+  const found = async (query: string) =>
+    (await app.call<{ items: Row[] }>(`projects?search=RANGE-${app.key}&${query}`)).items.map((row) => row.id);
+  // 18:00 UTC on the 9th is already the 10th in Bangkok.
+  expect(await found("from=2031-05-09&to=2031-05-09")).toEqual([]);
+  expect(await found("from=2031-05-10&to=2031-05-10")).toEqual([project.id]);
+  expect(await found("from=2031-05-11&to=2031-05-20")).toEqual([project.id]);
+  expect(await found("from=2031-05-12&to=2031-05-20")).toEqual([]);
+
+  for (const path of ["projects", "rentals", "rentals/quotations", "rentals/contracts", "invoices", "invoices/payments", "tasks", "subrentals", "maintenance", "inspections", "team", "transport", "time", "activity"]) {
+    await app.call(`${path}?from=2031-05-01&to=2031-05-31`);
+    for (const bad of ["from=2031-05-01", "from=2031-05-31&to=2031-05-01", "from=2031-13-01&to=2031-13-02"]) {
+      await app.call(`${path}?${bad}`, "OWNER", "GET", undefined, 400);
+    }
+  }
 });

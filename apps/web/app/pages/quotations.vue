@@ -9,6 +9,8 @@
       </template>
     </PageHeader>
 
+    <PageKpis page="quotations" />
+
     <UAlert
       v-if="!canWrite"
       :title="t('quotations.noWritePermission')"
@@ -44,6 +46,7 @@
         :placeholder="t('quotations.selectStatus')"
         class="w-full sm:w-40"
       />
+      <DateRangeFilter v-model:from="from" v-model:to="to" label="วันที่ออก" @change="page = 1" />
       <UButton
         variant="ghost"
         color="neutral"
@@ -81,11 +84,11 @@
 
     <div v-else-if="data">
       <!-- Desktop table (≥640px) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+      <div class="hidden overflow-hidden panel sm:block">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("quotations.number") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("quotations.docTitle") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("quotations.customer") }}</th>
@@ -113,7 +116,7 @@
               <td class="px-4 py-3 text-right font-semibold text-default tabular-nums">
                 {{ formatMoney(item.total) }}
               </td>
-              <td class="px-4 py-3 text-toned tabular-nums">{{ formatDate(item.validUntil) }}</td>
+              <td class="px-4 py-3 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(item.validUntil) }}</td>
               <td class="px-4 py-3">
                 <StatusBadge :status="item.status" kind="quotation" />
               </td>
@@ -143,7 +146,7 @@
         <div
           v-for="item in data.items"
           :key="item.id"
-          class="rounded-2xl border border-default bg-elevated p-4"
+          class="panel p-4"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -215,9 +218,14 @@
             </UFormField>
           </div>
 
-          <UFormField :label="t('quotations.validUntil')" name="validUntil">
-            <UInput v-model="form.validUntil" type="date" class="w-full" />
-          </UFormField>
+          <div class="grid gap-4 sm:grid-cols-2">
+            <UFormField :label="t('quotations.validUntil')" name="validUntil">
+              <DateField v-model="form.validUntil" />
+            </UFormField>
+            <UFormField label="การจัดส่ง" name="shippingMethod">
+              <UInput v-model="form.shippingMethod" maxlength="120" placeholder="เช่น ขนส่งโดยบริษัท" class="w-full" />
+            </UFormField>
+          </div>
 
           <!-- Items row editor -->
           <div>
@@ -242,71 +250,35 @@
             </p>
 
             <div v-else class="space-y-2">
-              <!-- Column headers (desktop) -->
-              <div
-                class="hidden items-center gap-2 text-[11px] uppercase tracking-wider text-muted sm:flex"
-              >
-                <span class="min-w-0 flex-1">{{ t("quotations.description") }}</span>
-                <span class="w-20 text-center">{{ t("common.qty") }}</span>
-                <span class="w-28 text-center">{{ t("quotations.unitPrice") }}</span>
-                <span class="w-24 text-right">{{ t("quotations.lineTotal") }}</span>
-                <span class="w-8" />
-              </div>
-
-              <div
-                v-for="(row, i) in form.items"
-                :key="i"
-                class="flex flex-wrap items-center gap-2 sm:flex-nowrap"
-              >
-                <UInput
-                  v-model="row.description"
-                  :placeholder="t('quotations.description')"
-                  class="w-full sm:w-auto sm:min-w-0 sm:flex-1"
-                />
-                <UInput
-                  v-model="row.quantity"
-                  type="number"
-                  min="0"
-                  step="1"
-                  :placeholder="t('common.qty')"
-                  class="w-20 shrink-0"
-                />
-                <UInput
-                  v-model="row.unitPrice"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  :placeholder="t('quotations.unitPrice')"
-                  class="w-28 shrink-0"
-                />
-                <div
-                  class="w-24 shrink-0 text-right text-sm font-medium text-default tabular-nums"
-                >
-                  {{ formatMoney(rowTotal(row)) }}
+              <fieldset v-for="(row, i) in form.items" :key="i" class="rounded-xl border border-default p-3">
+                <legend class="sr-only">รายการที่ {{ i + 1 }}</legend>
+                <div class="flex items-start gap-2">
+                  <span class="pt-2 text-sm text-muted tabular-nums">{{ i + 1 }}.</span>
+                  <div class="min-w-0 flex-1 space-y-2">
+                    <UInput v-model="row.description" :placeholder="t('quotations.description')" :aria-label="t('quotations.description')" class="w-full" />
+                    <UInput v-model="row.detail" placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)" aria-label="รายละเอียดเพิ่มเติม" maxlength="300" class="w-full" />
+                    <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                      <UFormField :label="t('common.qty')"><UInput v-model="row.quantity" type="number" inputmode="numeric" min="0" step="1" class="w-full" /></UFormField>
+                      <UFormField :label="t('quotations.unitPrice')"><UInput v-model="row.unitPrice" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                      <UFormField label="ส่วนลด %"><UInput v-model="row.discountPercent" type="number" inputmode="decimal" min="0" max="100" step="0.5" class="w-full" /></UFormField>
+                      <div class="self-end pb-2 text-right text-sm font-semibold tabular-nums">{{ formatMoney((amounts.lines[i] ?? 0) / 100) }}</div>
+                    </div>
+                  </div>
+                  <UButton variant="ghost" color="error" icon="solar:trash-bin-minimalistic-linear" :aria-label="t('quotations.removeItem')" @click="removeItemRow(i)" />
                 </div>
-                <UButton
-                  variant="ghost"
-                  color="neutral"
-                  size="sm"
-                  icon="solar:trash-bin-minimalistic-linear"
-                  class="shrink-0"
-                  :aria-label="t('quotations.removeItem')"
-                  @click="removeItemRow(i)"
-                />
-              </div>
+              </fieldset>
             </div>
 
-            <!-- Auto-calculated total -->
-            <div
-              class="mt-3 flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-4 py-3"
-            >
-              <div>
-                <p class="text-sm font-medium text-default">{{ t("quotations.total") }}</p>
-                <p class="text-xs text-muted">{{ t("quotations.totalAuto") }}</p>
+            <div class="mt-3 grid gap-4 rounded-xl bg-muted p-4 sm:grid-cols-2">
+              <div class="grid grid-cols-2 gap-3 self-start">
+                <UFormField label="ส่วนลดเพิ่มเติม (บาท)"><UInput v-model="form.discount" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                <UFormField label="ค่าจัดส่ง (บาท)"><UInput v-model="form.shippingFee" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                <UFormField label="มัดจำประกัน (%)"><UInput v-model="form.depositPercent" type="number" inputmode="numeric" min="0" max="100" step="1" class="w-full" /></UFormField>
               </div>
-              <p class="text-lg font-bold text-default tabular-nums">
-                {{ formatMoney(computedTotal) }}
-              </p>
+              <dl class="space-y-1 text-sm">
+                <div v-for="line in summary" :key="line.label" class="flex justify-between gap-3"><dt class="text-muted">{{ line.label }}</dt><dd class="tabular-nums">{{ formatMoney(line.value / 100) }}</dd></div>
+                <div class="flex items-baseline justify-between gap-3 border-t border-default pt-2"><dt class="font-semibold">ยอดสุทธิ</dt><dd class="text-xl font-bold text-primary tabular-nums">{{ formatMoney(amounts.net / 100) }}</dd></div>
+              </dl>
             </div>
           </div>
 
@@ -433,6 +405,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText, quotationAmounts, VAT_PERCENT } from "@rentflow/shared";
 import { z } from "zod";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Customer, Paginated, Project, Quotation } from "~/types/api";
@@ -470,7 +443,11 @@ watch(searchInput, (value) => {
   }, 300);
 });
 
+const from = ref("");
+const to = ref("");
 const query = computed(() => ({
+  from: from.value || undefined,
+  to: to.value || undefined,
   page: page.value,
   pageSize: PAGE_SIZE,
   projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
@@ -529,13 +506,15 @@ const statusFilterOptions = computed(() => [
 
 const hasActiveFilters = computed(
   () =>
-    search.value !== "" ||
+    from.value !== "" || search.value !== "" ||
     projectFilter.value !== "ALL" ||
     customerFilter.value !== "ALL" ||
     statusFilter.value !== "ALL",
 );
 
 const clearFilters = () => {
+  from.value = "";
+  to.value = "";
   searchInput.value = "";
   search.value = "";
   projectFilter.value = "ALL";
@@ -551,8 +530,10 @@ const editingId = ref<string | null>(null);
 /** One row of the quotation items editor. Numbers stay strings for inputs. */
 interface ItemRow {
   description: string;
+  detail: string;
   quantity: string;
   unitPrice: string;
+  discountPercent: string;
 }
 
 /**
@@ -570,6 +551,8 @@ const parseItemsToRows = (value: unknown): ItemRow[] => {
     const unitPrice = o.unitPrice ?? o.price ?? o.rate;
     rows.push({
       description: description != null ? String(description) : "",
+      detail: typeof o.detail === "string" ? o.detail : "",
+      discountPercent: Number(o.discountPercent) ? String(o.discountPercent) : "",
       quantity:
         quantity != null && Number.isFinite(Number(quantity)) ? String(quantity) : "",
       unitPrice:
@@ -583,7 +566,7 @@ const rowTotal = (row: ItemRow): number => {
   const qty = Number(row.quantity);
   const price = Number(row.unitPrice);
   if (!Number.isFinite(qty) || !Number.isFinite(price)) return 0;
-  return qty * price;
+  return Math.round(qty * price * (100 - (Number(row.discountPercent) || 0))) / 100;
 };
 
 const emptyForm = () => ({
@@ -593,22 +576,36 @@ const emptyForm = () => ({
   projectId: "ALL",
   validUntil: "",
   items: [] as ItemRow[],
+  discount: "",
+  shippingFee: "",
+  depositPercent: "",
+  shippingMethod: "",
   notes: "",
 });
 const form = reactive(emptyForm());
 
 const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  title: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
+  number: z.string().min(1, t("validation.number")),
+  title: z.string().min(1, t("validation.title")).refine(isCleanText, t("validation.badWords")),
+  customerId: z.string().min(1, t("validation.customerId")),
 });
 
-const computedTotal = computed(() =>
-  form.items.reduce((sum, row) => sum + rowTotal(row), 0),
-);
+/** Same calculation as the API and the PDF. */
+const amounts = computed(() => quotationAmounts(
+  form.items.map((row) => ({ quantity: Number(row.quantity) || 0, unitPrice: Number(row.unitPrice) || 0, discountPercent: Number(row.discountPercent) || 0 })),
+  { discount: Number(form.discount) || 0, shippingFee: Number(form.shippingFee) || 0, depositPercent: Number(form.depositPercent) || 0 },
+));
+const summary = computed(() => [
+  { label: "รวมเป็นเงิน", value: amounts.value.regular },
+  { label: "ส่วนลด", value: amounts.value.price - amounts.value.regular - amounts.value.extraDiscount },
+  { label: "ค่าจัดส่ง", value: amounts.value.shipping },
+  { label: "ยอดรวม (รวม VAT แล้ว)", value: amounts.value.withVat },
+  { label: `VAT ${VAT_PERCENT}% ที่รวมอยู่`, value: amounts.value.vat },
+  { label: "มัดจำประกันสินค้า", value: amounts.value.deposit },
+]);
 
 const addItemRow = () => {
-  form.items.push({ description: "", quantity: "", unitPrice: "" });
+  form.items.push({ description: "", detail: "", quantity: "1", unitPrice: "", discountPercent: "" });
 };
 
 const removeItemRow = (index: number) => {
@@ -634,6 +631,10 @@ const openEdit = (q: Quotation) => {
     projectId: q.projectId ?? "ALL",
     validUntil: q.validUntil ? q.validUntil.slice(0, 10) : "",
     items: parseItemsToRows(q.items),
+    discount: Number(q.discount) ? String(q.discount) : "",
+    shippingFee: Number(q.shippingFee) ? String(q.shippingFee) : "",
+    depositPercent: q.depositPercent ? String(q.depositPercent) : "",
+    shippingMethod: q.shippingMethod ?? "",
     notes: q.notes ?? "",
   });
   formError.value = "";
@@ -657,28 +658,33 @@ const onSubmit = async () => {
   formError.value = "";
 
   // Validate rows and build the items payload (skip fully empty rows).
-  const items: { description: string; quantity: number; unitPrice: number }[] = [];
+  const items: { description: string; detail: string; quantity: number; unitPrice: number; discountPercent: number }[] = [];
   for (const row of form.items) {
     const hasContent =
       row.description.trim() !== "" ||
-      row.quantity.trim() !== "" ||
-      row.unitPrice.trim() !== "";
+      String(row.quantity).trim() !== "" ||
+      String(row.unitPrice).trim() !== "";
     if (!hasContent) continue;
-    const qty = row.quantity.trim() === "" ? 0 : Number(row.quantity);
-    const price = row.unitPrice.trim() === "" ? 0 : Number(row.unitPrice);
+    const qty = String(row.quantity).trim() === "" ? 0 : Number(row.quantity);
+    const price = String(row.unitPrice).trim() === "" ? 0 : Number(row.unitPrice);
+    const discountPercent = Number(row.discountPercent || 0);
     if (
       !Number.isFinite(qty) ||
       qty < 0 ||
       !Number.isFinite(price) ||
-      price < 0
+      price < 0 ||
+      !(discountPercent >= 0 && discountPercent <= 100)
     ) {
       formError.value = t("quotations.itemsRowInvalid");
       return;
     }
-    items.push({ description: row.description.trim(), quantity: qty, unitPrice: price });
+    items.push({ description: row.description.trim(), detail: row.detail.trim(), quantity: qty, unitPrice: price, discountPercent });
   }
 
-  const total = items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0);
+  if (amounts.value.extraDiscount > amounts.value.price) {
+    formError.value = "ส่วนลดเพิ่มเติมมากกว่าราคาสินค้า";
+    return;
+  }
 
   saving.value = true;
   try {
@@ -686,8 +692,12 @@ const onSubmit = async () => {
       number: form.number.trim(),
       title: form.title.trim(),
       customerId: form.customerId,
-      total,
+      total: amounts.value.withVat / 100,
       items,
+      discount: Number(form.discount) || 0,
+      shippingFee: Number(form.shippingFee) || 0,
+      depositPercent: Number(form.depositPercent) || 0,
+      shippingMethod: form.shippingMethod.trim() || null,
     };
     if (form.projectId && form.projectId !== "ALL") body.projectId = form.projectId;
     if (form.validUntil) body.validUntil = form.validUntil;

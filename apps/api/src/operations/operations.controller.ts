@@ -5,7 +5,7 @@ import {
 import { Prisma } from "@prisma/client";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { lockRow, paging, WorkflowErrors } from "../rentals/workflow";
+import { dayWindow, lockRow, overlapping, paging, WorkflowErrors } from "../rentals/workflow";
 import {
   ClockInput, CrewInput, InspectionInput, MaintenanceInput, SubrentalInput, SupplierInput, TaskInput, TripInput,
   RegisterUnitInput, UnitCodesInput, GenerateCodesInput, VehicleInput,
@@ -22,11 +22,11 @@ export class TasksController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Req() req: SessionRequest, @Query("page") page?: string) {
+  list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     const where = managesTasks(req) ? {} : { OR: [{ createdById: req.user.id }, { assigneeId: req.user.id }] };
     return this.db.task.findMany({
-      where, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      where: { ...where, dueAt: dayWindow(from, to) }, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       include: { assignee: { select: personSummary }, createdBy: { select: personSummary } },
     });
   }
@@ -111,9 +111,10 @@ export class SubrentalsController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.subrental.findMany({
+      where: { ...overlapping(dayWindow(from, to)) },
       take, skip, orderBy: [{ startDate: "desc" }, { id: "asc" }],
       include: { supplier: { select: { id: true, name: true } } },
     });
@@ -141,9 +142,10 @@ export class MaintenanceController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.maintenanceLog.findMany({
+      where: { createdAt: dayWindow(from, to) },
       take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       include: { equipment: { select: assetSummary }, unit: { select: { id: true, serialNumber: true } } },
     });
@@ -166,9 +168,10 @@ export class InspectionsController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.inspection.findMany({
+      where: { createdAt: dayWindow(from, to) },
       take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       include: { equipment: { select: assetSummary } },
     });
@@ -189,9 +192,10 @@ export class CrewController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.assignment.findMany({
+      where: { ...overlapping(dayWindow(from, to)) },
       take, skip, orderBy: [{ startDate: "desc" }, { id: "asc" }],
       include: { user: { select: personSummary }, project: { select: projectSummary } },
     });
@@ -225,9 +229,10 @@ export class TransportController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.transportTrip.findMany({
+      where: { scheduledAt: dayWindow(from, to) },
       take, skip, orderBy: [{ scheduledAt: "desc" }, { id: "asc" }],
       include: { vehicle: { select: { id: true, plate: true, name: true } } },
     });
@@ -268,11 +273,11 @@ export class TimeController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Req() req: SessionRequest, @Query("page") page?: string) {
+  list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     const where = ["OWNER", "PROJECT_MANAGER", "FINANCE"].includes(req.user.role) ? {} : { userId: req.user.id };
     return this.db.timeLog.findMany({
-      where, take, skip, orderBy: [{ clockIn: "desc" }, { id: "asc" }],
+      where: { ...where, clockIn: dayWindow(from, to) }, take, skip, orderBy: [{ clockIn: "desc" }, { id: "asc" }],
       include: { user: { select: personSummary }, project: { select: projectSummary } },
     });
   }
@@ -309,9 +314,10 @@ export class ActivityController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Query("page") page?: string) {
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip } = paging(page, "50");
     return this.db.activityLog.findMany({
+      where: { createdAt: dayWindow(from, to) },
       take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
       select: { id: true, action: true, entity: true, entityId: true, createdAt: true, user: { select: personSummary } },
     });

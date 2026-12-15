@@ -65,11 +65,11 @@
           :description="t('common.emptyHint')"
         />
 
-        <div v-else-if="stock" class="overflow-hidden rounded-2xl border border-default bg-elevated">
+        <div v-else-if="stock" class="overflow-hidden panel">
           <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table v-stack class="stack-table w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("catalog.name") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("catalog.category") }}</th>
                   <th class="px-4 py-3 text-right font-medium">{{ t("common.total") }}</th>
@@ -110,11 +110,11 @@
           :description="t('common.emptyHint')"
         />
 
-        <div v-else-if="moves" class="overflow-hidden rounded-2xl border border-default bg-elevated">
+        <div v-else-if="moves" class="overflow-hidden panel">
           <div class="overflow-x-auto">
-            <table class="w-full text-sm">
+            <table v-stack class="stack-table w-full text-sm">
               <thead>
-                <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+                <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                   <th class="px-4 py-3 font-medium">{{ t("inventory.type") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("catalog.name") }}</th>
                   <th class="px-4 py-3 font-medium">{{ t("inventory.warehouses") }}</th>
@@ -134,7 +134,7 @@
                   <td class="px-4 py-3 text-toned">{{ move.warehouse?.name ?? "—" }}</td>
                   <td class="px-4 py-3 text-right text-toned tabular-nums">{{ move.qty }}</td>
                   <td class="px-4 py-3 text-xs text-muted">{{ move.reference || "—" }}</td>
-                  <td class="px-4 py-3 text-xs text-muted tabular-nums">{{ formatDateTime(move.createdAt) }}</td>
+                  <td class="px-4 py-3 text-xs text-muted tabular-nums sm:whitespace-nowrap">{{ formatDateTime(move.createdAt) }}</td>
                 </tr>
               </tbody>
             </table>
@@ -313,8 +313,8 @@ const unitOptions = computed(() =>
 );
 
 const moveSchema = z.object({
-  equipmentId: z.string().min(1, t("common.required")),
-  warehouseId: z.string().min(1, t("common.required")),
+  equipmentId: z.string().min(1, t("validation.equipmentId")),
+  warehouseId: z.string().min(1, t("validation.warehouseId")),
 });
 
 const savingMove = ref(false);
@@ -352,7 +352,7 @@ const onSubmitMove = async () => {
     };
     if (moveForm.type === "TRANSFER") {
       if (!moveForm.unitId) {
-        moveError.value = t("common.required");
+        moveError.value = t("validation.incomplete");
         savingMove.value = false;
         return;
       }
@@ -372,5 +372,4 @@ const onSubmitMove = async () => {
   }
 };
 
-const statusKeys = ["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"] as const;
 </script>

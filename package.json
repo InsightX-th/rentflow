@@ -5,7 +5,7 @@
   "description": "RentFlow — AV Rental ERP (monorepo)",
   "packageManager": "pnpm@10.33.2",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.12"
   },
   "scripts": {
     "dev": "pnpm run --parallel dev",
@@ -13,18 +13,20 @@
     "dev:api": "pnpm --filter @rentflow/api dev",
     "build": "pnpm -r build",
     "build:web": "pnpm --filter @rentflow/web build",
-    "build:api": "pnpm --filter @rentflow/api build",
-    "lint": "pnpm -r lint",
-    "typecheck": "pnpm -r typecheck",
+    "build:api": "pnpm --filter @rentflow/shared build && pnpm --filter @rentflow/api build",
+    "lint": "eslint .",
+    "typecheck": "pnpm --filter @rentflow/shared build && pnpm -r typecheck",
     "db:generate": "pnpm --filter @rentflow/api prisma:generate",
     "db:migrate": "pnpm --filter @rentflow/api prisma:migrate",
-    "db:seed": "pnpm --filter @rentflow/api prisma:seed"
+    "db:seed": "pnpm --filter @rentflow/api prisma:seed",
+    "test": "pnpm -r test"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
     "eslint": "^9.39.5",
     "eslint-config-prettier": "^10.2.0",
     "eslint-plugin-vue": "^10.13.0",
+    "jiti": "^2.7.0",
     "prettier": "^3.10.3",
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.76.0",

@@ -9,6 +9,8 @@
       </template>
     </PageHeader>
 
+    <PageKpis page="contracts" />
+
     <UAlert
       v-if="!canWrite"
       :title="t('contracts.noWritePermission')"
@@ -37,6 +39,7 @@
         :placeholder="t('contracts.selectStatus')"
         class="w-full sm:w-40"
       />
+      <DateRangeFilter v-model:from="from" v-model:to="to" label="ช่วงสัญญา" @change="page = 1" />
       <UButton
         variant="ghost"
         color="neutral"
@@ -74,11 +77,11 @@
 
     <div v-else-if="data">
       <!-- Desktop table (≥640px) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+      <div class="hidden overflow-hidden panel sm:block">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("contracts.number") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("contracts.docTitle") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("contracts.project") }}</th>
@@ -107,7 +110,7 @@
               <td class="px-4 py-3 text-right font-semibold text-default tabular-nums">
                 {{ formatMoney(item.total) }}
               </td>
-              <td class="px-4 py-3 text-toned tabular-nums">
+              <td class="px-4 py-3 text-toned tabular-nums sm:whitespace-nowrap">
                 {{ formatDate(item.startDate) }} – {{ formatDate(item.endDate) }}
               </td>
               <td class="px-4 py-3">
@@ -139,7 +142,7 @@
         <div
           v-for="item in data.items"
           :key="item.id"
-          class="rounded-2xl border border-default bg-elevated p-4"
+          class="panel p-4"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -218,10 +221,10 @@
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('contracts.startDate')" name="startDate" required>
-              <UInput v-model="form.startDate" type="date" class="w-full" />
+              <DateField v-model="form.startDate" />
             </UFormField>
             <UFormField :label="t('contracts.endDate')" name="endDate" required>
-              <UInput v-model="form.endDate" type="date" class="w-full" />
+              <DateField v-model="form.endDate" />
             </UFormField>
           </div>
 
@@ -338,6 +341,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText } from "@rentflow/shared";
 import { z } from "zod";
 import type { DropdownMenuItem } from "@nuxt/ui";
 import type { Paginated, Project, RentalContract } from "~/types/api";
@@ -374,7 +378,11 @@ watch(searchInput, (value) => {
   }, 300);
 });
 
+const from = ref("");
+const to = ref("");
 const query = computed(() => ({
+  from: from.value || undefined,
+  to: to.value || undefined,
   page: page.value,
   pageSize: PAGE_SIZE,
   projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
@@ -419,12 +427,14 @@ const statusFilterOptions = computed(() => [
 
 const hasActiveFilters = computed(
   () =>
-    search.value !== "" ||
+    from.value !== "" || search.value !== "" ||
     projectFilter.value !== "ALL" ||
     statusFilter.value !== "ALL",
 );
 
 const clearFilters = () => {
+  from.value = "";
+  to.value = "";
   searchInput.value = "";
   search.value = "";
   projectFilter.value = "ALL";
@@ -451,12 +461,12 @@ const emptyForm = () => ({
 const form = reactive(emptyForm());
 
 const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  title: z.string().min(1, t("common.required")),
-  projectId: z.string().min(1, t("common.required")),
-  total: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
+  number: z.string().min(1, t("validation.number")),
+  title: z.string().min(1, t("validation.title")).refine(isCleanText, t("validation.badWords")),
+  projectId: z.string().min(1, t("validation.projectId")),
+  total: z.string().min(1, t("validation.total")),
+  startDate: z.string().min(1, t("validation.startDate")),
+  endDate: z.string().min(1, t("validation.endDate")),
 });
 
 const saving = ref(false);
@@ -491,7 +501,7 @@ const onSubmit = async () => {
   formError.value = "";
   const total = Number(form.total);
   if (!Number.isFinite(total) || total < 0) {
-    formError.value = t("common.required");
+    formError.value = t("validation.incomplete");
     return;
   }
   if (form.endDate <= form.startDate) {

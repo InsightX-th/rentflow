@@ -5,8 +5,8 @@ import { AppModule } from "./app.module";
 
 const bootstrap = async () => {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  // The company logo is submitted as a data URI (max 500 KB of text).
-  app.useBodyParser("json", { limit: "600kb" });
+  // Company and bank logos are submitted as data URIs (about 710 KB of text at most).
+  app.useBodyParser("json", { limit: "800kb" });
 
   app.enableShutdownHooks();
   app.setGlobalPrefix("api");

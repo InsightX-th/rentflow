@@ -1,0 +1,89 @@
+export interface CalendarBooking {
+  id: string; code: string; name: string; venue: string | null; province: string | null; startDate: string; endDate: string;
+  status: string; quantity?: number | null;
+}
+
+const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Calendar day in Thailand, whatever the zone of the server or browser. */
+export const dayKey = (date: Date | string): string => parts.format(typeof date === "string" ? new Date(date) : date);
+/** Noon UTC of that day: safe for adding days and for formatting in any zone. */
+export const dayFrom = (key: string): Date => new Date(`${key}T12:00:00Z`);
+export const addDays = (key: string, count: number): string => new Date(dayFrom(key).getTime() + count * 86_400_000).toISOString().slice(0, 10);
+export const daySpan = (from: string, to: string): number => Math.round((dayFrom(to).getTime() - dayFrom(from).getTime()) / 86_400_000);
+
+const day = new Intl.DateTimeFormat("th-TH", { day: "numeric", month: "short", timeZone: "Asia/Bangkok" });
+const time = new Intl.DateTimeFormat("th-TH", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Bangkok" });
+export const bookingPeriod = ({ startDate, endDate }: Pick<CalendarBooking, "startDate" | "endDate">): string => {
+  const [start, end] = [new Date(startDate), new Date(endDate)];
+  return dayKey(start) === dayKey(end)
+    ? `${day.format(start)} · ${time.format(start)}–${time.format(end)} น.`
+    : `${day.format(start)} – ${day.format(end)}`;
+};
+
+export const bookingStatus: Record<string, { label: string; tone: string }> = {
+  DRAFT: { label: "ร่าง / รอยืนยัน", tone: "bg-warning text-[#2b2800]" },
+  CONFIRMED: { label: "ยืนยันแล้ว", tone: "bg-primary text-white" },
+  IN_PROGRESS: { label: "ออกงานอยู่", tone: "bg-[#7a24a3] text-white" },
+  COMPLETED: { label: "เสร็จสิ้น", tone: "bg-[#00793f] text-white" },
+  CANCELLED: { label: "ยกเลิก", tone: "bg-accented text-toned" },
+};
+
+export const bookingsOn = (bookings: CalendarBooking[], key: string): CalendarBooking[] =>
+  bookings.filter((booking) => dayKey(booking.startDate) <= key && dayKey(booking.endDate) >= key);
+
+export interface WeekBar { booking: CalendarBooking; from: number; span: number; lane: number; starts: boolean; ends: boolean }
+export interface WeekLayout { days: string[]; bars: WeekBar[]; more: { key: string; column: number; count: number }[] }
+
+/** Stacks the jobs of one week so none overlap; whatever does not fit becomes "+n" on its days. */
+export const layoutWeek = (days: string[], bookings: CalendarBooking[], maxLanes: number): WeekLayout => {
+  const [first = "", last = ""] = [days[0], days.at(-1)];
+  const lanes: number[] = [];
+  const overflow = new Map<number, number>();
+  const bars = bookings
+    .map((booking) => ({ booking, start: dayKey(booking.startDate), end: dayKey(booking.endDate) }))
+    .filter(({ start, end }) => start <= last && end >= first)
+    .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end))
+    .flatMap(({ booking, start, end }): WeekBar[] => {
+      const from = Math.max(0, daySpan(first, start));
+      const to = Math.min(days.length - 1, daySpan(first, end));
+      const free = lanes.findIndex((busyUntil) => busyUntil < from);
+      const lane = free < 0 ? lanes.length : free;
+      if (lane >= maxLanes) {
+        for (let column = from; column <= to; column++) overflow.set(column, (overflow.get(column) ?? 0) + 1);
+        return [];
+      }
+      lanes[lane] = to;
+      return [{ booking, from, span: to - from + 1, lane, starts: start >= first, ends: end <= last }];
+    });
+  return { days, bars, more: [...overflow].map(([column, count]) => ({ key: days[column] ?? "", column, count })) };
+};
+
+/** Full weeks, Sunday first, covering both days. */
+export const weeksBetween = (from: string, to: string): string[][] => {
+  const start = addDays(from, -dayFrom(from).getUTCDay());
+  const count = Math.floor(daySpan(start, to) / 7) + 1;
+  return Array.from({ length: count }, (_, week) => Array.from({ length: 7 }, (_day, index) => addDays(start, week * 7 + index)));
+};
+
+export interface StockBooking { qty: number; startDate: string; endDate: string; status: string; project?: { name: string } | null }
+export interface StockSpan { from: number; days: number; free: number; bookings: StockBooking[] }
+
+/** Runs of consecutive days with the same bookings. Days with nothing booked are left out. */
+export const stockSpans = (days: string[], capacity: number, bookings: StockBooking[]): StockSpan[] => {
+  const today = dayKey(new Date());
+  const spans: StockSpan[] = [];
+  let previous = "";
+  days.forEach((day, index) => {
+    const active = bookings.map((booking, id) => ({ booking, id })).filter(({ booking }) => {
+      // Equipment that should be back but is not stays unavailable until it is returned.
+      const late = booking.status === "OUT" && dayKey(booking.endDate) < today;
+      return dayKey(booking.startDate) <= day && (late || dayKey(booking.endDate) >= day);
+    });
+    const key = active.map(({ id }) => id).join();
+    const current = spans.at(-1);
+    if (key && key === previous && current) current.days++;
+    else if (key) spans.push({ from: index, days: 1, free: capacity - active.reduce((sum, { booking }) => sum + booking.qty, 0), bookings: active.map(({ booking }) => booking) });
+    previous = key;
+  });
+  return spans;
+};

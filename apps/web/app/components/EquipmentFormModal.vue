@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText } from "@rentflow/shared";
 import { z } from "zod";
 import type { Equipment } from "~/types/api";
 
@@ -96,12 +97,12 @@ const emptyForm = () => ({
 const form = reactive(emptyForm());
 
 const schema = z.object({
-  sku: z.string().min(1, t("common.required")),
-  name: z.string().min(1, t("common.required")),
-  brand: z.string().min(1, t("common.required")),
-  model: z.string().min(1, t("common.required")),
-  category: z.string().min(1, t("common.required")),
-  dailyRate: z.string().min(1, t("common.required")),
+  sku: z.string().min(1, t("validation.sku")),
+  name: z.string().min(1, t("validation.name")).refine(isCleanText, t("validation.badWords")),
+  brand: z.string().min(1, t("validation.brand")),
+  model: z.string().min(1, t("validation.model")),
+  category: z.string().min(1, t("validation.category")),
+  dailyRate: z.string().min(1, t("validation.dailyRate")),
 });
 
 // Reset/populate the form each time the modal opens.

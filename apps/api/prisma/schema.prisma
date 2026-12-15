@@ -235,6 +235,10 @@ model Quotation {
   total       Decimal  @db.Decimal(12, 2)
   validUntil  DateTime?
   items       Json? // line items
+  discount       Decimal @default(0) @db.Decimal(12, 2) // extra discount, VAT included
+  shippingFee    Decimal @default(0) @db.Decimal(12, 2)
+  depositPercent Int     @default(0)
+  shippingMethod String?
   notes       String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

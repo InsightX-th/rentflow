@@ -61,11 +61,11 @@
 
     <div v-else-if="data">
       <!-- Desktop table (≥640px) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+      <div class="hidden overflow-hidden panel sm:block">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("catalog.sku") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("catalog.name") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("catalog.brand") }}</th>
@@ -83,7 +83,7 @@
               class="cursor-pointer transition-colors hover:bg-muted/50"
               @click="router.push(`/catalog/${item.id}`)"
             >
-              <td class="px-4 py-3 font-mono text-xs text-toned">{{ item.sku }}</td>
+              <td class="px-4 py-3 font-mono text-xs text-toned sm:whitespace-nowrap">{{ item.sku }}</td>
               <td class="px-4 py-3">
                 <NuxtLink
                   :to="`/catalog/${item.id}`"
@@ -128,7 +128,7 @@
         <div
           v-for="item in data.items"
           :key="item.id"
-          class="rounded-2xl border border-default bg-elevated p-4"
+          class="panel p-4"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">

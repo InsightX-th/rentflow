@@ -1,12 +1,20 @@
 <template>
   <section class="space-y-4">
-    <h1 class="text-xl font-semibold">{{ mode === "rfid" ? "ประตู RFID" : "สแกน QR และบาร์โค้ด" }}</h1>
+    <PageHeader
+      :title="mode === 'rfid' ? 'RFID Gate' : 'สแกน QR / บาร์โค้ด'"
+      :subtitle="mode === 'rfid' ? 'อ่านแท็ก RFID ที่ประตูคลัง แล้วจับคู่กับอุปกรณ์รายชิ้น' : 'ค้นหาอุปกรณ์ด้วยกล้อง เครื่องสแกน USB หรือพิมพ์รหัส'"
+    >
+      <template v-if="mode === 'qr' && can('inventory')" #actions>
+        <UButton to="/scanner/labels" variant="outline" color="neutral" icon="solar:printer-linear">พิมพ์ฉลาก</UButton>
+        <UButton to="/warehouse" variant="outline" color="neutral" icon="solar:garage-linear">งานคลัง</UButton>
+      </template>
+    </PageHeader>
     <UAlert v-if="!can('inventory')" color="warning" title="บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลคลัง" />
     <template v-else>
       <UCard>
         <form class="flex flex-wrap items-end gap-3" @submit.prevent="lookup">
-          <UFormField :label="mode === 'rfid' ? 'รหัสแท็ก RFID' : 'รหัส QR บาร์โค้ด หรือหมายเลขประจำเครื่อง'">
-            <UInput v-model="code" autofocus maxlength="160" autocomplete="off" />
+          <UFormField class="w-full sm:w-96" :label="mode === 'rfid' ? 'รหัสแท็ก RFID' : 'รหัส QR บาร์โค้ด หรือหมายเลขประจำเครื่อง'">
+            <UInput v-model="code" autofocus maxlength="160" autocomplete="off" size="xl" icon="solar:scanner-linear" class="w-full" />
           </UFormField>
           <UButton type="submit" :loading="scanning" :disabled="!code.trim()">ค้นหา</UButton>
           <UButton v-if="can('inventory', 'write')" variant="soft" type="button" @click="openRegister">ลงทะเบียนอุปกรณ์รายชิ้น</UButton>
@@ -23,7 +31,7 @@
             <UFormField label="รุ่นอุปกรณ์" required><USelect v-model="registerForm.equipmentId" :items="equipmentOptions" class="w-full" /></UFormField>
             <UFormField label="คลัง" required><USelect v-model="registerForm.warehouseId" :items="warehouseOptions" class="w-full" /></UFormField>
             <UFormField label="หมายเลขประจำเครื่อง" required><UInput v-model="registerForm.serialNumber" required maxlength="160" class="w-full" /></UFormField>
-            <UFormField label="QR หรือบาร์โค้ด"><UInput v-model="registerForm.qrCode" maxlength="160" class="w-full" /></UFormField>
+            <UFormField label="รหัส QR / บาร์โค้ด" help="เว้นว่างไว้ ระบบจะสร้างรหัสให้"><UInput v-model="registerForm.qrCode" maxlength="160" class="w-full" /></UFormField>
             <UFormField label="RFID"><UInput v-model="registerForm.rfidTag" maxlength="160" class="w-full" /></UFormField>
             <UButton type="submit" :loading="registerBusy">ลงทะเบียน</UButton>
           </form>
@@ -39,7 +47,10 @@
             <NuxtLink :to="`/catalog/${unit.equipment.id}`" class="font-medium text-primary">{{ unit.equipment.name }}</NuxtLink>
             <p class="text-sm text-muted">{{ unit.serialNumber }} · {{ unit.warehouse?.name ?? "ไม่ระบุคลัง" }} · {{ operationLabels[unit.status] ?? unit.status }}</p>
           </div>
-          <UButton v-if="can('inventory', 'write')" variant="soft" @click="edit(unit)">ตั้งรหัสอุปกรณ์</UButton>
+          <div class="flex flex-wrap gap-2">
+            <UButton :to="{ path: '/scanner/labels', query: { unit: unit.id } }" variant="soft" icon="solar:printer-linear">พิมพ์ฉลาก</UButton>
+            <UButton v-if="can('inventory', 'write')" variant="soft" @click="edit(unit)">ตั้งรหัสอุปกรณ์</UButton>
+          </div>
         </div>
         <form v-if="selected?.id === unit.id" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="saveCodes">
           <UFormField label="QR"><UInput v-model="qrCode" maxlength="160" /></UFormField>
@@ -171,7 +182,7 @@ const startCamera = async () => {
         }
       } catch {
         stopCamera();
-        fault.value = "อ่านกล้องไม่สำเร็จ ใช้เครื่องสแกนหรือกรอกรหัสได้ครับ";
+        fault.value = "อ่านกล้องไม่สำเร็จ ใช้เครื่องสแกนหรือกรอกรหัสแทนได้";
       }
     };
     await read();

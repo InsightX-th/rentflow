@@ -7,6 +7,7 @@
       <template #actions>
         <UButton v-if="can('projects', 'write') && project" :to="{ path: '/projects/new', query: { template: project.id } }" variant="soft">สร้างจากโปรเจกต์นี้</UButton>
         <StatusBadge v-if="project" :status="project.status" kind="project" />
+        <UButton v-if="can('rentals') && project?.reservations.length" :href="`/api/proxy/projects/${project.id}/checklist/pdf`" external download variant="outline" color="neutral" icon="solar:clipboard-check-linear">ใบเช็กอุปกรณ์</UButton>
         <UButton
           v-if="canWrite && project"
           variant="outline"
@@ -41,7 +42,7 @@
 
     <template v-else-if="project">
       <!-- ── Info ─────────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">{{ t("common.details") }}</h2>
         <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
@@ -84,16 +85,16 @@
       </section>
 
       <!-- ── Reservations ─────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("projects.reservations") }}
           <span class="ml-1 text-muted">({{ project.reservations?.length ?? 0 }})</span>
         </h2>
         <EmptyState v-if="!project.reservations?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack class="stack-table w-full text-sm">
             <thead>
-              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                 <th class="px-3 py-2 font-medium">{{ t("catalog.name") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("catalog.sku") }}</th>
                 <th class="px-3 py-2 text-right font-medium">{{ t("common.qty") }}</th>
@@ -105,10 +106,10 @@
             <tbody class="divide-y divide-default">
               <tr v-for="res in project.reservations" :key="res.id">
                 <td class="px-3 py-2.5 font-medium text-default">{{ res.equipment?.name ?? "—" }}</td>
-                <td class="px-3 py-2.5 font-mono text-xs text-toned">{{ res.equipment?.sku ?? "—" }}</td>
+                <td class="px-3 py-2.5 font-mono text-xs text-toned sm:whitespace-nowrap">{{ res.equipment?.sku ?? "—" }}</td>
                 <td class="px-3 py-2.5 text-right text-toned tabular-nums">{{ res.qty }}</td>
-                <td class="px-3 py-2.5 text-toned tabular-nums">{{ formatDate(res.startDate) }}</td>
-                <td class="px-3 py-2.5 text-toned tabular-nums">{{ formatDate(res.endDate) }}</td>
+                <td class="px-3 py-2.5 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(res.startDate) }}</td>
+                <td class="px-3 py-2.5 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(res.endDate) }}</td>
                 <td class="px-3 py-2.5">
                   <UBadge variant="subtle" size="sm" class="rounded-full">{{ res.status }}</UBadge>
                 </td>
@@ -119,7 +120,7 @@
       </section>
 
       <!-- ── Invoices (finance only) ─────────────────────── -->
-      <section v-if="project.invoices" class="rounded-2xl border border-default bg-elevated p-5">
+      <section v-if="project.invoices" class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("projects.invoices") }}
           <span class="ml-1 text-muted">({{ project.invoices.length }})</span>
@@ -145,7 +146,7 @@
       </section>
 
       <!-- ── Team ────────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("projects.assignments") }}
           <span class="ml-1 text-muted">({{ project.assignments?.length ?? 0 }})</span>
@@ -164,7 +165,7 @@
       </section>
 
       <!-- ── Contracts ───────────────────────────────────── -->
-      <section v-if="project.contracts?.length" class="rounded-2xl border border-default bg-elevated p-5">
+      <section v-if="project.contracts?.length" class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("projects.contracts") }}
           <span class="ml-1 text-muted">({{ project.contracts.length }})</span>
@@ -210,10 +211,10 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('projects.startDate')" name="startDate" required>
-              <UInput v-model="editState.startDate" type="date" class="w-full" />
+              <DateField v-model="editState.startDate" />
             </UFormField>
             <UFormField :label="t('projects.endDate')" name="endDate" required>
-              <UInput v-model="editState.endDate" type="date" class="w-full" />
+              <DateField v-model="editState.endDate" />
             </UFormField>
           </div>
 
@@ -264,6 +265,7 @@
 </template>
 
 <script setup lang="ts">
+import { isCleanText } from "@rentflow/shared";
 import { z } from "zod";
 import type { Customer, Paginated, ProjectDetail, User } from "~/types/api";
 
@@ -326,10 +328,10 @@ const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCEL
 );
 
 const editSchema = z.object({
-  name: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
+  name: z.string().min(1, t("validation.name")).refine(isCleanText, t("validation.badWords")),
+  customerId: z.string().min(1, t("validation.customerId")),
+  startDate: z.string().min(1, t("validation.startDate")),
+  endDate: z.string().min(1, t("validation.endDate")),
 });
 
 const toInputDate = (value: string | undefined): string => {

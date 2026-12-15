@@ -14,6 +14,10 @@
       </template>
     </PageHeader>
 
+    <UTabs v-model="view" :items="viewOptions" :content="false" class="w-full sm:w-96" />
+    <ProjectMonth v-if="view === 'calendar'" />
+    <template v-else>
+
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
       <UInput
@@ -31,7 +35,6 @@
       />
       <USelect v-model="managerId" :items="managerOptions" aria-label="ผู้จัดการ" @update:model-value="onStatusChange" />
       <USelect v-if="can('inventory')" v-model="warehouseId" :items="warehouseOptions" aria-label="คลังของอุปกรณ์ที่ลงทะเบียน" @update:model-value="onStatusChange" />
-      <USelect v-model="view" :items="viewOptions" aria-label="มุมมองโปรเจกต์" />
       <UPopover v-if="view === 'list'">
         <UButton color="neutral" variant="soft">คอลัมน์</UButton>
         <template #content>
@@ -42,6 +45,7 @@
           </div>
         </template>
       </UPopover>
+      <DateRangeFilter v-model:from="from" v-model:to="to" label="ช่วงงาน" @change="page = 1" />
       <UButton
         variant="ghost"
         color="neutral"
@@ -94,25 +98,13 @@
       </div>
       <PaginationBar v-model:page="page" :page-size="PAGE_SIZE" :total="data.total" />
     </div>
-    <div v-else-if="data && view === 'calendar'" class="space-y-3">
-      <UCard v-for="[day, projects] in calendar" :key="day">
-        <h2 class="mb-2 font-medium">{{ day }}</h2>
-        <ul class="space-y-2">
-          <li v-for="project in projects" :key="project.id">
-            <NuxtLink :to="`/projects/${project.id}`" class="text-primary">{{ project.name }}</NuxtLink>
-            <span class="ml-2 text-sm text-muted">ถึง {{ formatDate(project.endDate) }}</span>
-          </li>
-        </ul>
-      </UCard>
-      <PaginationBar v-model:page="page" :page-size="PAGE_SIZE" :total="data.total" />
-    </div>
     <!-- Table -->
-    <div v-else-if="data" class="overflow-hidden rounded-2xl border border-default bg-elevated">
+    <div v-else-if="data" class="overflow-hidden panel">
       <div class="overflow-x-auto">
-        <table class="w-full text-sm">
+        <table v-stack class="stack-table w-full text-sm">
           <thead>
             <tr
-              class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted"
+              class="border-b border-default bg-muted text-left text-xs text-muted"
             >
               <th class="px-4 py-3 font-medium">{{ t("projects.code") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("projects.name") }}</th>
@@ -130,7 +122,7 @@
               class="cursor-pointer transition-colors hover:bg-muted/50"
               @click="openProject(project.id)"
             >
-              <td class="px-4 py-3 font-mono text-xs text-toned">{{ project.code }}</td>
+              <td class="px-4 py-3 font-mono text-xs text-toned sm:whitespace-nowrap">{{ project.code }}</td>
               <td class="px-4 py-3">
                 <NuxtLink
                   :to="`/projects/${project.id}`"
@@ -164,6 +156,7 @@
         />
       </div>
     </div>
+    </template>
   </div>
 </template>
 
@@ -183,7 +176,11 @@ const search = ref("");
 const status = ref("ALL");
 const managerId = ref("ALL");
 const warehouseId = ref("ALL");
-const view = ref("list");
+const route = useRoute();
+const view = computed({
+  get: () => viewOptions.find((option) => option.value === route.query.view)?.value ?? "list",
+  set: (value: string | number) => { void navigateTo({ query: value === "list" ? {} : { view: value } }, { replace: true }); },
+});
 const projectStates = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
 const { data: managers } = await useFetch<{ id: string; name: string }[]>("/api/proxy/projects/managers");
 const { data: warehouses } = await useAsyncData("project-list-warehouses", () =>
@@ -194,7 +191,10 @@ const managerOptions = computed(() => [{ label: "ทุกผู้จัดก�
   ...(managers.value ?? []).map(manager => ({ value: manager.id, label: manager.name }))]);
 const warehouseOptions = computed(() => [{ label: "ทุกคลัง", value: "ALL" },
   ...warehouses.value.map(warehouse => ({ value: warehouse.id, label: warehouse.name }))]);
-const viewOptions = [{ label: "รายการ", value: "list" }, { label: "บอร์ด", value: "board" }, { label: "ปฏิทิน", value: "calendar" }];
+const viewOptions = [
+  { label: "รายการ", value: "list", icon: "solar:list-linear" }, { label: "บอร์ด", value: "board", icon: "solar:widget-linear" },
+  { label: "ปฏิทิน", value: "calendar", icon: "solar:calendar-linear" },
+];
 
 // Debounce the search box so we don't refetch on every keystroke.
 let searchTimer: ReturnType<typeof setTimeout> | undefined;
@@ -218,7 +218,11 @@ const statusOptions = computed(() => [
   })),
 ]);
 
+const from = ref("");
+const to = ref("");
 const query = computed(() => ({
+  from: from.value || undefined,
+  to: to.value || undefined,
   page: page.value,
   pageSize: PAGE_SIZE,
   search: search.value || undefined,
@@ -233,10 +237,12 @@ const { data, pending, error, refresh } = await useFetch<Paginated<Project>>(
 );
 
 const hasActiveFilters = computed(
-  () => search.value !== "" || status.value !== "ALL" || managerId.value !== "ALL" || warehouseId.value !== "ALL",
+  () => from.value !== "" || search.value !== "" || status.value !== "ALL" || managerId.value !== "ALL" || warehouseId.value !== "ALL",
 );
 
 const clearFilters = () => {
+  from.value = "";
+  to.value = "";
   searchInput.value = "";
   search.value = "";
   status.value = "ALL";
@@ -244,17 +250,6 @@ const clearFilters = () => {
   warehouseId.value = "ALL";
   page.value = 1;
 };
-
-const calendar = computed(() => {
-  const groups = new Map<string, Project[]>();
-  for (const item of data.value?.items ?? []) {
-    const day = formatDate(item.startDate);
-    const entries = groups.get(day) ?? [];
-    entries.push(item);
-    groups.set(day, entries);
-  }
-  return [...groups.entries()];
-});
 
 const canWrite = computed(() => can("projects", "write"));
 

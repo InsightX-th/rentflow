@@ -3,5 +3,5 @@
 </template>
 
 <script setup lang="ts">
-useHead({ title: "สแกน QR และบาร์โค้ด" });
+useHead({ title: "สแกน QR / บาร์โค้ด" });
 </script>

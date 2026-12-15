@@ -1,148 +1,85 @@
-import type { Role } from "@rentflow/shared";
-import { permissionMatrix } from "./permissions";
-
 export interface NavItem {
   /** i18n key under `nav.*` */
   key: string;
   icon: string;
   to: string;
-  /** Roles allowed to see this item. Omit = visible to every role. OWNER always sees all. */
-  roles?: Role[];
+  /** Section the role must be able to read. "owner" = OWNER only; omitted = everyone. */
+  resource?: string;
+  /** Key in the /workspace/badges response. */
+  badge?: string;
 }
 
 export interface NavSection {
-  /** i18n key for the section label */
   key: string;
   items: NavItem[];
 }
 
-const operationNav = (key: string, path: string, resource: string, icon: string): NavItem => {
-  return { key: `nav.${key}`, to: `/${path}`, icon: `solar:${icon}-linear`,
-    roles: [...(permissionMatrix.find(rule => rule.resource === resource)?.read ?? [])] };
-};
+const item = (key: string, to: string, icon: string, resource?: string, badge?: string): NavItem =>
+  ({ key: `nav.${key}`, to, icon: `solar:${icon}-linear`, resource, badge });
 
-const operationItems: NavItem[] = [
-  operationNav("tasks", "tasks", "tasks", "check-circle"),
-  { key: "nav.bookingRequests", to: "/booking-requests", icon: "solar:calendar-check-linear",
-    roles: ["OWNER", "PROJECT_MANAGER", "SALES"] },
-  operationNav("warehouse", "warehouse", "inventory", "box"),
-  operationNav("scanner", "scanner", "inventory", "qr-code"),
-  operationNav("rfid", "rfid", "inventory", "scanner"),
-  operationNav("subrentals", "subrentals", "subrentals", "calendar-check"),
-  operationNav("maintenance", "maintenance", "maintenance", "settings"),
-  operationNav("inspections", "inspections", "inspections", "shield-check"),
-  operationNav("crew", "crew", "team", "users-group-two-rounded"),
-  operationNav("transport", "transport", "transport", "case"),
-  operationNav("time", "time", "time", "history"),
-  operationNav("suppliers", "suppliers", "suppliers", "users-group-two-rounded"),
-];
-
-/**
- * Role-aware navigation. Visibility mirrors the API's permission matrix
- * (apps/api/src/auth/permissions.ts): a page is linked only when the user's
- * role may read that resource.
- */
 export const navigation: NavSection[] = [
   {
     key: "nav.overview",
-    items: [{ key: "nav.dashboard", icon: "solar:widget-2-linear", to: "/dashboard" }],
+    items: [item("dashboard", "/dashboard", "widget-2"), item("tasks", "/tasks", "checklist-minimalistic", "tasks", "tasks")],
   },
   {
-    key: "nav.workspace",
+    key: "nav.projectGroup",
     items: [
-      { key: "nav.projects", icon: "solar:case-linear", to: "/projects" },
-      { key: "nav.catalog", icon: "solar:speaker-linear", to: "/catalog" },
-      {
-        key: "nav.inventory",
-        icon: "solar:box-linear",
-        to: "/inventory",
-        roles: ["PROJECT_MANAGER", "WAREHOUSE", "TECHNICIAN"],
-      },
-      {
-        key: "nav.customers",
-        icon: "solar:users-group-two-rounded-linear",
-        to: "/customers",
-        roles: ["PROJECT_MANAGER", "SALES", "FINANCE"],
-      },
-      {
-        key: "nav.invoices",
-        icon: "solar:bill-linear",
-        to: "/invoices",
-        roles: ["FINANCE", "PROJECT_MANAGER"],
-      },
-      {
-        key: "nav.rentals",
-        icon: "solar:calendar-check-linear",
-        to: "/rentals",
-      },
-      {
-        key: "nav.quotations",
-        icon: "solar:document-text-linear",
-        to: "/rentals/quotations",
-      },
-      {
-        key: "nav.contracts",
-        icon: "solar:shield-check-linear",
-        to: "/rentals/contracts",
-      },
-      {
-        key: "nav.planning",
-        icon: "solar:layers-linear",
-        to: "/planning",
-      },
-      {
-        key: "nav.timeline",
-        icon: "solar:history-linear",
-        to: "/timeline",
-      },
-      {
-        key: "nav.loadout",
-        icon: "solar:truck-linear",
-        to: "/scanner/loadout",
-        roles: ["PROJECT_MANAGER", "WAREHOUSE"],
-      },
+      item("projects", "/projects", "folder-with-files", "projects"),
+      item("rentals", "/rentals", "calendar-mark", "rentals"),
+      item("planning", "/planning", "clipboard-list", "rentals"),
+      item("timeline", "/timeline", "sort-by-time", "rentals"),
+      item("quotations", "/quotations", "document-text", "rentals", "quotations"),
+      item("contracts", "/contracts", "document-add", "rentals"),
+      item("bookingRequests", "/booking-requests", "inbox-in", "booking-requests"),
     ],
   },
   {
-    key: "nav.operations",
-    items: operationItems,
+    key: "nav.stockGroup",
+    items: [
+      item("catalog", "/catalog", "box-minimalistic", "equipment"),
+      item("inventory", "/inventory", "garage", "inventory"),
+      item("warehouse", "/warehouse", "transfer-horizontal", "inventory"),
+      item("scanner", "/scanner", "scanner", "inventory"),
+      item("rfid", "/rfid", "podcast", "inventory"),
+      item("loadout", "/scanner/loadout", "stopwatch", "rentals"),
+      item("subrentals", "/subrentals", "hand-shake", "subrentals"),
+      item("maintenance", "/maintenance", "sledgehammer", "maintenance", "maintenance"),
+      item("inspections", "/inspections", "clipboard-check", "inspections"),
+    ],
+  },
+  {
+    key: "nav.resourceGroup",
+    items: [
+      item("crew", "/crew", "users-group-two-rounded", "team"),
+      item("transport", "/transport", "delivery", "transport"),
+      item("time", "/time", "clock-circle", "time"),
+    ],
+  },
+  {
+    key: "nav.partnerGroup",
+    items: [item("customers", "/customers", "buildings", "customers"), item("suppliers", "/suppliers", "shop", "suppliers")],
+  },
+  {
+    key: "nav.financeGroup",
+    items: [item("invoices", "/invoices", "bill-list", "invoices", "invoices"), item("reports", "/reports", "chart-2", "reports")],
   },
   {
     key: "nav.system",
     items: [
-      operationNav("audit", "audit", "activity", "document-text"),
-      {
-        key: "nav.reports",
-        icon: "solar:chart-linear",
-        to: "/reports",
-        roles: ["FINANCE", "PROJECT_MANAGER"],
-      },
-      {
-        key: "nav.documents",
-        icon: "solar:folder-linear",
-        to: "/documents",
-        roles: ["PROJECT_MANAGER", "SALES", "FINANCE"],
-      },
-      {
-        key: "nav.settings",
-        icon: "solar:settings-linear",
-        to: "/settings",
-        roles: ["OWNER"],
-      },
+      item("documents", "/documents", "folder-open", "documents"),
+      item("audit", "/audit", "history", "activity"),
+      item("settings", "/settings", "settings", "owner"),
     ],
   },
 ];
 
-/** Filter the navigation to the sections/items a role may access. */
-export const visibleNavigation = (role: Role | undefined): NavSection[] => {
-  if (!role) return [];
-  return navigation
-    .map((section) => ({
-      ...section,
-      items: section.items.filter(
-        (item) =>
-          role === "OWNER" || !item.roles || item.roles.includes(role),
-      ),
-    }))
-    .filter((section) => section.items.length > 0);
-};
+const items = navigation.flatMap((section) => section.items);
+
+/** The menu entry a path belongs to; the longest match wins (/scanner/loadout over /scanner). */
+export const navItemFor = (path: string): NavItem | undefined =>
+  items.filter(({ to }) => path === to || path.startsWith(`${to}/`)).sort((a, b) => b.to.length - a.to.length)[0];
+
+export const maySee = (entry: NavItem, can: (resource: string) => boolean): boolean =>
+  // "owner" is never in the permission map, so only the OWNER shortcut in `can` passes it.
+  !entry.resource || can(entry.resource);

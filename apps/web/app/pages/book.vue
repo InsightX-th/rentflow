@@ -11,8 +11,8 @@
       <div class="grid gap-3 sm:grid-cols-2">
         <UFormField label="อีเมล" required><UInput v-model="form.email" required type="email" maxlength="254" class="w-full" /></UFormField>
         <UFormField label="โทรศัพท์"><UInput v-model="form.phone" type="tel" maxlength="50" class="w-full" /></UFormField>
-        <UFormField label="เริ่มใช้งาน" required><UInput v-model="form.startDate" required type="datetime-local" class="w-full" /></UFormField>
-        <UFormField label="สิ้นสุด" required><UInput v-model="form.endDate" required type="datetime-local" class="w-full" /></UFormField>
+        <UFormField label="เริ่มใช้งาน" required><DateField v-model="form.startDate" time /></UFormField>
+        <UFormField label="สิ้นสุด" required><DateField v-model="form.endDate" time /></UFormField>
       </div>
       <UFormField label="อุปกรณ์ จำนวน และรายละเอียดงาน" required>
         <UTextarea v-model="form.description" required maxlength="2500" class="w-full" />

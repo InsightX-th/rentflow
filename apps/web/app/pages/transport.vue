@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-8">
     <OperationsTable :config="operations.transport!" />
-    <OperationsTable :config="operations.vehicles!" />
+    <OperationsTable :config="operations.vehicles!" embedded />
   </div>
 </template>
 

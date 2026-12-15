@@ -11,7 +11,10 @@
     </PageHeader>
     <UAlert v-if="!can('invoices')" color="warning" title="บัญชีนี้ไม่มีสิทธิ์ดูรายการรับชำระ" />
     <template v-else>
-      <USelect v-model="method" :items="methods" aria-label="ช่องทางรับชำระ" @update:model-value="page = 1" />
+      <div class="flex flex-wrap gap-2">
+        <USelect v-model="method" :items="methods" aria-label="ช่องทางรับชำระ" @update:model-value="page = 1" />
+        <DateRangeFilter v-model:from="from" v-model:to="to" label="วันที่รับชำระ" @change="page = 1" />
+      </div>
       <ErrorState v-if="error" message="โหลดรายการรับชำระไม่สำเร็จ" @retry="refresh" />
       <p v-else-if="status === 'pending'" role="status">กำลังโหลด…</p>
       <p v-else-if="!data.items.length" class="text-muted">ไม่พบรายการรับชำระ</p>
@@ -45,7 +48,11 @@ const methods = [
   { label: "ทุกช่องทาง", value: "ALL" }, { label: "โอนเงิน", value: "TRANSFER" }, { label: "เงินสด", value: "CASH" },
   { label: "บัตร", value: "CARD" }, { label: "QR", value: "QR" },
 ];
-const filters = computed(() => ({ method: method.value === "ALL" ? undefined : method.value }));
+const from = ref("");
+const to = ref("");
+const filters = computed(() => ({
+  method: method.value === "ALL" ? undefined : method.value, from: from.value || undefined, to: to.value || undefined,
+}));
 const { data, status, error, refresh } = await useAsyncData("all-payments", () =>
   can("invoices") ? request<Paginated<Payment>>("/api/proxy/invoices/payments", { query: { ...filters.value, page: page.value } })
     : Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 }),

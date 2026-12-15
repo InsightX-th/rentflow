@@ -10,16 +10,18 @@ export default defineNuxtConfig({
 
   fonts: {
     families: [
-      { name: "Inter", provider: "google", weights: [400, 500, 600, 700] },
-      { name: "Noto Sans Thai", provider: "google", weights: [400, 500, 600, 700] },
+      { name: "K2D", provider: "google", weights: [400, 500, 600, 700], subsets: ["thai", "latin"] },
       { name: "JetBrains Mono", provider: "google", weights: [400, 500] },
     ],
   },
 
+  // Old addresses kept for bookmarks.
+  routeRules: {
+    "/rentals/quotations": { redirect: "/quotations" },
+    "/rentals/contracts": { redirect: "/contracts" },
+  },
+
   runtimeConfig: {
-    // Server-side only: base URL of the NestJS API used by the server proxy.
-    // Port 4300 (4000 is taken by another app). Use 127.0.0.1, not localhost,
-    // to avoid IPv6 (::1) resolution when the API listens on IPv4 only.
     apiBase: process.env.NUXT_API_BASE || "http://127.0.0.1:4300/api",
     public: {
       appName: "RentFlow",
@@ -37,11 +39,10 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: "th" },
       meta: [
         { charset: "utf-8" },
-        { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         {
           name: "description",
-          content:
-            "ระบบบริหารงานเช่าอุปกรณ์ แสง สี เสียง และจอ LED แบบครบวงจร",
+          content: "ระบบบริหารงานเช่าอุปกรณ์ แสง สี เสียง และจอ LED แบบครบวงจร",
         },
       ],
       link: [{ rel: "icon", type: "image/svg+xml", href: "/brand/logo.svg" }],

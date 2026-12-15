@@ -3,6 +3,7 @@
     <PageHeader :title="invoice?.number || t('common.loading')" :subtitle="invoice?.customer?.name">
       <template #actions>
         <StatusBadge v-if="invoice" :status="invoice.status" kind="invoice" />
+        <UButton v-if="invoice" :href="`/api/proxy/invoices/${invoice.id}/pdf`" external download variant="outline" color="neutral" icon="solar:download-minimalistic-linear">ใบแจ้งหนี้ PDF</UButton>
         <UButton
           v-if="canWrite && invoice?.status === 'DRAFT'"
           color="primary"
@@ -36,7 +37,7 @@
 
     <template v-else-if="invoice">
       <!-- ── Summary ─────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
           <div>
             <dt class="text-xs text-muted">{{ t("invoices.customer") }}</dt>
@@ -95,20 +96,21 @@
       </section>
 
       <!-- ── Payments ────────────────────────────────────── -->
-      <section class="rounded-2xl border border-default bg-elevated p-5">
+      <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">
           {{ t("invoices.payments") }}
           <span class="ml-1 text-muted">({{ invoice.payments?.length ?? 0 }})</span>
         </h2>
         <EmptyState v-if="!invoice.payments?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
         <div v-else class="overflow-x-auto">
-          <table class="w-full text-sm">
+          <table v-stack class="stack-table w-full text-sm">
             <thead>
-              <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
                 <th class="px-3 py-2 font-medium">{{ t("invoices.amount") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("invoices.method") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("invoices.reference") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("invoices.paidAt") }}</th>
+                <th class="px-3 py-2 font-medium">ใบเสร็จ</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-default">
@@ -116,7 +118,8 @@
                 <td class="px-3 py-2.5 font-semibold text-default tabular-nums">{{ formatMoney(pay.amount) }}</td>
                 <td class="px-3 py-2.5 text-toned">{{ t(`invoices.${pay.method}`) }}</td>
                 <td class="px-3 py-2.5 text-xs text-muted">{{ pay.reference || "—" }}</td>
-                <td class="px-3 py-2.5 text-xs text-muted tabular-nums">{{ formatDateTime(pay.paidAt) }}</td>
+                <td class="px-3 py-2.5 text-xs text-muted tabular-nums sm:whitespace-nowrap">{{ formatDateTime(pay.paidAt) }}</td>
+                <td class="px-3 py-1.5"><UButton :href="`/api/proxy/invoices/payments/${pay.id}/pdf`" external download size="sm" variant="soft" icon="solar:download-minimalistic-linear">PDF</UButton></td>
               </tr>
             </tbody>
           </table>
@@ -144,7 +147,7 @@
               <UInput v-model="payForm.reference" class="w-full" />
             </UFormField>
             <UFormField :label="t('invoices.paidAt')" name="paidAt">
-              <UInput v-model="payForm.paidAt" type="date" class="w-full" />
+              <DateField v-model="payForm.paidAt" />
             </UFormField>
           </div>
 
@@ -238,7 +241,7 @@ const methodOptions = ["TRANSFER", "CASH", "CARD", "QR"].map((m) => ({
 }));
 
 const paySchema = z.object({
-  amount: z.string().min(1, t("common.required")),
+  amount: z.string().min(1, t("validation.amount")),
 });
 
 const openPay = () => {
@@ -261,7 +264,7 @@ const onSubmitPay = async () => {
   payError.value = "";
   const amount = Number(payForm.amount);
   if (!Number.isFinite(amount) || amount <= 0) {
-    payError.value = t("common.required");
+    payError.value = t("validation.incomplete");
     return;
   }
   if (amount > outstanding.value) {

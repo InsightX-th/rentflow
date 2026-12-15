@@ -1,136 +1,125 @@
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* ───────────────────────────────────────────────────────────
-   RentFlow design tokens (new design)
-   Nuxt UI v4 resolves every component and semantic utility
-   through the --ui-* variables below, so overriding them here
-   restyles the whole app consistently in light and dark mode.
-   ─────────────────────────────────────────────────────────── */
-
-@theme {
-  --font-sans: "Inter", "Noto Sans Thai", ui-sans-serif, system-ui, sans-serif;
+/* Brand palette. Fills always use these exact values; the *-ink variables are
+   readable shades of the same hue for text on light or dark surfaces. */
+@theme static {
+  --font-sans: "K2D", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-brand-50: #eef3ff;
+  --color-brand-100: #dce7ff;
+  --color-brand-200: #bdd0ff;
+  --color-brand-300: #8fb0ff;
+  --color-brand-400: #5a87ff;
+  --color-brand-500: #004dff;
+  --color-brand-600: #0044e0;
+  --color-brand-700: #0037b8;
+  --color-brand-800: #062d8f;
+  --color-brand-900: #0a2670;
+  --color-brand-950: #071745;
 }
 
 :root {
-  /* Primary — indigo */
-  --ui-color-primary-50: #eef2ff;
-  --ui-color-primary-100: #e0e7ff;
-  --ui-color-primary-200: #c7d2fe;
-  --ui-color-primary-300: #a5b4fc;
-  --ui-color-primary-400: #818cf8;
-  --ui-color-primary-500: #6366f1;
-  --ui-color-primary-600: #4f46e5;
-  --ui-color-primary-700: #4338ca;
-  --ui-color-primary-800: #3730a3;
-  --ui-color-primary-900: #312e81;
-  --ui-color-primary-950: #1e1b4b;
-  --ui-primary: var(--ui-color-primary-600);
+  --ui-primary: #004dff;
+  --ui-secondary: #43075d;
+  --ui-success: #00ab58;
+  --ui-error: #ff6161;
+  --ui-warning: #fffb00;
+  --ui-info: #0ea5e9;
+  --ui-container: 75rem;
+  --ui-radius: 0.25rem;
 
-  /* Success — green */
-  --ui-color-success-50: #f0fdf4;
-  --ui-color-success-100: #dcfce7;
-  --ui-color-success-200: #bbf7d0;
-  --ui-color-success-300: #86efac;
-  --ui-color-success-400: #4ade80;
-  --ui-color-success-500: #22c55e;
-  --ui-color-success-600: #16a34a;
-  --ui-color-success-700: #15803d;
-  --ui-color-success-800: #166534;
-  --ui-color-success-900: #14532d;
-  --ui-color-success-950: #052e16;
-  --ui-success: var(--ui-color-success-600);
+  --ink-primary: #004dff;
+  --ink-secondary: #43075d;
+  --ink-success: #007a3f;
+  --ink-error: #c92a2a;
+  --ink-warning: #7a6200;
 
-  /* Warning — amber */
-  --ui-color-warning-50: #fffbeb;
-  --ui-color-warning-100: #fef3c7;
-  --ui-color-warning-200: #fde68a;
-  --ui-color-warning-300: #fcd34d;
-  --ui-color-warning-400: #fbbf24;
-  --ui-color-warning-500: #f59e0b;
-  --ui-color-warning-600: #d97706;
-  --ui-color-warning-700: #b45309;
-  --ui-color-warning-800: #92400e;
-  --ui-color-warning-900: #78350f;
-  --ui-color-warning-950: #451a03;
-  --ui-warning: var(--ui-color-warning-600);
-
-  /* Error — red */
-  --ui-color-error-50: #fef2f2;
-  --ui-color-error-100: #fee2e2;
-  --ui-color-error-200: #fecaca;
-  --ui-color-error-300: #fca5a5;
-  --ui-color-error-400: #f87171;
-  --ui-color-error-500: #ef4444;
-  --ui-color-error-600: #dc2626;
-  --ui-color-error-700: #b91c1c;
-  --ui-color-error-800: #991b1b;
-  --ui-color-error-900: #7f1d1d;
-  --ui-color-error-950: #450a0a;
-  --ui-error: var(--ui-color-error-600);
-
-  /* Info — sky */
-  --ui-color-info-50: #f0f9ff;
-  --ui-color-info-100: #e0f2fe;
-  --ui-color-info-200: #bae6fd;
-  --ui-color-info-300: #7dd3fc;
-  --ui-color-info-400: #38bdf8;
-  --ui-color-info-500: #0ea5e9;
-  --ui-color-info-600: #0284c7;
-  --ui-color-info-700: #0369a1;
-  --ui-color-info-800: #075985;
-  --ui-color-info-900: #0c4a6e;
-  --ui-color-info-950: #082f49;
-  --ui-info: var(--ui-color-info-600);
-
-  /* Secondary — slate */
-  --ui-secondary: #64748b;
-
-  /* Semantic surfaces & text (light) */
-  --ui-bg: #f6f7fa;
-  --ui-bg-muted: #eef0f4;
+  --shell: #eaeefa;
+  --ui-bg: #ffffff;
+  --ui-bg-muted: #f5f7fd;
   --ui-bg-elevated: #ffffff;
-  --ui-bg-accented: #e9ebf1;
-  --ui-bg-inverted: #101828;
+  --ui-bg-accented: #e4eafb;
+  --ui-bg-inverted: #0b1437;
 
-  --ui-text: #101828;
-  --ui-text-toned: #364153;
-  --ui-text-muted: #6a7282;
-  --ui-text-dimmed: #98a2b3;
-  --ui-text-highlighted: #000000;
+  --ui-text: #18213f;
+  --ui-text-toned: #37415f;
+  --ui-text-muted: #5f6a8a;
+  --ui-text-dimmed: #8b95b3;
+  --ui-text-highlighted: #0b1437;
   --ui-text-inverted: #ffffff;
 
-  --ui-border: #e6e8ee;
-  --ui-border-muted: #eceef3;
-  --ui-border-accented: #d3d7e0;
-  --ui-border-inverted: #101828;
+  --ui-border: #dde4f6;
+  --ui-border-muted: #e9eefb;
+  --ui-border-accented: #c3cff0;
+  --ui-border-inverted: #0b1437;
 
   color-scheme: light;
 }
 
 .dark {
-  --ui-primary: var(--ui-color-primary-400);
+  --ui-primary: #004dff;
+  --ui-secondary: #43075d;
+  --ui-success: #00ab58;
+  --ui-error: #ff6161;
+  --ui-warning: #fffb00;
+  --ui-info: #38bdf8;
 
-  --ui-bg: #0a0c12;
-  --ui-bg-muted: #11141c;
-  --ui-bg-elevated: #151924;
-  --ui-bg-accented: #1d2331;
-  --ui-bg-inverted: #e6e9f0;
+  --ink-primary: #86a9ff;
+  --ink-secondary: #d9a3f5;
+  --ink-success: #3ddc91;
+  --ink-error: #ff8a8a;
+  --ink-warning: #fffb00;
 
-  --ui-text: #e6e9f0;
-  --ui-text-toned: #b3bac9;
-  --ui-text-muted: #8a93a6;
-  --ui-text-dimmed: #5b6476;
-  --ui-text-highlighted: #ffffff;
-  --ui-text-inverted: #0a0c12;
+  --shell: #060a1c;
+  --ui-bg: #0a1029;
+  --ui-bg-muted: #111939;
+  --ui-bg-elevated: #0f1735;
+  --ui-bg-accented: #1c2750;
+  --ui-bg-inverted: #35448b;
 
-  --ui-border: #232937;
-  --ui-border-muted: #1b212e;
-  --ui-border-accented: #313a4d;
-  --ui-border-inverted: #e6e9f0;
+  --ui-text: white;
+  --ui-text-toned: #d3daf2;
+  --ui-text-muted: #a3aed3;
+  --ui-text-dimmed: #7683b0;
+  --ui-text-highlighted: white;
+  --ui-text-inverted: white;
+
+  --ui-border: #35448b;
+  --ui-border-muted: #232f66;
+  --ui-border-accented: #4658ab;
+  --ui-border-inverted: #4658ab;
 
   color-scheme: dark;
+}
+
+@utility bg-primary-soft { background-color: color-mix(in oklab, var(--ui-primary) 14%, transparent); }
+@utility bg-shell { background-color: var(--shell); }
+
+@utility panel {
+  border: 1px solid var(--ui-border);
+  border-radius: 1rem;
+  background-color: var(--ui-bg-elevated);
+  box-shadow: 0 1px 2px rgb(11 20 55 / 0.04);
+}
+
+/* KPI tiles: deep enough for white text; warning stays yellow with dark text. */
+@utility kpi-primary { color: white; background-image: linear-gradient(135deg, #0041d9, #004dff); }
+@utility kpi-success { color: white; background-image: linear-gradient(135deg, #006b38, #008a47); }
+@utility kpi-error { color: white; background-image: linear-gradient(135deg, #b32424, #d63d3d); }
+@utility kpi-secondary { color: white; background-image: linear-gradient(135deg, #43075d, #6b1591); }
+@utility kpi-warning {
+  color: #2b2800;
+  background-image: linear-gradient(135deg, #ffe600, #fffb00);
+}
+
+@utility hero {
+  color: white;
+  background:
+    radial-gradient(40rem 20rem at 100% 0%, rgb(0 77 255 / 0.55), transparent 70%),
+    radial-gradient(30rem 16rem at 45% 120%, rgb(120 30 170 / 0.6), transparent 70%),
+    #071033;
 }
 
 @layer base {
@@ -140,39 +129,49 @@
   }
 
   body {
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    background: var(--shell);
     text-rendering: optimizeLegibility;
   }
 
-  /* Thai glyphs fall back to Noto Sans Thai (Inter has no Thai coverage). */
-  :lang(th) {
-    font-family: "Noto Sans Thai", "Inter", ui-sans-serif, system-ui, sans-serif;
-  }
+  h1, h2, h3 { text-wrap: balance; }
 
-  ::-webkit-scrollbar {
-    width: 10px;
-    height: 10px;
-  }
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-thumb {
     background: var(--ui-border-accented);
     border-radius: 9999px;
-    border: 2px solid transparent;
+    border: 3px solid transparent;
     background-clip: content-box;
   }
-  ::-webkit-scrollbar-track {
-    background: transparent;
-  }
+  ::-webkit-scrollbar-track { background: transparent; }
 }
 
-/* Utility: soft status pill used across tables and cards. */
-.pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.375rem;
-  border-radius: 9999px;
-  padding: 0.125rem 0.625rem;
-  font-size: 0.75rem;
-  line-height: 1.25rem;
-  font-weight: 500;
-  white-space: nowrap;
+/* iOS zooms into any field smaller than 16px. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* Unlayered on purpose: text in a brand colour uses the readable shade, fills keep the exact one. */
+.text-primary { color: var(--ink-primary); }
+.text-secondary { color: var(--ink-secondary); }
+.text-success { color: var(--ink-success); }
+.text-error { color: var(--ink-error); }
+.text-warning { color: var(--ink-warning); }
+
+@media (max-width: 639px) {
+  .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .stack-table, .stack-table tbody { display: block; }
+  .stack-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1rem; padding: 1rem; }
+  .stack-table td { display: block; padding: 0; min-width: 0; text-align: left; overflow-wrap: anywhere; }
+  .stack-table td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .stack-table td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 400;
+    color: var(--ui-text-muted);
+  }
 }

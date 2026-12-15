@@ -1,62 +1,45 @@
 <template>
-  <UDropdownMenu
-    :items="[
-      [
-        {
-          label: t('common.logout'),
-          icon: 'solar:logout-2-linear',
-          color: 'error',
-          onSelect: onLogout,
-        },
-      ],
-    ]"
-  >
-    <button
-      type="button"
-      class="flex items-center gap-2.5 rounded-xl px-2 py-1.5 transition-colors hover:bg-muted outline-none"
-      :aria-label="user?.name"
-    >
-      <UAvatar
-        :alt="user?.name || ''"
-        size="sm"
-        class="bg-primary-soft font-semibold text-primary"
-      >
-        {{ initials }}
-      </UAvatar>
-      <span class="hidden min-w-0 flex-col items-start leading-tight md:flex">
-        <span class="max-w-[140px] truncate text-xs font-semibold text-default">
-          {{ user?.name }}
-        </span>
-        <span class="max-w-[140px] truncate text-[10px] text-muted">{{ roleLabel }}</span>
+  <UDropdownMenu :items="items" :content="{ align: 'end' }" :ui="{ content: 'w-60' }">
+    <button type="button" class="flex min-h-11 items-center gap-2 rounded-xl px-1.5 hover:bg-muted" aria-label="เมนูผู้ใช้">
+      <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{{ initials }}</span>
+      <span class="hidden min-w-0 flex-col items-start leading-tight xl:flex">
+        <span class="max-w-36 truncate text-xs font-semibold text-highlighted">{{ user?.name }}</span>
+        <span class="max-w-36 truncate text-[11px] text-muted">{{ roleLabel }}</span>
       </span>
-      <UIcon name="solar:alt-arrow-down-linear" class="hidden h-3.5 w-3.5 text-dimmed md:block" />
+      <UIcon name="solar:alt-arrow-down-linear" class="hidden size-3.5 text-dimmed xl:block" />
     </button>
   </UDropdownMenu>
 </template>
 
 <script setup lang="ts">
+import type { DropdownMenuItem } from "@nuxt/ui";
+
 const { user, logout } = useAuth();
-const { t } = useI18n();
+const { t, locale, toggleLocale } = useI18n();
+const colorMode = useColorMode();
 const router = useRouter();
 
-const loggingOut = ref(false);
-
-const roleLabel = computed(() => {
-  const role = user.value?.role;
-  return role ? t(`roles.${role}`) : "";
-});
-
-const initials = computed(() => {
-  const name = user.value?.name?.trim();
-  if (!name) return "?";
-  const parts = name.split(/\s+/);
-  return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
-});
+const roleLabel = computed(() => user.value ? t(`roles.${user.value.role}`) : "");
+const initials = computed(() => (user.value?.name.trim().split(/\s+/).slice(0, 2).map((part) => [...part].find((char) => !/[เแโใไ]/.test(char)) ?? "").join("")) || "?");
 
 const onLogout = async () => {
-  loggingOut.value = true;
   await logout();
-  loggingOut.value = false;
-  router.push("/login");
+  await router.push("/login");
 };
+
+const theme = (label: string, value: string, icon: string): DropdownMenuItem => ({
+  label, icon, type: "checkbox", checked: colorMode.preference === value,
+  onSelect: () => { colorMode.preference = value; },
+});
+
+const items = computed<DropdownMenuItem[][]>(() => [
+  [{ type: "label", label: user.value?.name ?? "" }, { type: "label", label: roleLabel.value }],
+  [
+    theme(t("theme.light"), "light", "solar:sun-2-linear"),
+    theme(t("theme.dark"), "dark", "solar:moon-linear"),
+    theme("ตามระบบ", "system", "solar:monitor-linear"),
+  ],
+  [{ label: locale.value === "th" ? "English" : "ภาษาไทย", icon: "solar:global-linear", onSelect: toggleLocale }],
+  [{ label: t("auth.logout"), icon: "solar:logout-2-linear", color: "error", onSelect: onLogout }],
+]);
 </script>

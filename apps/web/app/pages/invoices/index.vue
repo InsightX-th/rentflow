@@ -10,27 +10,7 @@
       </template>
     </PageHeader>
 
-    <!-- Summary -->
-    <div v-if="summary" class="grid gap-3 sm:grid-cols-3">
-      <StatCard
-        :label="t('invoices.outstanding')"
-        :value="formatMoney(summary.outstanding)"
-        icon="solar:bill-linear"
-        color="text-warning"
-      />
-      <StatCard
-        :label="t('invoices.overdue')"
-        :value="formatMoney(summary.overdue)"
-        icon="solar:clock-circle-linear"
-        color="text-error"
-      />
-      <StatCard
-        :label="t('invoices.paidTotal')"
-        :value="formatMoney(summary.paidTotal)"
-        icon="solar:check-circle-linear"
-        color="text-success"
-      />
-    </div>
+    <PageKpis page="invoices" />
 
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
@@ -47,6 +27,7 @@
         class="w-full sm:w-44"
         @update:model-value="onFilterChange"
       />
+      <DateRangeFilter v-model:from="from" v-model:to="to" label="วันที่ออก" @change="page = 1" />
       <UButton
         variant="ghost"
         color="neutral"
@@ -84,11 +65,11 @@
 
     <div v-else-if="data">
       <!-- Desktop table (≥640px) -->
-      <div class="hidden overflow-hidden rounded-2xl border border-default bg-elevated sm:block">
+      <div class="hidden overflow-hidden panel sm:block">
       <div class="overflow-x-auto">
         <table class="w-full text-sm">
           <thead>
-            <tr class="border-b border-default text-left text-[11px] uppercase tracking-wider text-muted">
+            <tr class="border-b border-default bg-muted text-left text-xs text-muted">
               <th class="px-4 py-3 font-medium">{{ t("invoices.number") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("invoices.customer") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("invoices.project") }}</th>
@@ -116,7 +97,7 @@
               </td>
               <td class="px-4 py-3 font-medium text-default">{{ inv.customer?.name ?? "—" }}</td>
               <td class="px-4 py-3 text-toned">{{ inv.project?.name ?? "—" }}</td>
-              <td class="px-4 py-3 text-toned tabular-nums">{{ formatDate(inv.dueDate) }}</td>
+              <td class="px-4 py-3 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(inv.dueDate) }}</td>
               <td class="px-4 py-3 text-right font-semibold text-default tabular-nums">{{ formatMoney(inv.total) }}</td>
               <td class="px-4 py-3 text-right text-success tabular-nums">{{ formatMoney(inv.paid) }}</td>
               <td class="px-4 py-3">
@@ -136,7 +117,7 @@
         <div
           v-for="inv in data.items"
           :key="inv.id"
-          class="rounded-2xl border border-default bg-elevated p-4"
+          class="panel p-4"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
@@ -208,10 +189,10 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('invoices.issueDate')" name="issueDate">
-              <UInput v-model="form.issueDate" type="date" class="w-full" />
+              <DateField v-model="form.issueDate" />
             </UFormField>
             <UFormField :label="t('invoices.dueDate')" name="dueDate" required>
-              <UInput v-model="form.dueDate" type="date" class="w-full" />
+              <DateField v-model="form.dueDate" />
             </UFormField>
           </div>
 
@@ -235,7 +216,7 @@
 
 <script setup lang="ts">
 import { z } from "zod";
-import type { Customer, Invoice, InvoiceSummary, Paginated, Project } from "~/types/api";
+import type { Customer, Invoice, Paginated, Project } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
@@ -273,7 +254,11 @@ const statusOptions = computed(() => [
   })),
 ]);
 
+const from = ref("");
+const to = ref("");
 const query = computed(() => ({
+  from: from.value || undefined,
+  to: to.value || undefined,
   page: page.value,
   pageSize: PAGE_SIZE,
   search: search.value || undefined,
@@ -286,17 +271,17 @@ const { data, pending, error, refresh } = await useFetch<Paginated<Invoice>>(
 );
 
 const hasActiveFilters = computed(
-  () => search.value !== "" || status.value !== "ALL",
+  () => from.value !== "" || search.value !== "" || status.value !== "ALL",
 );
 
 const clearFilters = () => {
+  from.value = "";
+  to.value = "";
   searchInput.value = "";
   search.value = "";
   status.value = "ALL";
   page.value = 1;
 };
-
-const { data: summary } = await useFetch<InvoiceSummary>("/api/proxy/invoices/summary");
 
 // ── Create modal ─────────────────────────────────────────────
 const modalOpen = ref(false);
@@ -340,10 +325,10 @@ const projectOptions = computed(() => {
 });
 
 const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  subtotal: z.string().min(1, t("common.required")),
-  dueDate: z.string().min(1, t("common.required")),
+  number: z.string().min(1, t("validation.number")),
+  customerId: z.string().min(1, t("validation.customerId")),
+  subtotal: z.string().min(1, t("validation.subtotal")),
+  dueDate: z.string().min(1, t("validation.dueDate")),
 });
 
 const openCreate = () => {

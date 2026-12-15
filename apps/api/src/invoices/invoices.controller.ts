@@ -19,7 +19,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
 import { InvoiceDto, PaymentDto } from "./invoice.dto";
-import { lockRow, paging, prismaJson, projectCustomer, referenceId, required, WorkflowErrors } from "../rentals/workflow";
+import { dayWindow, lockRow, paging, prismaJson, projectCustomer, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 
 const transitions: Readonly<Record<string, readonly string[]>> = {
   DRAFT: ["SENT", "CANCELLED"],
@@ -64,8 +64,10 @@ export class InvoicesController {
     @Query("pageSize") pageSize = "20",
     @Query("status") status?: string,
     @Query("search") search?: string,
+    @Query("from") from?: string,
+    @Query("to") to?: string,
   ) {
-    const where: Prisma.InvoiceWhereInput = {};
+    const where: Prisma.InvoiceWhereInput = { issueDate: dayWindow(from, to) };
     if (status) where.status = status;
     if (search) {
       where.OR = [
@@ -119,9 +121,10 @@ export class InvoicesController {
   }
 
   @Get("payments")
-  async allPayments(@Query("page") page?: string, @Query("pageSize") pageSize?: string, @Query("method") method?: string) {
+  async allPayments(@Query("page") page?: string, @Query("pageSize") pageSize?: string, @Query("method") method?: string,
+    @Query("from") from?: string, @Query("to") to?: string) {
     const { take, skip, ...pagination } = paging(page, pageSize);
-    const where: Prisma.PaymentWhereInput = { method };
+    const where: Prisma.PaymentWhereInput = { method, paidAt: dayWindow(from, to) };
     const [items, total] = await this.prisma.$transaction([
       this.prisma.payment.findMany({
         where, take, skip, orderBy: [{ paidAt: "desc" }, { id: "asc" }],
