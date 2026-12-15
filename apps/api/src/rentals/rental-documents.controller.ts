@@ -4,7 +4,9 @@ import { IsIn, IsOptional, IsString, IsUrl, MaxLength } from "class-validator";
 import type { Response } from "express";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { contractHtml, PdfService, quotationHtml } from "./pdf.service";
+import { contractDocument, quotationDocument } from "../documents/document-data";
+import { PdfService } from "./pdf.service";
+import { sendPdf } from "./send-pdf";
 import {
   DateInput, dates, IfProvided, JsonInput, lockRow, Money, paging, prismaJson,
   projectCustomer, required, Text, WorkflowErrors,
@@ -52,10 +54,6 @@ const contractTransitions: Readonly<Record<string, readonly string[]>> = {
 };
 const includeProject = { id: true, code: true, name: true } satisfies Prisma.ProjectSelect;
 
-const safeFilename = (value: string): string => {
-  return value.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 80) || "document";
-};
-
 const checkDocumentStatus = (
   current: string, next: string | undefined, transitions: Readonly<Record<string, readonly string[]>>,
 ) => {
@@ -98,12 +96,10 @@ export class QuotationsController {
   async pdf(@Param("id") id: string, @Res() response: Response) {
     const quotation = await this.prisma.quotation.findUniqueOrThrow({
       where: { id },
-      include: { project: { select: includeProject }, customer: { select: { id: true, name: true } } },
+      include: { project: true, customer: true },
     });
-    const buffer = await this.pdfService.render(quotationHtml(quotation));
-    response.setHeader("Content-Type", "application/pdf");
-    response.setHeader("Content-Disposition", `attachment; filename="quotation-${safeFilename(quotation.number)}.pdf"`);
-    response.send(buffer);
+    const company = await this.prisma.companyProfile.findFirst();
+    sendPdf(response, `quotation-${quotation.number}`, await this.pdfService.render(quotationDocument(company, quotation)));
   }
 
   @Post()
@@ -172,12 +168,10 @@ export class ContractsController {
   async pdf(@Param("id") id: string, @Res() response: Response) {
     const contract = await this.prisma.contract.findUniqueOrThrow({
       where: { id },
-      include: { project: { select: includeProject } },
+      include: { project: { include: { customer: true } } },
     });
-    const buffer = await this.pdfService.render(contractHtml(contract));
-    response.setHeader("Content-Type", "application/pdf");
-    response.setHeader("Content-Disposition", `attachment; filename="contract-${safeFilename(contract.number)}.pdf"`);
-    response.send(buffer);
+    const company = await this.prisma.companyProfile.findFirst();
+    sendPdf(response, `contract-${contract.number}`, await this.pdfService.render(contractDocument(company, contract)));
   }
 
   @Post()

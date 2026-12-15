@@ -3,6 +3,7 @@ import { Prisma } from "@prisma/client";
 import { PrismaService } from "../prisma/prisma.service";
 import { checkCapacity, lockRow } from "../rentals/workflow";
 import { activeWarehouse, equipmentStock, peakBooked } from "../rentals/stock";
+import { assetCode, SCANNABLE } from "./unit-code";
 import type { CrewInput, MaintenanceInput, TripInput, RegisterUnitInput, UnitCodesInput } from "./operations.dto";
 
 export const assetSummary = { id: true, name: true, sku: true } satisfies Prisma.EquipmentSelect;
@@ -24,6 +25,11 @@ export const cleanName = (value: string) => {
   const trimmed = value.trim();
   if (!trimmed) throw new BadRequestException("กรุณากรอกข้อมูลในช่องที่จำเป็น");
   return trimmed;
+};
+
+const scannable = (code: string) => {
+  if (!SCANNABLE.test(code)) throw new BadRequestException("รหัส QR/บาร์โค้ดใช้ได้เฉพาะตัวอักษรอังกฤษ ตัวเลข และสัญลักษณ์");
+  return code;
 };
 
 @Injectable()
@@ -119,6 +125,33 @@ export class OperationsService {
     if (duplicate) throw new ConflictException("รหัสนี้ถูกผูกกับอุปกรณ์ชิ้นอื่นแล้ว");
   }
 
+  private async nextCode(tx: Prisma.TransactionClient, sku: string, warehouse: string | undefined) {
+    const prefix = assetCode(sku, warehouse, 0).slice(0, -2);
+    const taken = new Set((await tx.equipmentUnit.findMany({
+      where: { OR: [{ qrCode: { startsWith: prefix } }, { serialNumber: { startsWith: prefix } }] },
+      select: { qrCode: true, serialNumber: true },
+    })).flatMap((unit) => [unit.qrCode, unit.serialNumber]));
+    let sequence = 1;
+    while (taken.has(assetCode(sku, warehouse, sequence))) sequence++;
+    return assetCode(sku, warehouse, sequence);
+  }
+
+  /** Gives every unit of a product without a code its own one. Existing codes are never changed. */
+  async generateCodes(equipmentId: string) {
+    return this.db.$transaction(async (tx) => {
+      await lockRow(tx, "equipment", equipmentId);
+      const units = await tx.equipmentUnit.findMany({
+        where: { equipmentId, qrCode: null }, orderBy: [{ serialNumber: "asc" }, { id: "asc" }],
+        select: { id: true, equipment: { select: { sku: true } }, warehouse: { select: { code: true } } },
+      });
+      for (const unit of units) {
+        const qrCode = await this.nextCode(tx, unit.equipment.sku, unit.warehouse?.code);
+        await tx.equipmentUnit.update({ where: { id: unit.id }, data: { qrCode } });
+      }
+      return { updated: units.length };
+    }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable, timeout: 30_000 });
+  }
+
   registerUnit(body: RegisterUnitInput) {
     return this.db.$transaction(async (tx) => {
       await lockRow(tx, "equipment", body.equipmentId);
@@ -128,8 +161,9 @@ export class OperationsService {
           ["MAINTENANCE", "RETIRED"].includes(stock.equipment.status)) {
         throw new ConflictException("ไม่มีอุปกรณ์พร้อมใช้ที่ยังไม่ลงทะเบียนรายชิ้น");
       }
+      const warehouse = await tx.warehouse.findUniqueOrThrow({ where: { id: body.warehouseId }, select: { code: true } });
       const data = { ...body, serialNumber: cleanName(body.serialNumber),
-        qrCode: body.qrCode == null ? body.qrCode : cleanName(body.qrCode),
+        qrCode: body.qrCode == null ? await this.nextCode(tx, stock.equipment.sku, warehouse.code) : scannable(cleanName(body.qrCode)),
         rfidTag: body.rfidTag == null ? body.rfidTag : cleanName(body.rfidTag) };
       await this.ensureCodeAvailable(tx, data);
       return tx.equipmentUnit.create({ data, select: unitFields });
@@ -137,6 +171,7 @@ export class OperationsService {
   }
 
   setUnitCodes(id: string, body: UnitCodesInput) {
+    if (body.qrCode) scannable(body.qrCode);
     return this.db.$transaction(async (tx) => {
       await this.ensureCodeAvailable(tx, body, id);
       return tx.equipmentUnit.update({ where: { id }, data: body, select: unitFields });

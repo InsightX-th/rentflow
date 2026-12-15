@@ -15,7 +15,7 @@ import {
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
-import { canAccess, isRole } from "../auth/permissions";
+import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { EquipmentDto } from "./equipment.dto";
 import { activeReservations, setTotalStock } from "../rentals/stock";
@@ -31,7 +31,7 @@ const equipmentFields = ({ supplier, supplierId, categoryRef, categoryId, spec, 
 };
 
 const supplierProjection = (req: SessionRequest): boolean | Prisma.SupplierDefaultArgs => {
-  return isRole(req.user.role) && canAccess(req.user.role, "/api/suppliers", "GET")
+  return canAccess(req.user, "/api/suppliers", "GET")
     ? true : { select: { id: true, name: true } };
 };
 
@@ -80,7 +80,7 @@ export class EquipmentController {
 
   @Get(":id")
   async findOne(@Param("id") id: string, @Req() req: SessionRequest) {
-    const inventory = isRole(req.user.role) && canAccess(req.user.role, "/api/inventory", "GET");
+    const inventory = canAccess(req.user, "/api/inventory", "GET");
     return this.prisma.equipment.findUnique({
       where: { id },
       include: {

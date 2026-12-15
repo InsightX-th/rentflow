@@ -13,11 +13,12 @@ import { InvoicesModule } from "./invoices/invoices.module";
 import { DashboardModule } from "./dashboard/dashboard.module";
 import { CustomersModule } from "./customers/customers.module";
 import { RentalsModule } from "./rentals/rentals.module";
+import { SettingsModule } from "./settings/settings.module";
 import { OperationsModule } from "./operations/operations.module";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: [".env", "../.env"] }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
     AuthModule,
@@ -30,6 +31,7 @@ import { OperationsModule } from "./operations/operations.module";
     CustomersModule,
     RentalsModule,
     OperationsModule,
+    SettingsModule,
   ],
   providers: [
     {

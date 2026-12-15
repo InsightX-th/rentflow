@@ -12,3 +12,9 @@ export class StockMoveDto {
   @IsOptional() @Text() reference?: string | null;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
 }
+
+export const warehouseStages = ["BOOKED", "PICKING", "PACKED", "LOADED", "OUT", "RETURNED", "INSPECTED", "READY"] as const;
+
+export class WarehouseStageDto {
+  @IsIn(warehouseStages) stage!: (typeof warehouseStages)[number];
+}

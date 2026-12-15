@@ -7,6 +7,7 @@ import {
   ActivityController, CrewController, InspectionsController, InventoryUnitsController, MaintenanceController,
   SubrentalsController, SuppliersController, TasksController, TimeController, TransportController,
 } from "./operations.controller";
+import { KpiService } from "./kpi.service";
 import { OperationsService } from "./operations.service";
 
 @Module({
@@ -15,6 +16,6 @@ import { OperationsService } from "./operations.service";
     SubrentalsController, SuppliersController, TasksController, TimeController, TransportController,
     BookingRequestsController, CatalogController, WorkspaceController,
   ],
-  providers: [OperationsService, { provide: APP_INTERCEPTOR, useClass: ActivityInterceptor }],
+  providers: [OperationsService, KpiService, { provide: APP_INTERCEPTOR, useClass: ActivityInterceptor }],
 })
 export class OperationsModule {}

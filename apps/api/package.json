@@ -7,12 +7,14 @@
     "build": "nest build",
     "start": "node dist/src/main.js",
     "start:dev": "nest start --watch",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint \"{src,apps,libs,test}/**/*.ts\"",
     "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:seed": "node --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
-    "test:integration": "node --env-file-if-exists=.env --test test/*.integration.cjs"
+    "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
+    "prisma:seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
+    "test:integration": "nest build && vitest run --project integration",
+    "test": "vitest run --project unit",
+    "prisma:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",
@@ -44,6 +46,7 @@
     "@types/passport-jwt": "^4.0.1",
     "prisma": "^6.1.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^5.1.2"
   }
 }

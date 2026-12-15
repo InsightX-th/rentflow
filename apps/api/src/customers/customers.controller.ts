@@ -1,7 +1,7 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
-import { canAccess, isRole } from "../auth/permissions";
+import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { IfProvided, paging, required, Text, WorkflowErrors } from "../rentals/workflow";
@@ -32,7 +32,7 @@ export class CustomersController {
     const { skip, take, ...pagination } = paging(page, pageSize);
     const contains = { contains: search, mode: Prisma.QueryMode.insensitive };
     const owed = { status: { in: ["SENT", "PARTIAL", "OVERDUE"] }, total: { gt: this.prisma.invoice.fields.paid } };
-    const mayReadReceivables = isRole(req.user.role) && canAccess(req.user.role, "/api/invoices", "GET");
+    const mayReadReceivables = canAccess(req.user, "/api/invoices", "GET");
     const where: Prisma.CustomerWhereInput = {
       type, group: group?.trim() ? { equals: group.trim(), mode: "insensitive" } : undefined,
       ...(search ? { OR: [{ name: contains }, { email: contains }, { phone: contains }, { taxId: contains }] } : {}),

@@ -34,7 +34,7 @@ export class SessionGuard implements CanActivate {
     if (!token || !user || !isRole(user.role)) throw new UnauthorizedException("กรุณาเข้าสู่ระบบ");
 
     const path = request.originalUrl.split("?")[0];
-    if (!canAccess(user.role, path, request.method)) throw new ForbiddenException("บัญชีนี้ไม่มีสิทธิ์ทำรายการ");
+    if (!canAccess(user, path, request.method)) throw new ForbiddenException("บัญชีนี้ไม่มีสิทธิ์ทำรายการ");
     request.user = user;
     request.sessionToken = token;
     return true;

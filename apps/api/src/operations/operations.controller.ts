@@ -8,7 +8,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { lockRow, paging, WorkflowErrors } from "../rentals/workflow";
 import {
   ClockInput, CrewInput, InspectionInput, MaintenanceInput, SubrentalInput, SupplierInput, TaskInput, TripInput,
-  RegisterUnitInput, UnitCodesInput, VehicleInput,
+  RegisterUnitInput, UnitCodesInput, GenerateCodesInput, VehicleInput,
 } from "./operations.dto";
 import { assetSummary, cleanName, dateRange, OperationsService, personSummary, projectSummary, unitFields } from "./operations.service";
 
@@ -340,6 +340,21 @@ export class InventoryUnitsController {
     return this.db.equipmentUnit.findMany({
       where: { equipmentId, warehouseId, ...match }, take, skip, orderBy: { serialNumber: "asc" }, select: unitFields,
     });
+  }
+
+  /** Everything the label sheet needs, unpaged. */
+  @Get("labels")
+  labels(@Query("equipmentId") equipmentId?: string) {
+    // ponytail: capped at 2,000 labels (84 A4 sheets); page this if a warehouse outgrows it.
+    return this.db.equipmentUnit.findMany({
+      where: { equipmentId }, take: 2000, orderBy: [{ equipment: { sku: "asc" } }, { serialNumber: "asc" }],
+      select: { ...unitFields, equipment: { select: { id: true, name: true, sku: true, category: true, categoryRef: { select: { name: true } } } } },
+    });
+  }
+
+  @Post("generate-codes")
+  generateCodes(@Body() body: GenerateCodesInput) {
+    return this.operations.generateCodes(body.equipmentId);
   }
 
   @Post()

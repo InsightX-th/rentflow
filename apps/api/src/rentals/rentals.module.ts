@@ -3,5 +3,5 @@ import { ContractsController, QuotationsController } from "./rental-documents.co
 import { PdfService } from "./pdf.service";
 import { RentalsController } from "./rentals.controller";
 
-@Module({ controllers: [QuotationsController, ContractsController, RentalsController], providers: [PdfService] })
+@Module({ controllers: [QuotationsController, ContractsController, RentalsController], providers: [PdfService], exports: [PdfService] })
 export class RentalsModule {}

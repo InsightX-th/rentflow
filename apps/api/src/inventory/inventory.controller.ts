@@ -1,8 +1,8 @@
-import { BadRequestException, Body, ConflictException, Controller, Get, Post, Query, Req, UseFilters } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Get, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
-import { StockMoveDto } from "./inventory.dto";
+import { StockMoveDto, WarehouseStageDto, warehouseStages } from "./inventory.dto";
 import { activeWarehouse, reservationMovePrefix, setTotalStock } from "../rentals/stock";
 import { lockRow, paging, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 import type { SessionRequest } from "../auth/session.guard";
@@ -105,6 +105,55 @@ export class InventoryController {
         await setTotalStock(tx, data.equipmentId, total);
       }
       return tx.stockMove.create({ data: { ...data, warehouseId, qty, createdBy: req.user.id } });
+    });
+  }
+
+  /** Projects that need warehouse work: starting within 14 days, still out, or returned within 7 days. */
+  @Get("board")
+  async board() {
+    const now = Date.now();
+    const projects = await this.prisma.project.findMany({
+      where: {
+        status: { notIn: ["DRAFT", "CANCELLED"] }, reservations: { some: { status: { not: "CANCELLED" } } },
+        OR: [
+          { startDate: { lte: new Date(now + 14 * 86_400_000) }, endDate: { gte: new Date(now - 7 * 86_400_000) } },
+          { reservations: { some: { status: "OUT" } } },
+        ],
+      },
+      orderBy: [{ startDate: "asc" }, { id: "asc" }],
+      select: {
+        id: true, code: true, name: true, status: true, startDate: true, endDate: true, warehouseStage: true,
+        customer: { select: { name: true } },
+        reservations: { where: { status: { not: "CANCELLED" } }, select: { qty: true, status: true } },
+      },
+    });
+    const sum = (rows: { qty: number }[]) => rows.reduce((total, row) => total + row.qty, 0);
+    return projects.map(({ reservations, ...project }) => ({
+      ...project, total: sum(reservations),
+      checkedOut: sum(reservations.filter((row) => row.status !== "RESERVED")),
+      returned: sum(reservations.filter((row) => row.status === "RETURNED")),
+    }));
+  }
+
+  @Patch("board/:projectId")
+  moveStage(@Param("projectId") id: string, @Body() { stage }: WarehouseStageDto) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, "projects", id);
+      const reservations = await tx.reservation.findMany({
+        where: { projectId: id, status: { not: "CANCELLED" } }, select: { status: true },
+      });
+      const position = warehouseStages.indexOf(stage);
+      // The board may not claim equipment moved when checkout or return was never recorded.
+      if (position >= warehouseStages.indexOf("OUT") && reservations.some((row) => row.status === "RESERVED")) {
+        throw new ConflictException("ต้องเบิกอุปกรณ์ออกให้ครบก่อนเลื่อนไปขั้นนี้");
+      }
+      if (position >= warehouseStages.indexOf("RETURNED") && reservations.some((row) => row.status === "OUT")) {
+        throw new ConflictException("ต้องรับคืนอุปกรณ์ให้ครบก่อนเลื่อนไปขั้นนี้");
+      }
+      if (position < warehouseStages.indexOf("OUT") && reservations.some((row) => row.status !== "RESERVED")) {
+        throw new ConflictException("งานนี้เบิกอุปกรณ์ออกแล้ว ย้อนกลับขั้นเตรียมของไม่ได้");
+      }
+      return tx.project.update({ where: { id }, data: { warehouseStage: stage }, select: { id: true, warehouseStage: true } });
     });
   }
 

@@ -90,3 +90,7 @@ export class RegisterUnitInput extends UnitCodesInput {
   @IsString() @MinLength(1) @MaxLength(80) warehouseId!: string;
   @IsString() @MinLength(1) @MaxLength(160) serialNumber!: string;
 }
+
+export class GenerateCodesInput {
+  @IsString() @MinLength(1) @MaxLength(80) equipmentId!: string;
+}

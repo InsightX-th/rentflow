@@ -1,12 +1,13 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import { Prisma } from "@prisma/client";
 import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
-import { canAccess, isRole } from "../auth/permissions";
+import { canAccess } from "../auth/permissions";
 import { Public } from "../auth/public.decorator";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { DateInput, paging, WorkflowErrors } from "../rentals/workflow";
+import { KpiService, kpiResource } from "./kpi.service";
 import { cleanName, dateRange } from "./operations.service";
 
 class BookingRequestInput {
@@ -54,13 +55,13 @@ export class BookingRequestsController {
 @Controller("workspace")
 @UseFilters(WorkflowErrors)
 export class WorkspaceController {
-  constructor(private readonly db: PrismaService) {}
+  constructor(private readonly db: PrismaService, private readonly kpis: KpiService) {}
 
   @Get("search")
   async search(@Query("q") query: string | undefined, @Req() req: SessionRequest) {
     if (typeof query !== "string" || query.trim().length < 2 || query.length > 100) return [];
     const contains = { contains: query.trim(), mode: Prisma.QueryMode.insensitive };
-    const mayRead = (resource: string) => isRole(req.user.role) && canAccess(req.user.role, `/api/${resource}`, "GET");
+    const mayRead = (resource: string) => canAccess(req.user, `/api/${resource}`, "GET");
     const queryLimit = { take: 6, orderBy: { id: "asc" as const } };
     const [projects, equipment, customers, invoices] = await Promise.all([
       mayRead("projects") ? this.db.project.findMany({ ...queryLimit,
@@ -78,6 +79,26 @@ export class WorkspaceController {
       ...customers.map(row => ({ id: row.id, type: "customers", label: row.name })),
       ...invoices.map(row => ({ id: row.id, type: "invoices", label: row.number })),
     ];
+  }
+
+  /** Company name and logo for the sidebar; readable by every signed-in user. */
+  @Get("brand")
+  async brand() {
+    const company = await this.db.companyProfile.findFirst({ select: { nameTh: true, nameEn: true, logo: true } });
+    return { name: company?.nameTh || company?.nameEn || "", logo: company?.logo ?? null };
+  }
+
+  @Get("badges")
+  badges(@Req() req: SessionRequest) {
+    return this.kpis.badges(req.user);
+  }
+
+  @Get("kpis/:page")
+  async pageKpis(@Param("page") page: string, @Req() req: SessionRequest) {
+    const resource = kpiResource(page);
+    if (!resource) throw new NotFoundException();
+    if (!canAccess(req.user, `/api/${resource}`, "GET")) throw new ForbiddenException();
+    return this.kpis.page(page, req.user);
   }
 
   @Get("alerts")

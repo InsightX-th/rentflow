@@ -10,15 +10,20 @@ import {
   Post,
   Query,
   Req,
+  Res,
   UseFilters,
 } from "@nestjs/common";
+import type { Response } from "express";
+import { checklistDocument } from "../documents/document-data";
+import { PdfService } from "../rentals/pdf.service";
+import { sendPdf } from "../rentals/send-pdf";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
 import { ProjectDto } from "./project.dto";
 import { activeReservations } from "../rentals/stock";
 import { dates, lockRow, referenceId, required, WorkflowErrors } from "../rentals/workflow";
-import { canAccess, isRole } from "../auth/permissions";
+import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 
 const projectFields = ({ customer, manager, customerId, managerId, startDate, endDate, ...fields }: ProjectDto) => {
@@ -29,8 +34,8 @@ const projectFields = ({ customer, manager, customerId, managerId, startDate, en
   };
 };
 
-const mayRead = (req: SessionRequest, resource: "customers" | "invoices") => {
-  return isRole(req.user.role) && canAccess(req.user.role, `/api/${resource}`, "GET");
+const mayRead = (req: SessionRequest, resource: "customers" | "invoices" | "rentals" | "team") => {
+  return canAccess(req.user, `/api/${resource}`, "GET");
 };
 
 const protectBudget = (req: SessionRequest, budget: ProjectDto["budget"]) => {
@@ -42,7 +47,7 @@ const customerSummary = { select: { id: true, name: true } } satisfies Prisma.Cu
 @Controller("projects")
 @UseFilters(WorkflowErrors)
 export class ProjectsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly pdfService: PdfService) {}
 
   @Get("managers")
   managers() {
@@ -73,7 +78,7 @@ export class ProjectsController {
     if (status) where.status = status;
     if (managerId) where.managerId = managerId;
     if (warehouseId) {
-      if (!isRole(req.user.role) || !canAccess(req.user.role, "/api/inventory", "GET")) throw new ForbiddenException();
+      if (!canAccess(req.user, "/api/inventory", "GET")) throw new ForbiddenException();
       where.reservations = { some: { units: { some: { unit: { warehouseId } } } } };
     }
 
@@ -102,6 +107,23 @@ export class ProjectsController {
     };
   }
 
+  @Get(":id/checklist/pdf")
+  async checklist(@Param("id") id: string, @Req() req: SessionRequest, @Res() response: Response) {
+    if (!mayRead(req, "rentals")) throw new ForbiddenException();
+    const project = await this.prisma.project.findUniqueOrThrow({
+      where: { id },
+      include: {
+        customer: true,
+        reservations: { where: { status: { not: "CANCELLED" } }, include: { equipment: true, units: { include: { unit: true } } } },
+      },
+    });
+    const company = await this.prisma.companyProfile.findFirst();
+    // Contact details follow the same rule as the project page.
+    const customer = mayRead(req, "customers") ? project.customer
+      : { ...project.customer, address: null, province: null, phone: null, email: null, taxId: null };
+    sendPdf(response, `checklist-${project.code}`, await this.pdfService.render(checklistDocument(company, { ...project, customer })));
+  }
+
   @Get(":id")
   async findOne(@Param("id") id: string, @Req() req: SessionRequest) {
     const finance = mayRead(req, "invoices");
@@ -117,7 +139,12 @@ export class ProjectsController {
         assignments: { include: { user: { select: { id: true, name: true } } } },
       },
     });
-    return finance ? { ...project, budget } : project;
+    const visible = {
+      ...project,
+      ...(mayRead(req, "rentals") ? {} : { reservations: [], contracts: [], quotations: [] }),
+      ...(mayRead(req, "team") ? {} : { assignments: [] }),
+    };
+    return finance ? { ...visible, budget } : visible;
   }
 
   @Post()

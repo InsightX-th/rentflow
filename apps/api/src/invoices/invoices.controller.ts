@@ -8,8 +8,13 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseFilters,
 } from "@nestjs/common";
+import type { Response } from "express";
+import { invoiceDocument, receiptDocument } from "../documents/document-data";
+import { PdfService } from "../rentals/pdf.service";
+import { sendPdf } from "../rentals/send-pdf";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
@@ -51,7 +56,7 @@ const invoiceDates = (issueDate: string | Date, dueDate: string | Date) => {
 @Controller("invoices")
 @UseFilters(WorkflowErrors)
 export class InvoicesController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly pdfService: PdfService) {}
 
   @Get()
   async findAll(
@@ -125,6 +130,24 @@ export class InvoicesController {
       this.prisma.payment.count({ where }),
     ]);
     return { items, total, ...pagination };
+  }
+
+  @Get("payments/:id/pdf")
+  async receiptPdf(@Param("id") id: string, @Res() response: Response) {
+    const payment = await this.prisma.payment.findUniqueOrThrow({
+      where: { id }, include: { invoice: { include: { customer: true, project: true, payments: { orderBy: [{ paidAt: "asc" }, { id: "asc" }] } } } },
+    });
+    const sequence = payment.invoice.payments.findIndex((row) => row.id === id) + 1;
+    const company = await this.prisma.companyProfile.findFirst();
+    sendPdf(response, `receipt-${payment.invoice.number}-${sequence}`,
+      await this.pdfService.render(receiptDocument(company, payment.invoice, payment, sequence)));
+  }
+
+  @Get(":id/pdf")
+  async pdf(@Param("id") id: string, @Res() response: Response) {
+    const invoice = await this.prisma.invoice.findUniqueOrThrow({ where: { id }, include: { customer: true, project: true } });
+    const company = await this.prisma.companyProfile.findFirst();
+    sendPdf(response, `invoice-${invoice.number}`, await this.pdfService.render(invoiceDocument(company, invoice)));
   }
 
   @Get(":id")

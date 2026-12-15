@@ -21,8 +21,14 @@
     "db:seed": "pnpm --filter @rentflow/api prisma:seed"
   },
   "devDependencies": {
+    "@types/node": "^22.10.2",
+    "eslint": "^9.39.5",
+    "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-vue": "^10.13.0",
+    "prettier": "^3.10.3",
     "typescript": "^5.7.2",
-    "@types/node": "^22.10.2"
+    "typescript-eslint": "^8.76.0",
+    "vue-eslint-parser": "^10.5.1"
   },
   "pnpm": {
     "onlyBuiltDependencies": [

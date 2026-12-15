@@ -1,4 +1,5 @@
 import { Controller, Get, Req } from "@nestjs/common";
+import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { activeReservations, peakBooked } from "../rentals/stock";
 import { PrismaService } from "../prisma/prisma.service";
@@ -9,7 +10,7 @@ export class DashboardController {
 
   @Get("stats")
   async stats(@Req() request: SessionRequest) {
-    const financeVisible = ["OWNER", "PROJECT_MANAGER", "FINANCE"].includes(request.user.role);
+    const financeVisible = canAccess(request.user, "/api/invoices", "GET");
     const now = new Date();
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
@@ -69,7 +70,8 @@ export class DashboardController {
   }
 
   @Get("upcoming")
-  async upcoming() {
+  async upcoming(@Req() request: SessionRequest) {
+    if (!canAccess(request.user, "/api/projects", "GET")) return [];
     const now = new Date();
     const in14Days = new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000);
     return this.prisma.project.findMany({
@@ -91,7 +93,9 @@ export class DashboardController {
   }
 
   @Get("operations")
-  async operations() {
+  async operations(@Req() request: SessionRequest) {
+    const seesStock = canAccess(request.user, "/api/equipment", "GET");
+    const seesRentals = canAccess(request.user, "/api/rentals", "GET");
     const now = new Date();
     const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
     const horizon = new Date(now.getTime() + 14 * 86_400_000);
@@ -131,14 +135,62 @@ export class DashboardController {
       }
       return items;
     }).sort((a, b) => a.day.getTime() - b.day.getTime());
-    return { shortageCount: shortages.length, shortages: shortages.slice(0, 10),
-      overdueCount: overdue.length, overdue: overdue.slice(0, 10),
-      scheduleCount: schedule.length, schedule: schedule.slice(0, 20) };
+    return {
+      shortageCount: seesStock ? shortages.length : 0, shortages: seesStock ? shortages.slice(0, 10) : [],
+      overdueCount: seesRentals ? overdue.length : 0, overdue: seesRentals ? overdue.slice(0, 10) : [],
+      scheduleCount: seesRentals ? schedule.length : 0, schedule: seesRentals ? schedule.slice(0, 20) : [],
+    };
+  }
+
+  /** Next job, 14-day booking calendar, deliveries for 7 days and double-booked people or vehicles. */
+  @Get("overview")
+  async overview(@Req() request: SessionRequest) {
+    const may = (resource: string) => canAccess(request.user, `/api/${resource}`, "GET");
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const horizon = new Date(today.getTime() + 14 * 86_400_000);
+    const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
+    const [calendar, trips, assignments] = await Promise.all([
+      may("projects") ? this.prisma.project.findMany({
+        where: { status: { notIn: ["CANCELLED", "COMPLETED"] }, startDate: { lt: horizon }, endDate: { gte: today } },
+        orderBy: [{ startDate: "asc" }, { id: "asc" }], take: 14,
+        select: {
+          id: true, code: true, name: true, venue: true, province: true, startDate: true, endDate: true, status: true,
+          customer: { select: { name: true } }, reservations: { where: { status: { not: "CANCELLED" } }, select: { qty: true } },
+        },
+      }) : [],
+      may("transport") ? this.prisma.transportTrip.findMany({
+        where: { scheduledAt: { gte: today, lte: nextWeek }, status: { not: "CANCELLED" } },
+        orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: 8,
+        select: { id: true, type: true, scheduledAt: true, from: true, to: true, vehicleId: true, projectId: true, vehicle: { select: { plate: true } } },
+      }) : [],
+      may("team") ? this.prisma.assignment.findMany({
+        where: { endDate: { gte: today }, startDate: { lt: horizon } },
+        orderBy: { startDate: "asc" }, select: { userId: true, startDate: true, endDate: true },
+      }) : [],
+    ]);
+    const names = new Map((await this.prisma.project.findMany({
+      where: { id: { in: may("projects") ? trips.flatMap((trip) => trip.projectId ?? []) : [] } }, select: { id: true, name: true },
+    })).map((project) => [project.id, project.name]));
+    const projects = calendar.map(({ reservations, ...project }) => ({
+      ...project, quantity: may("rentals") ? reservations.reduce((sum, row) => sum + row.qty, 0) : null,
+    }));
+    const lastEnd = new Map<string, Date>();
+    let crewConflicts = 0;
+    for (const row of assignments) {
+      const end = lastEnd.get(row.userId);
+      if (end && row.startDate < end) crewConflicts++;
+      if (!end || row.endDate > end) lastEnd.set(row.userId, row.endDate);
+    }
+    return {
+      next: projects.find((project) => project.startDate > now) ?? null, calendar: projects, crewConflicts,
+      trips: trips.map((trip) => ({ ...trip, project: trip.projectId ? names.get(trip.projectId) ?? null : null })),
+    };
   }
 
   @Get("revenue-trend")
   async revenueTrend() {
-    const months: { month: string; value: number }[] = [];
+    const months: { month: string; value: number; paid: number }[] = [];
     const now = new Date();
     for (let i = 5; i >= 0; i--) {
       const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
@@ -150,9 +202,11 @@ export class DashboardController {
         },
         _sum: { total: true },
       });
+      const received = await this.prisma.payment.aggregate({ where: { paidAt: { gte: d, lt: next } }, _sum: { amount: true } });
       months.push({
         month: d.toLocaleDateString("th-TH", { month: "short" }),
         value: Number(agg._sum.total || 0),
+        paid: Number(received._sum.amount || 0),
       });
     }
     return months;

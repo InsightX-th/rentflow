@@ -3,14 +3,14 @@ import { Injectable } from "@nestjs/common";
 import { Prisma, type User } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
-import { isRole } from "./permissions";
+import { isRole, resolvePermissions, type PermissionMap, type Role } from "./permissions";
 
 export const SESSION_COOKIE = "rentflow_session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
 export const publicUser = {
   id: true, email: true, name: true, role: true,
 } satisfies Prisma.UserSelect;
-export type PublicUser = Pick<User, keyof typeof publicUser>;
+export type PublicUser = Pick<User, keyof typeof publicUser> & { permissions: PermissionMap };
 
 const tokenHash = (token: string) => {
   return createHash("sha256").update(token).digest("hex");
@@ -21,6 +21,12 @@ export class AuthService {
   private readonly dummyHash = bcrypt.hash(randomBytes(32).toString("hex"), 12);
 
   constructor(private readonly prisma: PrismaService) {}
+
+  /** Read on every request so a change by the OWNER applies immediately. */
+  private async permissions(role: Role) {
+    const overrides = role === "OWNER" ? [] : await this.prisma.rolePermission.findMany({ where: { role } });
+    return resolvePermissions(role, overrides);
+  }
 
   async login(email: string, password: string) {
     if (Buffer.byteLength(password, "utf8") > 72) return null;
@@ -40,7 +46,7 @@ export class AuthService {
       }),
     ]);
     const { id, email: address, name, role } = user;
-    return { token, user: { id, email: address, name, role } };
+    return { token, user: { id, email: address, name, role, permissions: await this.permissions(user.role) } };
   }
 
   async getUser(token: string) {
@@ -51,7 +57,7 @@ export class AuthService {
     });
     if (!session || session.expiresAt <= new Date() || !session.user.isActive || !isRole(session.user.role)) return null;
     const { id, email, name, role } = session.user;
-    return { id, email, name, role };
+    return { id, email, name, role, permissions: await this.permissions(session.user.role) };
   }
 
   async logout(token: string) {
