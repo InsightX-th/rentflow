@@ -1,112 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Customer, Paginated, Project, User } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-
-const canWrite = computed(() => can("projects", "write"));
-const canReadUsers = computed(() => can("users", "read"));
-
-const schema = z.object({
-  code: z.string().min(1, t("common.required")),
-  name: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
-});
-
-const state = reactive({
-  code: "",
-  name: "",
-  customerId: "",
-  managerId: "ALL",
-  venue: "",
-  province: "",
-  startDate: "",
-  endDate: "",
-  status: "DRAFT",
-  budget: "" as string,
-  notes: "",
-});
-
-const route = useRoute();
-const fromTemplate = typeof route.query.template === "string" ? route.query.template : undefined;
-if (fromTemplate && canWrite.value) {
-  const request = useRequestFetch();
-  const { data: template } = await useAsyncData(`project-template-${fromTemplate}`,
-    () => request<Project>(`/api/proxy/projects/${encodeURIComponent(fromTemplate)}`));
-  if (template.value) {
-    const source = template.value;
-    Object.assign(state, { name: source.name, customerId: source.customerId, venue: source.venue ?? "",
-      province: source.province ?? "", notes: source.notes ?? "" });
-  }
-}
-
-// Customers drive the required customer picker. Only roles that may write
-// projects can read customers, so gate the fetch on the same permission.
-const { data: customerData } = await useFetch<Paginated<Customer>>(
-  "/api/proxy/customers",
-  { query: { pageSize: 100 }, enabled: canWrite },
-);
-const customerOptions = computed(() =>
-  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
-);
-
-// Manager is optional and only OWNER may list users.
-const { data: userData } = await useFetch<User[]>("/api/proxy/users", {
-  enabled: canReadUsers,
-});
-const managerOptions = computed(() =>
-  (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
-);
-
-const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS"].map((s) => ({
-  label: t(`projectStatus.${s}`),
-  value: s,
-}));
-
-const submitting = ref(false);
-const formError = ref("");
-
-function errorMessage(err: unknown): string {
-  const data = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
-  return message || t("common.error");
-}
-
-async function onSubmit() {
-  formError.value = "";
-  submitting.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      code: state.code.trim(),
-      name: state.name.trim(),
-      customerId: state.customerId,
-      startDate: state.startDate,
-      endDate: state.endDate,
-    };
-    if (state.managerId && state.managerId !== "ALL") body.managerId = state.managerId;
-    if (state.venue.trim()) body.venue = state.venue.trim();
-    if (state.province.trim()) body.province = state.province.trim();
-    if (state.status) body.status = state.status;
-    if (can("invoices") && state.budget !== "") body.budget = Number(state.budget);
-    if (state.notes.trim()) body.notes = state.notes.trim();
-
-    const project = await api.createProject(body);
-    toast.add({ title: t("projects.saved"), color: "success", icon: "solar:check-circle-linear" });
-    await router.push(`/projects/${project.id}`);
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    submitting.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="mx-auto max-w-3xl space-y-5">
     <PageHeader :title="t('projects.new')" :subtitle="t('projects.subtitle')">
@@ -200,3 +91,112 @@ async function onSubmit() {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Customer, Paginated, Project, User } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+
+const canWrite = computed(() => can("projects", "write"));
+const canReadUsers = computed(() => can("users", "read"));
+
+const schema = z.object({
+  code: z.string().min(1, t("common.required")),
+  name: z.string().min(1, t("common.required")),
+  customerId: z.string().min(1, t("common.required")),
+  startDate: z.string().min(1, t("common.required")),
+  endDate: z.string().min(1, t("common.required")),
+});
+
+const state = reactive({
+  code: "",
+  name: "",
+  customerId: "",
+  managerId: "ALL",
+  venue: "",
+  province: "",
+  startDate: "",
+  endDate: "",
+  status: "DRAFT",
+  budget: "" as string,
+  notes: "",
+});
+
+const route = useRoute();
+const fromTemplate = typeof route.query.template === "string" ? route.query.template : undefined;
+if (fromTemplate && canWrite.value) {
+  const request = useRequestFetch();
+  const { data: template } = await useAsyncData(`project-template-${fromTemplate}`,
+    () => request<Project>(`/api/proxy/projects/${encodeURIComponent(fromTemplate)}`));
+  if (template.value) {
+    const source = template.value;
+    Object.assign(state, { name: source.name, customerId: source.customerId, venue: source.venue ?? "",
+      province: source.province ?? "", notes: source.notes ?? "" });
+  }
+}
+
+// Customers drive the required customer picker. Only roles that may write
+// projects can read customers, so gate the fetch on the same permission.
+const { data: customerData } = await useFetch<Paginated<Customer>>(
+  "/api/proxy/customers",
+  { query: { pageSize: 100 }, enabled: canWrite },
+);
+const customerOptions = computed(() =>
+  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
+);
+
+// Manager is optional and only OWNER may list users.
+const { data: userData } = await useFetch<User[]>("/api/proxy/users", {
+  enabled: canReadUsers,
+});
+const managerOptions = computed(() =>
+  (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
+);
+
+const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS"].map((s) => ({
+  label: t(`projectStatus.${s}`),
+  value: s,
+}));
+
+const submitting = ref(false);
+const formError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const data = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+  return message || t("common.error");
+};
+
+const onSubmit = async () => {
+  formError.value = "";
+  submitting.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      code: state.code.trim(),
+      name: state.name.trim(),
+      customerId: state.customerId,
+      startDate: state.startDate,
+      endDate: state.endDate,
+    };
+    if (state.managerId && state.managerId !== "ALL") body.managerId = state.managerId;
+    if (state.venue.trim()) body.venue = state.venue.trim();
+    if (state.province.trim()) body.province = state.province.trim();
+    if (state.status) body.status = state.status;
+    if (can("invoices") && state.budget !== "") body.budget = Number(state.budget);
+    if (state.notes.trim()) body.notes = state.notes.trim();
+
+    const project = await api.createProject(body);
+    toast.add({ title: t("projects.saved"), color: "success", icon: "solar:check-circle-linear" });
+    await router.push(`/projects/${project.id}`);
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    submitting.value = false;
+  }
+};
+</script>

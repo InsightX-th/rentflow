@@ -1,39 +1,3 @@
-<script setup lang="ts">
-type Status = "NEW" | "CONTACTED" | "CLOSED";
-interface BookingRequest {
-  id: string; name: string; email: string; phone: string | null;
-  description: string; startDate: string; endDate: string; status: Status;
-}
-
-useHead({ title: "คำขอเช่าออนไลน์" });
-const { user } = useAuth();
-const allowed = computed(() => ["OWNER", "PROJECT_MANAGER", "SALES"].includes(user.value?.role ?? ""));
-const fetchRequest = useRequestFetch();
-const page = ref(1);
-const saving = ref<string>();
-const fault = ref("");
-const { data: rows, error, refresh } = await useAsyncData("booking-requests",
-  () => allowed.value ? fetchRequest<BookingRequest[]>("/api/proxy/booking-requests", { query: { page: page.value } }) : Promise.resolve([]),
-  { default: () => [], watch: [page] });
-const dates = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
-const options: { label: string; value: Status }[] = [
-  { label: "รอติดต่อ", value: "NEW" }, { label: "ติดต่อแล้ว", value: "CONTACTED" }, { label: "ปิดคำขอ", value: "CLOSED" },
-];
-
-async function setStatus(row: BookingRequest, status: Status) {
-  saving.value = row.id;
-  fault.value = "";
-  try {
-    await fetchRequest(`/api/proxy/booking-requests/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { status } });
-    await refresh();
-  } catch {
-    fault.value = "บันทึกสถานะไม่สำเร็จ";
-  } finally {
-    saving.value = undefined;
-  }
-}
-</script>
-
 <template>
   <section class="space-y-4">
     <h1 class="text-xl font-semibold">คำขอเช่าออนไลน์</h1>
@@ -61,3 +25,39 @@ async function setStatus(row: BookingRequest, status: Status) {
     </template>
   </section>
 </template>
+
+<script setup lang="ts">
+type Status = "NEW" | "CONTACTED" | "CLOSED";
+interface BookingRequest {
+  id: string; name: string; email: string; phone: string | null;
+  description: string; startDate: string; endDate: string; status: Status;
+}
+
+useHead({ title: "คำขอเช่าออนไลน์" });
+const { user } = useAuth();
+const allowed = computed(() => ["OWNER", "PROJECT_MANAGER", "SALES"].includes(user.value?.role ?? ""));
+const fetchRequest = useRequestFetch();
+const page = ref(1);
+const saving = ref<string>();
+const fault = ref("");
+const { data: rows, error, refresh } = await useAsyncData("booking-requests",
+  () => allowed.value ? fetchRequest<BookingRequest[]>("/api/proxy/booking-requests", { query: { page: page.value } }) : Promise.resolve([]),
+  { default: () => [], watch: [page] });
+const dates = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
+const options: { label: string; value: Status }[] = [
+  { label: "รอติดต่อ", value: "NEW" }, { label: "ติดต่อแล้ว", value: "CONTACTED" }, { label: "ปิดคำขอ", value: "CLOSED" },
+];
+
+const setStatus = async (row: BookingRequest, status: Status) => {
+  saving.value = row.id;
+  fault.value = "";
+  try {
+    await fetchRequest(`/api/proxy/booking-requests/${encodeURIComponent(row.id)}`, { method: "PATCH", body: { status } });
+    await refresh();
+  } catch {
+    fault.value = "บันทึกสถานะไม่สำเร็จ";
+  } finally {
+    saving.value = undefined;
+  }
+};
+</script>

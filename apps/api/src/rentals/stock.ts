@@ -5,7 +5,7 @@ import { checkCapacity } from "./workflow";
 export const activeReservations = ["RESERVED", "OUT"];
 export const reservationMovePrefix = "reservation:";
 
-export async function equipmentStock(tx: Prisma.TransactionClient, id: string) {
+export const equipmentStock = async (tx: Prisma.TransactionClient, id: string) => {
   const equipment = await tx.equipment.findUniqueOrThrow({ where: { id } });
   const units = await tx.equipmentUnit.findMany({
     where: { equipmentId: id }, orderBy: [{ serialNumber: "asc" }, { id: "asc" }],
@@ -23,10 +23,10 @@ export async function equipmentStock(tx: Prisma.TransactionClient, id: string) {
   const bulkOut = checkedOut
     .reduce((qty, reservation) => qty + Math.max(0, reservation.qty - reservation.units.filter((unit) => !unit.returnedAt).length), 0);
   return { equipment, units, active, unavailableUnits, bulkTotal, bulkOut };
-}
+};
 
-export function peakBooked(active: Pick<Prisma.ReservationGetPayload<object>, "startDate" | "endDate" | "qty" | "status">[],
-  from: Date, to?: Date, now = new Date()) {
+export const peakBooked = (active: Pick<Prisma.ReservationGetPayload<object>, "startDate" | "endDate" | "qty" | "status">[],
+  from: Date, to?: Date, now = new Date()) => {
   const start = from.getTime();
   const end = to?.getTime() ?? Infinity;
   const events: { at: number; delta: number }[] = [];
@@ -51,10 +51,10 @@ export function peakBooked(active: Pick<Prisma.ReservationGetPayload<object>, "s
     peak = Math.max(peak, qty);
   }
   return peak;
-}
+};
 
 // The caller holds the equipment row lock throughout the change.
-export async function setTotalStock(tx: Prisma.TransactionClient, id: string, totalQty: number) {
+export const setTotalStock = async (tx: Prisma.TransactionClient, id: string, totalQty: number) => {
   const stock = await equipmentStock(tx, id);
   if (totalQty < stock.units.length + stock.bulkOut) {
     throw new ConflictException("Quantity cannot be lower than registered units and bulk equipment checked out");
@@ -63,10 +63,10 @@ export async function setTotalStock(tx: Prisma.TransactionClient, id: string, to
   const availableQty = stock.equipment.availableQty + totalQty - stock.equipment.totalQty;
   if (availableQty < 0 || availableQty > totalQty) throw new ConflictException("Stock quantities are inconsistent");
   return tx.equipment.update({ where: { id }, data: { totalQty, availableQty } });
-}
+};
 
-export async function activeWarehouse(tx: Prisma.TransactionClient, id: string) {
+export const activeWarehouse = async (tx: Prisma.TransactionClient, id: string) => {
   const warehouse = await tx.warehouse.findFirst({ where: { id, isActive: true } });
   if (!warehouse) throw new NotFoundException("Active warehouse not found");
   return warehouse;
-}
+};

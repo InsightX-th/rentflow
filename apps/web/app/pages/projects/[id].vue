@@ -1,155 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Customer, Paginated, ProjectDetail, User } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatDate, formatMoney } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-const route = useRoute();
-
-const canWrite = computed(() => can("projects", "write"));
-const canReadUsers = computed(() => can("users", "read"));
-
-const id = computed(() => String(route.params.id ?? ""));
-
-const {
-  data: project,
-  pending,
-  error,
-  refresh,
-} = await useFetch<ProjectDetail>(() => `/api/proxy/projects/${id.value}`);
-
-// Detail components are reused when navigating between projects, so re-fetch
-// explicitly when the id changes.
-watch(id, () => refresh());
-
-// ── Edit modal ────────────────────────────────────────────────
-const editOpen = ref(false);
-const editState = reactive({
-  name: "",
-  customerId: "",
-  managerId: "ALL",
-  venue: "",
-  province: "",
-  startDate: "",
-  endDate: "",
-  status: "DRAFT",
-  budget: "" as string,
-  notes: "",
-});
-
-const { data: customerData } = await useFetch<Paginated<Customer>>(
-  "/api/proxy/customers",
-  { query: { pageSize: 100 }, enabled: canWrite },
-);
-const customerOptions = computed(() =>
-  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
-);
-
-const { data: userData } = await useFetch<User[]>("/api/proxy/users", {
-  enabled: canReadUsers,
-});
-const managerOptions = computed(() =>
-  (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
-);
-
-const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map(
-  (s) => ({ label: t(`projectStatus.${s}`), value: s }),
-);
-
-const editSchema = z.object({
-  name: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
-});
-
-function toInputDate(value: string | undefined): string {
-  if (!value) return "";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
-}
-
-function openEdit() {
-  if (!project.value) return;
-  const p = project.value;
-  editState.name = p.name;
-  editState.customerId = p.customerId;
-  editState.managerId = p.manager?.id ?? "ALL";
-  editState.venue = p.venue ?? "";
-  editState.province = p.province ?? "";
-  editState.startDate = toInputDate(p.startDate);
-  editState.endDate = toInputDate(p.endDate);
-  editState.status = p.status;
-  editState.budget = p.budget !== undefined && p.budget !== null ? String(p.budget) : "";
-  editState.notes = p.notes ?? "";
-  editOpen.value = true;
-}
-
-const saving = ref(false);
-const editError = ref("");
-
-function errorMessage(err: unknown): string {
-  const data = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
-  return message || t("common.error");
-}
-
-async function onSave() {
-  if (!project.value) return;
-  editError.value = "";
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      name: editState.name.trim(),
-      customerId: editState.customerId,
-      startDate: editState.startDate,
-      endDate: editState.endDate,
-      status: editState.status,
-    };
-    body.managerId =
-      editState.managerId && editState.managerId !== "ALL" ? editState.managerId : null;
-    if (editState.venue.trim()) body.venue = editState.venue.trim();
-    else body.venue = null;
-    if (editState.province.trim()) body.province = editState.province.trim();
-    else body.province = null;
-    if (can("invoices")) body.budget = editState.budget !== "" ? Number(editState.budget) : null;
-    body.notes = editState.notes.trim() || null;
-
-    await api.updateProject(project.value.id, body);
-    toast.add({ title: t("projects.saved"), color: "success", icon: "solar:check-circle-linear" });
-    editOpen.value = false;
-    await refresh();
-  } catch (err) {
-    editError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// ── Delete ────────────────────────────────────────────────────
-const deleteOpen = ref(false);
-const deleting = ref(false);
-
-async function onDelete() {
-  if (!project.value) return;
-  deleting.value = true;
-  try {
-    await api.deleteProject(project.value.id);
-    toast.add({ title: t("projects.deleted"), color: "success", icon: "solar:check-circle-linear" });
-    deleteOpen.value = false;
-    await router.push("/projects");
-  } catch (err) {
-    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
-  } finally {
-    deleting.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader
@@ -414,3 +262,155 @@ async function onDelete() {
     />
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Customer, Paginated, ProjectDetail, User } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatDate, formatMoney } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+const route = useRoute();
+
+const canWrite = computed(() => can("projects", "write"));
+const canReadUsers = computed(() => can("users", "read"));
+
+const id = computed(() => String(route.params.id ?? ""));
+
+const {
+  data: project,
+  pending,
+  error,
+  refresh,
+} = await useFetch<ProjectDetail>(() => `/api/proxy/projects/${id.value}`);
+
+// Detail components are reused when navigating between projects, so re-fetch
+// explicitly when the id changes.
+watch(id, () => refresh());
+
+// ── Edit modal ────────────────────────────────────────────────
+const editOpen = ref(false);
+const editState = reactive({
+  name: "",
+  customerId: "",
+  managerId: "ALL",
+  venue: "",
+  province: "",
+  startDate: "",
+  endDate: "",
+  status: "DRAFT",
+  budget: "" as string,
+  notes: "",
+});
+
+const { data: customerData } = await useFetch<Paginated<Customer>>(
+  "/api/proxy/customers",
+  { query: { pageSize: 100 }, enabled: canWrite },
+);
+const customerOptions = computed(() =>
+  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
+);
+
+const { data: userData } = await useFetch<User[]>("/api/proxy/users", {
+  enabled: canReadUsers,
+});
+const managerOptions = computed(() =>
+  (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
+);
+
+const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map(
+  (s) => ({ label: t(`projectStatus.${s}`), value: s }),
+);
+
+const editSchema = z.object({
+  name: z.string().min(1, t("common.required")),
+  customerId: z.string().min(1, t("common.required")),
+  startDate: z.string().min(1, t("common.required")),
+  endDate: z.string().min(1, t("common.required")),
+});
+
+const toInputDate = (value: string | undefined): string => {
+  if (!value) return "";
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
+};
+
+const openEdit = () => {
+  if (!project.value) return;
+  const p = project.value;
+  editState.name = p.name;
+  editState.customerId = p.customerId;
+  editState.managerId = p.manager?.id ?? "ALL";
+  editState.venue = p.venue ?? "";
+  editState.province = p.province ?? "";
+  editState.startDate = toInputDate(p.startDate);
+  editState.endDate = toInputDate(p.endDate);
+  editState.status = p.status;
+  editState.budget = p.budget !== undefined && p.budget !== null ? String(p.budget) : "";
+  editState.notes = p.notes ?? "";
+  editOpen.value = true;
+};
+
+const saving = ref(false);
+const editError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const data = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(data?.message) ? data.message[0] : data?.message;
+  return message || t("common.error");
+};
+
+const onSave = async () => {
+  if (!project.value) return;
+  editError.value = "";
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      name: editState.name.trim(),
+      customerId: editState.customerId,
+      startDate: editState.startDate,
+      endDate: editState.endDate,
+      status: editState.status,
+    };
+    body.managerId =
+      editState.managerId && editState.managerId !== "ALL" ? editState.managerId : null;
+    if (editState.venue.trim()) body.venue = editState.venue.trim();
+    else body.venue = null;
+    if (editState.province.trim()) body.province = editState.province.trim();
+    else body.province = null;
+    if (can("invoices")) body.budget = editState.budget !== "" ? Number(editState.budget) : null;
+    body.notes = editState.notes.trim() || null;
+
+    await api.updateProject(project.value.id, body);
+    toast.add({ title: t("projects.saved"), color: "success", icon: "solar:check-circle-linear" });
+    editOpen.value = false;
+    await refresh();
+  } catch (err) {
+    editError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ── Delete ────────────────────────────────────────────────────
+const deleteOpen = ref(false);
+const deleting = ref(false);
+
+const onDelete = async () => {
+  if (!project.value) return;
+  deleting.value = true;
+  try {
+    await api.deleteProject(project.value.id);
+    toast.add({ title: t("projects.deleted"), color: "success", icon: "solar:check-circle-linear" });
+    deleteOpen.value = false;
+    await router.push("/projects");
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    deleting.value = false;
+  }
+};
+</script>

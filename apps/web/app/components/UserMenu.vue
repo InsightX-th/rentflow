@@ -1,30 +1,3 @@
-<script setup lang="ts">
-const { user, logout } = useAuth();
-const { t } = useI18n();
-const router = useRouter();
-
-const loggingOut = ref(false);
-
-const roleLabel = computed(() => {
-  const role = user.value?.role;
-  return role ? t(`roles.${role}`) : "";
-});
-
-const initials = computed(() => {
-  const name = user.value?.name?.trim();
-  if (!name) return "?";
-  const parts = name.split(/\s+/);
-  return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
-});
-
-async function onLogout() {
-  loggingOut.value = true;
-  await logout();
-  loggingOut.value = false;
-  router.push("/login");
-}
-</script>
-
 <template>
   <UDropdownMenu
     :items="[
@@ -60,3 +33,30 @@ async function onLogout() {
     </button>
   </UDropdownMenu>
 </template>
+
+<script setup lang="ts">
+const { user, logout } = useAuth();
+const { t } = useI18n();
+const router = useRouter();
+
+const loggingOut = ref(false);
+
+const roleLabel = computed(() => {
+  const role = user.value?.role;
+  return role ? t(`roles.${role}`) : "";
+});
+
+const initials = computed(() => {
+  const name = user.value?.name?.trim();
+  if (!name) return "?";
+  const parts = name.split(/\s+/);
+  return (parts[0]?.[0] ?? "") + (parts[1]?.[0] ?? "");
+});
+
+const onLogout = async () => {
+  loggingOut.value = true;
+  await logout();
+  loggingOut.value = false;
+  router.push("/login");
+};
+</script>

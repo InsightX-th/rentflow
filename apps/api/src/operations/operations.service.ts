@@ -13,18 +13,18 @@ export const unitFields = {
   equipment: { select: assetSummary }, warehouse: { select: { id: true, name: true } },
 } satisfies Prisma.EquipmentUnitSelect;
 
-export function dateRange(startDate: string, endDate: string) {
+export const dateRange = (startDate: string, endDate: string) => {
   const start = new Date(startDate);
   const end = new Date(endDate);
   if (end <= start) throw new BadRequestException("วันสิ้นสุดต้องอยู่หลังวันเริ่ม");
   return { startDate: start, endDate: end };
-}
+};
 
-export function cleanName(value: string) {
+export const cleanName = (value: string) => {
   const trimmed = value.trim();
   if (!trimmed) throw new BadRequestException("กรุณากรอกข้อมูลในช่องที่จำเป็น");
   return trimmed;
-}
+};
 
 @Injectable()
 export class OperationsService {

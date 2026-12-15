@@ -1,3 +1,65 @@
+<template>
+  <UModal :open="props.open" :title="isEdit ? t('catalog.edit') : t('catalog.create')" @update:open="emit('update:open', $event)">
+    <template #body>
+      <UForm :state="form" :schema="schema" class="space-y-4" @submit="onSubmit">
+        <UAlert v-if="formError" :title="formError" color="error" variant="subtle" icon="solar:danger-triangle-linear" />
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField :label="t('catalog.sku')" name="sku" required>
+            <UInput v-model="form.sku" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('catalog.name')" name="name" required>
+            <UInput v-model="form.name" class="w-full" />
+          </UFormField>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField :label="t('catalog.brand')" name="brand" required>
+            <UInput v-model="form.brand" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('catalog.model')" name="model" required>
+            <UInput v-model="form.model" class="w-full" />
+          </UFormField>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-2">
+          <UFormField :label="t('catalog.category')" name="category" required>
+            <UInput v-model="form.category" class="w-full" placeholder="speaker, microphone, led-wall" />
+          </UFormField>
+          <UFormField :label="t('catalog.totalQty')" name="totalQty">
+            <UInput v-model="form.totalQty" type="number" min="0" class="w-full" />
+          </UFormField>
+        </div>
+
+        <div class="grid gap-4 sm:grid-cols-3">
+          <UFormField :label="t('catalog.dailyRate')" name="dailyRate" required :hint="t('common.thb')">
+            <UInput v-model="form.dailyRate" type="number" min="0" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('catalog.weeklyRate')" name="weeklyRate" :hint="t('common.thb')">
+            <UInput v-model="form.weeklyRate" type="number" min="0" class="w-full" />
+          </UFormField>
+          <UFormField :label="t('catalog.monthlyRate')" name="monthlyRate" :hint="t('common.thb')">
+            <UInput v-model="form.monthlyRate" type="number" min="0" class="w-full" />
+          </UFormField>
+        </div>
+
+        <UFormField :label="t('catalog.description')" name="description">
+          <UTextarea v-model="form.description" :rows="2" class="w-full" />
+        </UFormField>
+
+        <div class="flex justify-end gap-2">
+          <UButton variant="outline" color="neutral" @click="emit('update:open', false)">
+            {{ t("common.cancel") }}
+          </UButton>
+          <UButton type="submit" color="primary" :loading="saving">
+            {{ t("common.save") }}
+          </UButton>
+        </div>
+      </UForm>
+    </template>
+  </UModal>
+</template>
+
 <script setup lang="ts">
 import { z } from "zod";
 import type { Equipment } from "~/types/api";
@@ -72,13 +134,13 @@ watch(
 const saving = ref(false);
 const formError = ref("");
 
-function errorMessage(err: unknown): string {
+const errorMessage = (err: unknown): string => {
   const d = (err as { data?: { message?: string | string[] } })?.data;
   const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
   return message || t("common.error");
-}
+};
 
-async function onSubmit() {
+const onSubmit = async () => {
   formError.value = "";
   saving.value = true;
   try {
@@ -108,67 +170,5 @@ async function onSubmit() {
   } finally {
     saving.value = false;
   }
-}
+};
 </script>
-
-<template>
-  <UModal :open="props.open" :title="isEdit ? t('catalog.edit') : t('catalog.create')" @update:open="emit('update:open', $event)">
-    <template #body>
-      <UForm :state="form" :schema="schema" class="space-y-4" @submit="onSubmit">
-        <UAlert v-if="formError" :title="formError" color="error" variant="subtle" icon="solar:danger-triangle-linear" />
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="t('catalog.sku')" name="sku" required>
-            <UInput v-model="form.sku" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('catalog.name')" name="name" required>
-            <UInput v-model="form.name" class="w-full" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="t('catalog.brand')" name="brand" required>
-            <UInput v-model="form.brand" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('catalog.model')" name="model" required>
-            <UInput v-model="form.model" class="w-full" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-2">
-          <UFormField :label="t('catalog.category')" name="category" required>
-            <UInput v-model="form.category" class="w-full" placeholder="speaker, microphone, led-wall" />
-          </UFormField>
-          <UFormField :label="t('catalog.totalQty')" name="totalQty">
-            <UInput v-model="form.totalQty" type="number" min="0" class="w-full" />
-          </UFormField>
-        </div>
-
-        <div class="grid gap-4 sm:grid-cols-3">
-          <UFormField :label="t('catalog.dailyRate')" name="dailyRate" required :hint="t('common.thb')">
-            <UInput v-model="form.dailyRate" type="number" min="0" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('catalog.weeklyRate')" name="weeklyRate" :hint="t('common.thb')">
-            <UInput v-model="form.weeklyRate" type="number" min="0" class="w-full" />
-          </UFormField>
-          <UFormField :label="t('catalog.monthlyRate')" name="monthlyRate" :hint="t('common.thb')">
-            <UInput v-model="form.monthlyRate" type="number" min="0" class="w-full" />
-          </UFormField>
-        </div>
-
-        <UFormField :label="t('catalog.description')" name="description">
-          <UTextarea v-model="form.description" :rows="2" class="w-full" />
-        </UFormField>
-
-        <div class="flex justify-end gap-2">
-          <UButton variant="outline" color="neutral" @click="emit('update:open', false)">
-            {{ t("common.cancel") }}
-          </UButton>
-          <UButton type="submit" color="primary" :loading="saving">
-            {{ t("common.save") }}
-          </UButton>
-        </div>
-      </UForm>
-    </template>
-  </UModal>
-</template>

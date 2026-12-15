@@ -1,74 +1,3 @@
-<script setup lang="ts">
-import type {
-  DashboardStats,
-  Invoice,
-  InvoiceSummary,
-  Paginated,
-  UpcomingJob,
-} from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatNumber, formatDate } = useFormat();
-
-/** Reports aggregate finance data — OWNER / FINANCE / PROJECT_MANAGER only. */
-const allowed = computed(() => can("reports"));
-
-const { data: stats, pending, error, refresh } =
-  await useFetch<DashboardStats>("/api/proxy/dashboard/stats");
-
-const { data: summary } =
-  await useFetch<InvoiceSummary>("/api/proxy/invoices/summary");
-
-const { data: invoicesData } = await useFetch<Paginated<Invoice>>(
-  "/api/proxy/invoices",
-  { query: { pageSize: 100 } },
-);
-
-const { data: upcoming } =
-  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
-
-// ── Invoice breakdown by status (client-side over the latest 100) ──
-const statusOrder = [
-  "DRAFT",
-  "SENT",
-  "PARTIAL",
-  "PAID",
-  "OVERDUE",
-  "CANCELLED",
-] as const;
-
-const breakdown = computed(() =>
-  statusOrder
-    .map((status) => {
-      const rows = (invoicesData.value?.items ?? []).filter(
-        (invoice) => invoice.status === status,
-      );
-      return {
-        status,
-        count: rows.length,
-        total: rows.reduce((sum, invoice) => sum + Number(invoice.total), 0),
-      };
-    })
-    .filter((row) => row.count > 0),
-);
-
-const totalInvoices = computed(() => invoicesData.value?.total ?? 0);
-
-const avgInvoice = computed(() => {
-  const items = invoicesData.value?.items ?? [];
-  if (items.length === 0) return 0;
-  return items.reduce((sum, invoice) => sum + Number(invoice.total), 0) / items.length;
-});
-
-const collectionRate = computed(() => {
-  const paid = summary.value?.paidTotal ?? 0;
-  const outstanding = summary.value?.outstanding ?? 0;
-  const total = paid + outstanding;
-  return total > 0 ? Math.round((paid / total) * 100) : 0;
-});
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('reports.title')" :subtitle="t('reports.subtitle')">
@@ -273,3 +202,74 @@ const collectionRate = computed(() => {
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import type {
+  DashboardStats,
+  Invoice,
+  InvoiceSummary,
+  Paginated,
+  UpcomingJob,
+} from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatNumber, formatDate } = useFormat();
+
+/** Reports aggregate finance data — OWNER / FINANCE / PROJECT_MANAGER only. */
+const allowed = computed(() => can("reports"));
+
+const { data: stats, pending, error, refresh } =
+  await useFetch<DashboardStats>("/api/proxy/dashboard/stats");
+
+const { data: summary } =
+  await useFetch<InvoiceSummary>("/api/proxy/invoices/summary");
+
+const { data: invoicesData } = await useFetch<Paginated<Invoice>>(
+  "/api/proxy/invoices",
+  { query: { pageSize: 100 } },
+);
+
+const { data: upcoming } =
+  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
+
+// ── Invoice breakdown by status (client-side over the latest 100) ──
+const statusOrder = [
+  "DRAFT",
+  "SENT",
+  "PARTIAL",
+  "PAID",
+  "OVERDUE",
+  "CANCELLED",
+] as const;
+
+const breakdown = computed(() =>
+  statusOrder
+    .map((status) => {
+      const rows = (invoicesData.value?.items ?? []).filter(
+        (invoice) => invoice.status === status,
+      );
+      return {
+        status,
+        count: rows.length,
+        total: rows.reduce((sum, invoice) => sum + Number(invoice.total), 0),
+      };
+    })
+    .filter((row) => row.count > 0),
+);
+
+const totalInvoices = computed(() => invoicesData.value?.total ?? 0);
+
+const avgInvoice = computed(() => {
+  const items = invoicesData.value?.items ?? [];
+  if (items.length === 0) return 0;
+  return items.reduce((sum, invoice) => sum + Number(invoice.total), 0) / items.length;
+});
+
+const collectionRate = computed(() => {
+  const paid = summary.value?.paidTotal ?? 0;
+  const outstanding = summary.value?.outstanding ?? 0;
+  const total = paid + outstanding;
+  return total > 0 ? Math.round((paid / total) * 100) : 0;
+});
+</script>

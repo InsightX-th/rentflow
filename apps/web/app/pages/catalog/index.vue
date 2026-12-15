@@ -1,127 +1,3 @@
-<script setup lang="ts">
-import type { DropdownMenuItem } from "@nuxt/ui";
-import type { Equipment, Paginated } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("equipment", "write"));
-
-const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
-const status = ref("ALL");
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-function onFilterChange() {
-  page.value = 1;
-}
-
-const statusOptions = computed(() => [
-  { label: t("catalog.allStatuses"), value: "ALL" },
-  ...["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"].map((s) => ({
-    label: t(`equipmentStatus.${s}`),
-    value: s,
-  })),
-]);
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  search: search.value || undefined,
-  status: status.value === "ALL" ? undefined : status.value,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Equipment>>(
-  "/api/proxy/equipment",
-  { query },
-);
-
-const hasActiveFilters = computed(
-  () => search.value !== "" || status.value !== "ALL",
-);
-
-function clearFilters() {
-  searchInput.value = "";
-  search.value = "";
-  status.value = "ALL";
-  page.value = 1;
-}
-
-// ── Create / edit modal ──────────────────────────────────────
-const modalOpen = ref(false);
-const editingEquipment = ref<Equipment | null>(null);
-
-function openCreate() {
-  editingEquipment.value = null;
-  modalOpen.value = true;
-}
-
-function openEdit(item: Equipment) {
-  editingEquipment.value = item;
-  modalOpen.value = true;
-}
-
-// ── Delete ───────────────────────────────────────────────────
-const deleteTarget = ref<Equipment | null>(null);
-const deleting = ref(false);
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-async function onDelete() {
-  if (!deleteTarget.value) return;
-  deleting.value = true;
-  try {
-    await api.deleteEquipment(deleteTarget.value.id);
-    toast.add({ title: t("catalog.deleted"), color: "success", icon: "solar:check-circle-linear" });
-    deleteTarget.value = null;
-    await refresh();
-  } catch (err) {
-    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
-  } finally {
-    deleting.value = false;
-  }
-}
-
-/** Secondary actions for the "more" menu (shared by desktop + mobile). */
-function moreMenuItems(item: Equipment): DropdownMenuItem[][] {
-  return [
-    [
-      {
-        label: t("common.edit"),
-        icon: "solar:pen-linear",
-        onSelect: () => openEdit(item),
-      },
-      {
-        label: t("common.delete"),
-        icon: "solar:trash-bin-minimalistic-linear",
-        color: "error",
-        onSelect: () => {
-          deleteTarget.value = item;
-        },
-      },
-    ],
-  ];
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('catalog.title')" :subtitle="t('catalog.subtitle')">
@@ -305,3 +181,127 @@ function moreMenuItems(item: Equipment): DropdownMenuItem[][] {
     />
   </div>
 </template>
+
+<script setup lang="ts">
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { Equipment, Paginated } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("equipment", "write"));
+
+const page = ref(1);
+const searchInput = ref("");
+const search = ref("");
+const status = ref("ALL");
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const onFilterChange = () => {
+  page.value = 1;
+};
+
+const statusOptions = computed(() => [
+  { label: t("catalog.allStatuses"), value: "ALL" },
+  ...["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"].map((s) => ({
+    label: t(`equipmentStatus.${s}`),
+    value: s,
+  })),
+]);
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  search: search.value || undefined,
+  status: status.value === "ALL" ? undefined : status.value,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Equipment>>(
+  "/api/proxy/equipment",
+  { query },
+);
+
+const hasActiveFilters = computed(
+  () => search.value !== "" || status.value !== "ALL",
+);
+
+const clearFilters = () => {
+  searchInput.value = "";
+  search.value = "";
+  status.value = "ALL";
+  page.value = 1;
+};
+
+// ── Create / edit modal ──────────────────────────────────────
+const modalOpen = ref(false);
+const editingEquipment = ref<Equipment | null>(null);
+
+const openCreate = () => {
+  editingEquipment.value = null;
+  modalOpen.value = true;
+};
+
+const openEdit = (item: Equipment) => {
+  editingEquipment.value = item;
+  modalOpen.value = true;
+};
+
+// ── Delete ───────────────────────────────────────────────────
+const deleteTarget = ref<Equipment | null>(null);
+const deleting = ref(false);
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const onDelete = async () => {
+  if (!deleteTarget.value) return;
+  deleting.value = true;
+  try {
+    await api.deleteEquipment(deleteTarget.value.id);
+    toast.add({ title: t("catalog.deleted"), color: "success", icon: "solar:check-circle-linear" });
+    deleteTarget.value = null;
+    await refresh();
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    deleting.value = false;
+  }
+};
+
+/** Secondary actions for the "more" menu (shared by desktop + mobile). */
+const moreMenuItems = (item: Equipment): DropdownMenuItem[][] => {
+  return [
+    [
+      {
+        label: t("common.edit"),
+        icon: "solar:pen-linear",
+        onSelect: () => openEdit(item),
+      },
+      {
+        label: t("common.delete"),
+        icon: "solar:trash-bin-minimalistic-linear",
+        color: "error",
+        onSelect: () => {
+          deleteTarget.value = item;
+        },
+      },
+    ],
+  ];
+};
+</script>

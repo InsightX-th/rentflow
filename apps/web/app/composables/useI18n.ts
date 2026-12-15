@@ -2,14 +2,14 @@ import { dictionaries, type Locale } from "~/i18n/dictionaries";
 
 export type { Locale };
 
-function getNestedValue(obj: unknown, path: string): unknown {
+const getNestedValue = (obj: unknown, path: string): unknown => {
   return path.split(".").reduce<unknown>((acc, key) => {
     if (acc && typeof acc === "object" && key in (acc as Record<string, unknown>)) {
       return (acc as Record<string, unknown>)[key];
     }
     return undefined;
   }, obj);
-}
+};
 
 /**
  * Lightweight i18n for the RentFlow admin UI.

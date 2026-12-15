@@ -16,42 +16,42 @@ const CHROME_CANDIDATES = [
 const FONT_PATH = path.join(__dirname, "..", "..", "..", "assets", "fonts", "NotoSansThai.ttf");
 
 let fontDataUri: string | null = null;
-function fontCss(): string {
+const fontCss = (): string => {
   if (!fontDataUri) {
     const bytes = fs.readFileSync(FONT_PATH);
     fontDataUri = `data:font/ttf;base64,${bytes.toString("base64")}`;
   }
   return `@font-face { font-family: "Noto Sans Thai"; src: url("${fontDataUri}") format("truetype"); }`;
-}
+};
 
-function esc(value: unknown): string {
+const esc = (value: unknown): string => {
   return String(value ?? "")
     .replaceAll("&", "&amp;")
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
-}
+};
 
-function thaiDate(value: Date | string | null | undefined): string {
+const thaiDate = (value: Date | string | null | undefined): string => {
   if (!value) return "-";
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "-";
   return new Intl.DateTimeFormat("th-TH", { dateStyle: "long" }).format(date);
-}
+};
 
-function money(value: unknown): string {
+const money = (value: unknown): string => {
   const amount = Number(value);
   if (!Number.isFinite(amount)) return "-";
   return amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
-}
+};
 
 /** True when the error means the headless Chrome process died (crash/kill). */
-function isBrowserDeadError(error: unknown): boolean {
+const isBrowserDeadError = (error: unknown): boolean => {
   const message = error instanceof Error ? error.message : String(error);
   return /connection closed|browser has disconnected|target closed|session closed|not running/i.test(
     message,
   );
-}
+};
 
 const QUOTATION_STATUS_TH: Record<string, string> = {
   DRAFT: "ฉบับร่าง",
@@ -68,7 +68,7 @@ const CONTRACT_STATUS_TH: Record<string, string> = {
   TERMINATED: "สิ้นสุดสัญญา",
 };
 
-function renderItems(items: unknown): string {
+const renderItems = (items: unknown): string => {
   if (items == null) return "";
   const list = Array.isArray(items)
     ? items
@@ -96,9 +96,9 @@ function renderItems(items: unknown): string {
     <tr><th style="width:36px">ลำดับ</th><th>รายการ</th><th class="num" style="width:64px">จำนวน</th><th class="num" style="width:96px">ราคา/หน่วย</th><th class="num" style="width:96px">จำนวนเงิน</th></tr>
     ${rows}
   </table>`;
-}
+};
 
-function shell(title: string, body: string): string {
+const shell = (title: string, body: string): string => {
   return `<!DOCTYPE html>
 <html lang="th">
 <head>
@@ -137,7 +137,7 @@ ${body}
 <div class="footer"><span>RentFlow — ระบบบริหารงานเช่าอุปกรณ์ แสง สี เสียง และจอ LED</span><span>เอกสารสร้างอัตโนมัติจากจากระบบ RentFlow</span></div>
 </body>
 </html>`;
-}
+};
 
 export interface QuotationForPdf {
   number: string;
@@ -168,7 +168,7 @@ export interface ContractForPdf {
   acceptedAt?: Date | null;
 }
 
-export function quotationHtml(quotation: QuotationForPdf): string {
+export const quotationHtml = (quotation: QuotationForPdf): string => {
   const body = `
   <div class="header">
     <div>
@@ -199,9 +199,9 @@ export function quotationHtml(quotation: QuotationForPdf): string {
     <div class="box"><div class="line"></div>ผู้อนุมัติ</div>
   </div>`;
   return shell(`ใบเสนอราคา ${quotation.number}`, body);
-}
+};
 
-export function contractHtml(contract: ContractForPdf): string {
+export const contractHtml = (contract: ContractForPdf): string => {
   const body = `
   <div class="header">
     <div>
@@ -230,7 +230,7 @@ export function contractHtml(contract: ContractForPdf): string {
     <div class="box"><div class="line"></div>ผู้เช่า</div>
   </div>`;
   return shell(`สัญญา ${contract.number}`, body);
-}
+};
 
 @Injectable()
 export class PdfService implements OnModuleDestroy {

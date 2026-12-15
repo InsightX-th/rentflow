@@ -1,9 +1,3 @@
-<script setup lang="ts">
-defineProps<{ collapsed?: boolean }>();
-
-const { t } = useI18n();
-</script>
-
 <template>
   <NuxtLink to="/dashboard" class="flex items-center gap-3 outline-none">
     <img src="/brand/logo.svg" alt="" class="h-9 w-9 shrink-0 rounded-xl" width="36" height="36" />
@@ -13,3 +7,9 @@ const { t } = useI18n();
     </span>
   </NuxtLink>
 </template>
+
+<script setup lang="ts">
+defineProps<{ collapsed?: boolean }>();
+
+const { t } = useI18n();
+</script>

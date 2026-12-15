@@ -1,45 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-
-definePageMeta({ layout: "auth" });
-
-const { t } = useI18n();
-const { login } = useAuth();
-const router = useRouter();
-const route = useRoute();
-
-const schema = z.object({
-  email: z.string().min(1, t("common.required")).email(),
-  password: z.string().min(1, t("common.required")),
-});
-
-const state = reactive({ email: "", password: "" });
-const loading = ref(false);
-const error = ref("");
-const showPassword = ref(false);
-
-async function onSubmit() {
-  error.value = "";
-  loading.value = true;
-  try {
-    await login(state.email, state.password);
-    const redirect = route.query.redirect;
-    const target =
-      typeof redirect === "string" && /^\/(?![/\\])/.test(redirect) ? redirect : "/dashboard";
-    await router.replace(target);
-  } catch (err) {
-    const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode === 401) {
-      error.value = t("auth.invalidCredentials");
-    } else {
-      error.value = t("auth.networkError");
-    }
-  } finally {
-    loading.value = false;
-  }
-}
-</script>
-
 <template>
   <div>
     <!-- Brand -->
@@ -123,3 +81,45 @@ async function onSubmit() {
     </p>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+
+definePageMeta({ layout: "auth" });
+
+const { t } = useI18n();
+const { login } = useAuth();
+const router = useRouter();
+const route = useRoute();
+
+const schema = z.object({
+  email: z.string().min(1, t("common.required")).email(),
+  password: z.string().min(1, t("common.required")),
+});
+
+const state = reactive({ email: "", password: "" });
+const loading = ref(false);
+const error = ref("");
+const showPassword = ref(false);
+
+const onSubmit = async () => {
+  error.value = "";
+  loading.value = true;
+  try {
+    await login(state.email, state.password);
+    const redirect = route.query.redirect;
+    const target =
+      typeof redirect === "string" && /^\/(?![/\\])/.test(redirect) ? redirect : "/dashboard";
+    await router.replace(target);
+  } catch (err) {
+    const statusCode = (err as { statusCode?: number }).statusCode;
+    if (statusCode === 401) {
+      error.value = t("auth.invalidCredentials");
+    } else {
+      error.value = t("auth.networkError");
+    }
+  } finally {
+    loading.value = false;
+  }
+};
+</script>

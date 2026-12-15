@@ -1,170 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type {
-  Equipment,
-  EquipmentUnit,
-  InventoryStock,
-  Paginated,
-  StockMove,
-  Warehouse,
-} from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatDateTime } = useFormat();
-const api = useApi();
-const toast = useToast();
-
-const canRead = computed(() => can("inventory", "read"));
-const canWrite = computed(() => can("inventory", "write"));
-
-const tab = ref<"stock" | "moves">("stock");
-
-// ── Stock ────────────────────────────────────────────────────
-const warehouseId = ref("ALL");
-const {
-  data: stock,
-  pending: stockPending,
-  error: stockError,
-  refresh: refreshStock,
-} = await useFetch<InventoryStock>("/api/proxy/inventory/stock", {
-  query: computed(() => ({ warehouseId: warehouseId.value === "ALL" ? undefined : warehouseId.value })),
-  enabled: canRead,
-});
-
-const { data: warehouses } = await useFetch<Warehouse[]>("/api/proxy/inventory/warehouses", {
-  enabled: canRead,
-});
-const warehouseOptions = computed(() => [
-  { label: t("inventory.allWarehouses"), value: "ALL" },
-  ...(warehouses.value ?? []).map((w) => ({ label: w.name, value: w.id })),
-]);
-
-// Equipment list powers the move form + maps equipmentId → name in moves.
-const { data: equipmentData } = await useFetch<Paginated<Equipment>>(
-  "/api/proxy/equipment",
-  { query: { pageSize: 100 }, enabled: canRead },
-);
-const equipmentOptions = computed(() =>
-  (equipmentData.value?.items ?? []).map((e) => ({ label: `${e.name} (${e.sku})`, value: e.id })),
-);
-const equipmentNames = computed(
-  () =>
-    new Map(
-      (equipmentData.value?.items ?? []).map((e) => [e.id, e.name] as const),
-    ),
-);
-
-// ── Moves ────────────────────────────────────────────────────
-const movesPage = ref(1);
-const {
-  data: moves,
-  pending: movesPending,
-  error: movesError,
-  refresh: refreshMoves,
-} = await useFetch<Paginated<StockMove>>("/api/proxy/inventory/moves", {
-  query: computed(() => ({ page: movesPage.value, pageSize: 50 })),
-  enabled: canRead,
-});
-
-const moveTypeOptions = ["IN", "OUT", "TRANSFER", "ADJUST"].map((s) => ({
-  label: t(`inventory.${s}`),
-  value: s,
-}));
-
-// ── Create move modal ────────────────────────────────────────
-const moveOpen = ref(false);
-const moveForm = reactive({
-  type: "IN",
-  equipmentId: "",
-  warehouseId: "",
-  qty: "1",
-  unitId: "",
-  reference: "",
-  notes: "",
-});
-
-// Units are only needed for TRANSFER (serialized unit moves).
-const units = ref<EquipmentUnit[]>([]);
-watch([() => moveForm.type, () => moveForm.equipmentId], async ([type, equipmentId]) => {
-  if (type === "TRANSFER" && equipmentId) {
-    try {
-      const detail = await api.equipmentDetail(equipmentId);
-      units.value = detail.units ?? [];
-    } catch {
-      units.value = [];
-    }
-  } else {
-    units.value = [];
-  }
-});
-const unitOptions = computed(() =>
-  units.value.map((u) => ({ label: u.serialNumber, value: u.id })),
-);
-
-const moveSchema = z.object({
-  equipmentId: z.string().min(1, t("common.required")),
-  warehouseId: z.string().min(1, t("common.required")),
-});
-
-const savingMove = ref(false);
-const moveError = ref("");
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-function openMove() {
-  Object.assign(moveForm, {
-    type: "IN",
-    equipmentId: "",
-    warehouseId: warehouseId.value === "ALL" ? "" : warehouseId.value,
-    qty: "1",
-    unitId: "",
-    reference: "",
-    notes: "",
-  });
-  moveError.value = "";
-  moveOpen.value = true;
-}
-
-async function onSubmitMove() {
-  moveError.value = "";
-  savingMove.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      type: moveForm.type,
-      equipmentId: moveForm.equipmentId,
-      warehouseId: moveForm.warehouseId,
-      qty: moveForm.type === "TRANSFER" ? 1 : Number(moveForm.qty),
-    };
-    if (moveForm.type === "TRANSFER") {
-      if (!moveForm.unitId) {
-        moveError.value = t("common.required");
-        savingMove.value = false;
-        return;
-      }
-      body.unitId = moveForm.unitId;
-    }
-    if (moveForm.reference.trim()) body.reference = moveForm.reference.trim();
-    if (moveForm.notes.trim()) body.notes = moveForm.notes.trim();
-
-    await api.createStockMove(body);
-    toast.add({ title: t("common.saved"), color: "success", icon: "solar:check-circle-linear" });
-    moveOpen.value = false;
-    await Promise.all([refreshStock(), refreshMoves()]);
-  } catch (err) {
-    moveError.value = errorMessage(err);
-  } finally {
-    savingMove.value = false;
-  }
-}
-
-const statusKeys = ["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"] as const;
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('inventory.title')" :subtitle="t('inventory.subtitle')">
@@ -374,3 +207,170 @@ const statusKeys = ["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"] as
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type {
+  Equipment,
+  EquipmentUnit,
+  InventoryStock,
+  Paginated,
+  StockMove,
+  Warehouse,
+} from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatDateTime } = useFormat();
+const api = useApi();
+const toast = useToast();
+
+const canRead = computed(() => can("inventory", "read"));
+const canWrite = computed(() => can("inventory", "write"));
+
+const tab = ref<"stock" | "moves">("stock");
+
+// ── Stock ────────────────────────────────────────────────────
+const warehouseId = ref("ALL");
+const {
+  data: stock,
+  pending: stockPending,
+  error: stockError,
+  refresh: refreshStock,
+} = await useFetch<InventoryStock>("/api/proxy/inventory/stock", {
+  query: computed(() => ({ warehouseId: warehouseId.value === "ALL" ? undefined : warehouseId.value })),
+  enabled: canRead,
+});
+
+const { data: warehouses } = await useFetch<Warehouse[]>("/api/proxy/inventory/warehouses", {
+  enabled: canRead,
+});
+const warehouseOptions = computed(() => [
+  { label: t("inventory.allWarehouses"), value: "ALL" },
+  ...(warehouses.value ?? []).map((w) => ({ label: w.name, value: w.id })),
+]);
+
+// Equipment list powers the move form + maps equipmentId → name in moves.
+const { data: equipmentData } = await useFetch<Paginated<Equipment>>(
+  "/api/proxy/equipment",
+  { query: { pageSize: 100 }, enabled: canRead },
+);
+const equipmentOptions = computed(() =>
+  (equipmentData.value?.items ?? []).map((e) => ({ label: `${e.name} (${e.sku})`, value: e.id })),
+);
+const equipmentNames = computed(
+  () =>
+    new Map(
+      (equipmentData.value?.items ?? []).map((e) => [e.id, e.name] as const),
+    ),
+);
+
+// ── Moves ────────────────────────────────────────────────────
+const movesPage = ref(1);
+const {
+  data: moves,
+  pending: movesPending,
+  error: movesError,
+  refresh: refreshMoves,
+} = await useFetch<Paginated<StockMove>>("/api/proxy/inventory/moves", {
+  query: computed(() => ({ page: movesPage.value, pageSize: 50 })),
+  enabled: canRead,
+});
+
+const moveTypeOptions = ["IN", "OUT", "TRANSFER", "ADJUST"].map((s) => ({
+  label: t(`inventory.${s}`),
+  value: s,
+}));
+
+// ── Create move modal ────────────────────────────────────────
+const moveOpen = ref(false);
+const moveForm = reactive({
+  type: "IN",
+  equipmentId: "",
+  warehouseId: "",
+  qty: "1",
+  unitId: "",
+  reference: "",
+  notes: "",
+});
+
+// Units are only needed for TRANSFER (serialized unit moves).
+const units = ref<EquipmentUnit[]>([]);
+watch([() => moveForm.type, () => moveForm.equipmentId], async ([type, equipmentId]) => {
+  if (type === "TRANSFER" && equipmentId) {
+    try {
+      const detail = await api.equipmentDetail(equipmentId);
+      units.value = detail.units ?? [];
+    } catch {
+      units.value = [];
+    }
+  } else {
+    units.value = [];
+  }
+});
+const unitOptions = computed(() =>
+  units.value.map((u) => ({ label: u.serialNumber, value: u.id })),
+);
+
+const moveSchema = z.object({
+  equipmentId: z.string().min(1, t("common.required")),
+  warehouseId: z.string().min(1, t("common.required")),
+});
+
+const savingMove = ref(false);
+const moveError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const openMove = () => {
+  Object.assign(moveForm, {
+    type: "IN",
+    equipmentId: "",
+    warehouseId: warehouseId.value === "ALL" ? "" : warehouseId.value,
+    qty: "1",
+    unitId: "",
+    reference: "",
+    notes: "",
+  });
+  moveError.value = "";
+  moveOpen.value = true;
+};
+
+const onSubmitMove = async () => {
+  moveError.value = "";
+  savingMove.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      type: moveForm.type,
+      equipmentId: moveForm.equipmentId,
+      warehouseId: moveForm.warehouseId,
+      qty: moveForm.type === "TRANSFER" ? 1 : Number(moveForm.qty),
+    };
+    if (moveForm.type === "TRANSFER") {
+      if (!moveForm.unitId) {
+        moveError.value = t("common.required");
+        savingMove.value = false;
+        return;
+      }
+      body.unitId = moveForm.unitId;
+    }
+    if (moveForm.reference.trim()) body.reference = moveForm.reference.trim();
+    if (moveForm.notes.trim()) body.notes = moveForm.notes.trim();
+
+    await api.createStockMove(body);
+    toast.add({ title: t("common.saved"), color: "success", icon: "solar:check-circle-linear" });
+    moveOpen.value = false;
+    await Promise.all([refreshStock(), refreshMoves()]);
+  } catch (err) {
+    moveError.value = errorMessage(err);
+  } finally {
+    savingMove.value = false;
+  }
+};
+
+const statusKeys = ["AVAILABLE", "RESERVED", "OUT", "MAINTENANCE", "RETIRED"] as const;
+</script>

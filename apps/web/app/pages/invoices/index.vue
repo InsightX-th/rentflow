@@ -1,159 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Customer, Invoice, InvoiceSummary, Paginated, Project } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatDate } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("invoices", "write"));
-
-const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
-const status = ref("ALL");
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-function onFilterChange() {
-  page.value = 1;
-}
-
-const statusOptions = computed(() => [
-  { label: t("invoices.allStatuses"), value: "ALL" },
-  ...["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"].map((s) => ({
-    label: t(`invoiceStatus.${s}`),
-    value: s,
-  })),
-]);
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  search: search.value || undefined,
-  status: status.value === "ALL" ? undefined : status.value,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Invoice>>(
-  "/api/proxy/invoices",
-  { query },
-);
-
-const hasActiveFilters = computed(
-  () => search.value !== "" || status.value !== "ALL",
-);
-
-function clearFilters() {
-  searchInput.value = "";
-  search.value = "";
-  status.value = "ALL";
-  page.value = 1;
-}
-
-const { data: summary } = await useFetch<InvoiceSummary>("/api/proxy/invoices/summary");
-
-// ── Create modal ─────────────────────────────────────────────
-const modalOpen = ref(false);
-
-const { data: customerData } = await useFetch<Paginated<Customer>>(
-  "/api/proxy/customers",
-  { query: { pageSize: 100 }, enabled: canWrite },
-);
-const customerOptions = computed(() =>
-  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
-);
-
-const { data: projectData } = await useFetch<Paginated<Project>>(
-  "/api/proxy/projects",
-  { query: { pageSize: 100 }, enabled: canWrite },
-);
-
-const emptyForm = () => ({
-  number: "",
-  customerId: "",
-  projectId: "ALL",
-  subtotal: "",
-  vat: "",
-  issueDate: "",
-  dueDate: "",
-  status: "DRAFT",
-  notes: "",
-});
-const form = reactive(emptyForm());
-
-// Projects are filtered to the selected customer (the API enforces this).
-const projectOptions = computed(() => {
-  const projects = projectData.value?.items ?? [];
-  const filtered = form.customerId
-    ? projects.filter((p) => p.customerId === form.customerId)
-    : projects;
-  return [
-    { label: "—", value: "ALL" },
-    ...filtered.map((p) => ({ label: `${p.code} — ${p.name}`, value: p.id })),
-  ];
-});
-
-const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-  subtotal: z.string().min(1, t("common.required")),
-  dueDate: z.string().min(1, t("common.required")),
-});
-
-function openCreate() {
-  Object.assign(form, emptyForm());
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-const saving = ref(false);
-const formError = ref("");
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-async function onSubmit() {
-  formError.value = "";
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      number: form.number.trim(),
-      customerId: form.customerId,
-      subtotal: Number(form.subtotal),
-      dueDate: form.dueDate,
-    };
-    if (form.vat !== "") body.vat = Number(form.vat);
-    if (form.projectId && form.projectId !== "ALL") body.projectId = form.projectId;
-    if (form.issueDate) body.issueDate = form.issueDate;
-    if (form.status) body.status = form.status;
-    if (form.notes.trim()) body.notes = form.notes.trim();
-
-    const invoice = await api.createInvoice(body);
-    toast.add({ title: t("invoices.saved"), color: "success", icon: "solar:check-circle-linear" });
-    modalOpen.value = false;
-    await router.push(`/invoices/${invoice.id}`);
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('invoices.title')" :subtitle="t('invoices.subtitle')">
@@ -388,3 +232,159 @@ async function onSubmit() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Customer, Invoice, InvoiceSummary, Paginated, Project } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("invoices", "write"));
+
+const page = ref(1);
+const searchInput = ref("");
+const search = ref("");
+const status = ref("ALL");
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const onFilterChange = () => {
+  page.value = 1;
+};
+
+const statusOptions = computed(() => [
+  { label: t("invoices.allStatuses"), value: "ALL" },
+  ...["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"].map((s) => ({
+    label: t(`invoiceStatus.${s}`),
+    value: s,
+  })),
+]);
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  search: search.value || undefined,
+  status: status.value === "ALL" ? undefined : status.value,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Invoice>>(
+  "/api/proxy/invoices",
+  { query },
+);
+
+const hasActiveFilters = computed(
+  () => search.value !== "" || status.value !== "ALL",
+);
+
+const clearFilters = () => {
+  searchInput.value = "";
+  search.value = "";
+  status.value = "ALL";
+  page.value = 1;
+};
+
+const { data: summary } = await useFetch<InvoiceSummary>("/api/proxy/invoices/summary");
+
+// ── Create modal ─────────────────────────────────────────────
+const modalOpen = ref(false);
+
+const { data: customerData } = await useFetch<Paginated<Customer>>(
+  "/api/proxy/customers",
+  { query: { pageSize: 100 }, enabled: canWrite },
+);
+const customerOptions = computed(() =>
+  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
+);
+
+const { data: projectData } = await useFetch<Paginated<Project>>(
+  "/api/proxy/projects",
+  { query: { pageSize: 100 }, enabled: canWrite },
+);
+
+const emptyForm = () => ({
+  number: "",
+  customerId: "",
+  projectId: "ALL",
+  subtotal: "",
+  vat: "",
+  issueDate: "",
+  dueDate: "",
+  status: "DRAFT",
+  notes: "",
+});
+const form = reactive(emptyForm());
+
+// Projects are filtered to the selected customer (the API enforces this).
+const projectOptions = computed(() => {
+  const projects = projectData.value?.items ?? [];
+  const filtered = form.customerId
+    ? projects.filter((p) => p.customerId === form.customerId)
+    : projects;
+  return [
+    { label: "—", value: "ALL" },
+    ...filtered.map((p) => ({ label: `${p.code} — ${p.name}`, value: p.id })),
+  ];
+});
+
+const schema = z.object({
+  number: z.string().min(1, t("common.required")),
+  customerId: z.string().min(1, t("common.required")),
+  subtotal: z.string().min(1, t("common.required")),
+  dueDate: z.string().min(1, t("common.required")),
+});
+
+const openCreate = () => {
+  Object.assign(form, emptyForm());
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const saving = ref(false);
+const formError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const onSubmit = async () => {
+  formError.value = "";
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      number: form.number.trim(),
+      customerId: form.customerId,
+      subtotal: Number(form.subtotal),
+      dueDate: form.dueDate,
+    };
+    if (form.vat !== "") body.vat = Number(form.vat);
+    if (form.projectId && form.projectId !== "ALL") body.projectId = form.projectId;
+    if (form.issueDate) body.issueDate = form.issueDate;
+    if (form.status) body.status = form.status;
+    if (form.notes.trim()) body.notes = form.notes.trim();
+
+    const invoice = await api.createInvoice(body);
+    toast.add({ title: t("invoices.saved"), color: "success", icon: "solar:check-circle-linear" });
+    modalOpen.value = false;
+    await router.push(`/invoices/${invoice.id}`);
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+</script>

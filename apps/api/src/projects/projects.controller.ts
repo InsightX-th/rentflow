@@ -21,21 +21,21 @@ import { dates, lockRow, referenceId, required, WorkflowErrors } from "../rental
 import { canAccess, isRole } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 
-function projectFields({ customer, manager, customerId, managerId, startDate, endDate, ...fields }: ProjectDto) {
+const projectFields = ({ customer, manager, customerId, managerId, startDate, endDate, ...fields }: ProjectDto) => {
   return {
     ...fields, startDate, endDate,
     customerId: referenceId(customerId, customer, "customerId") ?? undefined,
     managerId: referenceId(managerId, manager, "managerId"),
   };
-}
+};
 
-function mayRead(req: SessionRequest, resource: "customers" | "invoices") {
+const mayRead = (req: SessionRequest, resource: "customers" | "invoices") => {
   return isRole(req.user.role) && canAccess(req.user.role, `/api/${resource}`, "GET");
-}
+};
 
-function protectBudget(req: SessionRequest, budget: ProjectDto["budget"]) {
+const protectBudget = (req: SessionRequest, budget: ProjectDto["budget"]) => {
   if (budget !== undefined && !mayRead(req, "invoices")) throw new ForbiddenException("บัญชีนี้ไม่มีสิทธิ์จัดการงบประมาณ");
-}
+};
 
 const customerSummary = { select: { id: true, name: true } } satisfies Prisma.CustomerDefaultArgs;
 

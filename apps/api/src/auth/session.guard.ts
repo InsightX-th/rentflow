@@ -10,10 +10,10 @@ export interface SessionRequest extends Request {
   user: PublicUser;
 }
 
-function readCookie(header: string | undefined) {
+const readCookie = (header: string | undefined) => {
   const prefix = SESSION_COOKIE + "=";
   return header?.split(";").map((part) => part.trim()).find((part) => part.startsWith(prefix))?.slice(prefix.length);
-}
+};
 
 @Injectable()
 export class SessionGuard implements CanActivate {

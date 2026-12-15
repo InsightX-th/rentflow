@@ -1,330 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { DropdownMenuItem } from "@nuxt/ui";
-import type { Paginated, Project, RentalContract } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { user } = useAuth();
-const { formatMoney, formatDate } = useFormat();
-const api = useApi();
-const toast = useToast();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("rentals", "write"));
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-// ── Filters ───────────────────────────────────────────────────
-const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
-const projectFilter = ref("ALL");
-const statusFilter = ref("ALL");
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
-  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
-  search: search.value || undefined,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<RentalContract>>(
-  "/api/proxy/rentals/contracts",
-  { query },
-);
-
-watch([projectFilter, statusFilter], () => {
-  page.value = 1;
-});
-
-// ── Dropdown data ─────────────────────────────────────────────
-const { data: projectData } = await useFetch<Paginated<Project>>(
-  "/api/proxy/projects",
-  { query: { pageSize: 100 } },
-);
-const projectOptions = computed(() =>
-  (projectData.value?.items ?? []).map((p) => ({
-    label: `${p.code} — ${p.name}`,
-    value: p.id,
-  })),
-);
-
-const statusOptions = ["DRAFT", "ACTIVE", "COMPLETED", "TERMINATED"].map((s) => ({
-  label: t(`contractStatus.${s}`),
-  value: s,
-}));
-
-const projectFilterOptions = computed(() => [
-  { label: t("common.allProjects"), value: "ALL" },
-  ...projectOptions.value,
-]);
-const statusFilterOptions = computed(() => [
-  { label: t("contracts.allStatuses"), value: "ALL" },
-  ...statusOptions,
-]);
-
-const hasActiveFilters = computed(
-  () =>
-    search.value !== "" ||
-    projectFilter.value !== "ALL" ||
-    statusFilter.value !== "ALL",
-);
-
-function clearFilters() {
-  searchInput.value = "";
-  search.value = "";
-  projectFilter.value = "ALL";
-  statusFilter.value = "ALL";
-  page.value = 1;
-}
-
-// ── Create / edit modal ───────────────────────────────────────
-const modalOpen = ref(false);
-const editingId = ref<string | null>(null);
-
-const emptyForm = () => ({
-  number: "",
-  title: "",
-  projectId: "",
-  total: "",
-  startDate: "",
-  endDate: "",
-  terms: "",
-  fileUrl: "",
-  deposit: "0",
-  securityDeposit: "0",
-});
-const form = reactive(emptyForm());
-
-const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  title: z.string().min(1, t("common.required")),
-  projectId: z.string().min(1, t("common.required")),
-  total: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
-});
-
-const saving = ref(false);
-const formError = ref("");
-
-function openCreate() {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-function openEdit(c: RentalContract) {
-  editingId.value = c.id;
-  Object.assign(form, {
-    number: c.number,
-    title: c.title,
-    projectId: c.projectId,
-    total: String(c.total),
-    startDate: c.startDate.slice(0, 10),
-    endDate: c.endDate.slice(0, 10),
-    terms: c.terms ?? "",
-    fileUrl: c.fileUrl ?? "",
-    deposit: String(c.deposit ?? 0),
-    securityDeposit: String(c.securityDeposit ?? 0),
-  });
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-async function onSubmit() {
-  formError.value = "";
-  const total = Number(form.total);
-  if (!Number.isFinite(total) || total < 0) {
-    formError.value = t("common.required");
-    return;
-  }
-  if (form.endDate <= form.startDate) {
-    formError.value = t("common.error");
-    return;
-  }
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      number: form.number.trim(),
-      title: form.title.trim(),
-      projectId: form.projectId,
-      total,
-      deposit: String(form.deposit || 0),
-      securityDeposit: String(form.securityDeposit || 0),
-      startDate: form.startDate,
-      endDate: form.endDate,
-    };
-    if (form.terms.trim()) body.terms = form.terms.trim();
-    if (form.fileUrl.trim()) body.fileUrl = form.fileUrl.trim();
-
-    if (editingId.value) {
-      await api.updateContract(editingId.value, body);
-    } else {
-      await api.createContract(body);
-    }
-    toast.add({
-      title: t("contracts.saved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    modalOpen.value = false;
-    await refresh();
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// ── Detail modal + status transitions ─────────────────────────
-const detailOpen = ref(false);
-const detail = ref<RentalContract | null>(null);
-const acceptedBy = ref("");
-const acceptError = ref("");
-const accepting = ref(false);
-const canRecordAcceptance = computed(() => ["OWNER", "PROJECT_MANAGER", "SALES"].includes(user.value?.role ?? ""));
-
-async function recordAcceptance() {
-  if (!detail.value || !acceptedBy.value.trim() || accepting.value) return;
-  accepting.value = true;
-  acceptError.value = "";
-  try {
-    const accepted = await $fetch<Pick<RentalContract, "acceptedAt" | "acceptedBy">>(
-      `/api/proxy/rentals/contracts/${encodeURIComponent(detail.value.id)}/acceptance`,
-      { method: "POST", body: { acceptedBy: acceptedBy.value.trim() } },
-    );
-    Object.assign(detail.value, accepted);
-    acceptedBy.value = "";
-    await refresh();
-  } catch (cause) {
-    acceptError.value = errorMessage(cause);
-  } finally {
-    accepting.value = false;
-  }
-}
-const detailPending = ref(false);
-const transitioning = ref(false);
-
-function downloadPdf(id: string) {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/contracts/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
-
-/** Secondary actions for the "more" menu (view is the number link itself). */
-function moreMenuItems(c: RentalContract): DropdownMenuItem[][] {
-  const items: DropdownMenuItem[] = [
-    {
-      label: t("common.downloadPdf"),
-      icon: "solar:download-linear",
-      onSelect: () => downloadPdf(c.id),
-    },
-  ];
-  if (canWrite.value && c.status === "DRAFT") {
-    items.push({
-      label: t("common.edit"),
-      icon: "solar:pen-linear",
-      onSelect: () => openEdit(c),
-    });
-  }
-  return [items];
-}
-
-async function openDetail(c: RentalContract) {
-  acceptedBy.value = "";
-  acceptError.value = "";
-  detailOpen.value = true;
-  detail.value = null;
-  detailPending.value = true;
-  try {
-    detail.value = await api.contract(c.id);
-  } catch (err) {
-    toast.add({
-      title: errorMessage(err),
-      color: "error",
-      icon: "solar:danger-triangle-linear",
-    });
-    detailOpen.value = false;
-  } finally {
-    detailPending.value = false;
-  }
-}
-
-interface Transition {
-  label: string;
-  value: string;
-  icon: string;
-  color: "primary" | "success" | "error" | "neutral";
-}
-
-const transitions = computed<Transition[]>(() => {
-  const s = detail.value?.status;
-  if (s === "DRAFT") {
-    return [
-      { label: t("contracts.activate"), value: "ACTIVE", icon: "solar:shield-check-linear", color: "success" },
-      { label: t("contracts.terminate"), value: "TERMINATED", icon: "solar:close-circle-linear", color: "error" },
-    ];
-  }
-  if (s === "ACTIVE") {
-    return [
-      { label: t("contracts.complete"), value: "COMPLETED", icon: "solar:check-circle-linear", color: "primary" },
-      { label: t("contracts.terminate"), value: "TERMINATED", icon: "solar:close-circle-linear", color: "error" },
-    ];
-  }
-  return [];
-});
-
-async function changeStatus(status: string) {
-  if (!detail.value) return;
-  transitioning.value = true;
-  try {
-    await api.updateContract(detail.value.id, { status });
-    toast.add({
-      title: t("contracts.saved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    detailOpen.value = false;
-    await refresh();
-  } catch (err) {
-    toast.add({
-      title: errorMessage(err),
-      color: "error",
-      icon: "solar:danger-triangle-linear",
-    });
-  } finally {
-    transitioning.value = false;
-  }
-}
-
-function editFromDetail() {
-  if (!detail.value) return;
-  const c = detail.value;
-  detailOpen.value = false;
-  openEdit(c);
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('contracts.title')" :subtitle="t('contracts.subtitle')">
@@ -663,3 +336,330 @@ function editFromDetail() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { Paginated, Project, RentalContract } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { user } = useAuth();
+const { formatMoney, formatDate } = useFormat();
+const api = useApi();
+const toast = useToast();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("rentals", "write"));
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+// ── Filters ───────────────────────────────────────────────────
+const page = ref(1);
+const searchInput = ref("");
+const search = ref("");
+const projectFilter = ref("ALL");
+const statusFilter = ref("ALL");
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
+  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
+  search: search.value || undefined,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<RentalContract>>(
+  "/api/proxy/rentals/contracts",
+  { query },
+);
+
+watch([projectFilter, statusFilter], () => {
+  page.value = 1;
+});
+
+// ── Dropdown data ─────────────────────────────────────────────
+const { data: projectData } = await useFetch<Paginated<Project>>(
+  "/api/proxy/projects",
+  { query: { pageSize: 100 } },
+);
+const projectOptions = computed(() =>
+  (projectData.value?.items ?? []).map((p) => ({
+    label: `${p.code} — ${p.name}`,
+    value: p.id,
+  })),
+);
+
+const statusOptions = ["DRAFT", "ACTIVE", "COMPLETED", "TERMINATED"].map((s) => ({
+  label: t(`contractStatus.${s}`),
+  value: s,
+}));
+
+const projectFilterOptions = computed(() => [
+  { label: t("common.allProjects"), value: "ALL" },
+  ...projectOptions.value,
+]);
+const statusFilterOptions = computed(() => [
+  { label: t("contracts.allStatuses"), value: "ALL" },
+  ...statusOptions,
+]);
+
+const hasActiveFilters = computed(
+  () =>
+    search.value !== "" ||
+    projectFilter.value !== "ALL" ||
+    statusFilter.value !== "ALL",
+);
+
+const clearFilters = () => {
+  searchInput.value = "";
+  search.value = "";
+  projectFilter.value = "ALL";
+  statusFilter.value = "ALL";
+  page.value = 1;
+};
+
+// ── Create / edit modal ───────────────────────────────────────
+const modalOpen = ref(false);
+const editingId = ref<string | null>(null);
+
+const emptyForm = () => ({
+  number: "",
+  title: "",
+  projectId: "",
+  total: "",
+  startDate: "",
+  endDate: "",
+  terms: "",
+  fileUrl: "",
+  deposit: "0",
+  securityDeposit: "0",
+});
+const form = reactive(emptyForm());
+
+const schema = z.object({
+  number: z.string().min(1, t("common.required")),
+  title: z.string().min(1, t("common.required")),
+  projectId: z.string().min(1, t("common.required")),
+  total: z.string().min(1, t("common.required")),
+  startDate: z.string().min(1, t("common.required")),
+  endDate: z.string().min(1, t("common.required")),
+});
+
+const saving = ref(false);
+const formError = ref("");
+
+const openCreate = () => {
+  editingId.value = null;
+  Object.assign(form, emptyForm());
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const openEdit = (c: RentalContract) => {
+  editingId.value = c.id;
+  Object.assign(form, {
+    number: c.number,
+    title: c.title,
+    projectId: c.projectId,
+    total: String(c.total),
+    startDate: c.startDate.slice(0, 10),
+    endDate: c.endDate.slice(0, 10),
+    terms: c.terms ?? "",
+    fileUrl: c.fileUrl ?? "",
+    deposit: String(c.deposit ?? 0),
+    securityDeposit: String(c.securityDeposit ?? 0),
+  });
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const onSubmit = async () => {
+  formError.value = "";
+  const total = Number(form.total);
+  if (!Number.isFinite(total) || total < 0) {
+    formError.value = t("common.required");
+    return;
+  }
+  if (form.endDate <= form.startDate) {
+    formError.value = t("common.error");
+    return;
+  }
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      number: form.number.trim(),
+      title: form.title.trim(),
+      projectId: form.projectId,
+      total,
+      deposit: String(form.deposit || 0),
+      securityDeposit: String(form.securityDeposit || 0),
+      startDate: form.startDate,
+      endDate: form.endDate,
+    };
+    if (form.terms.trim()) body.terms = form.terms.trim();
+    if (form.fileUrl.trim()) body.fileUrl = form.fileUrl.trim();
+
+    if (editingId.value) {
+      await api.updateContract(editingId.value, body);
+    } else {
+      await api.createContract(body);
+    }
+    toast.add({
+      title: t("contracts.saved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    modalOpen.value = false;
+    await refresh();
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ── Detail modal + status transitions ─────────────────────────
+const detailOpen = ref(false);
+const detail = ref<RentalContract | null>(null);
+const acceptedBy = ref("");
+const acceptError = ref("");
+const accepting = ref(false);
+const canRecordAcceptance = computed(() => ["OWNER", "PROJECT_MANAGER", "SALES"].includes(user.value?.role ?? ""));
+
+const recordAcceptance = async () => {
+  if (!detail.value || !acceptedBy.value.trim() || accepting.value) return;
+  accepting.value = true;
+  acceptError.value = "";
+  try {
+    const accepted = await $fetch<Pick<RentalContract, "acceptedAt" | "acceptedBy">>(
+      `/api/proxy/rentals/contracts/${encodeURIComponent(detail.value.id)}/acceptance`,
+      { method: "POST", body: { acceptedBy: acceptedBy.value.trim() } },
+    );
+    Object.assign(detail.value, accepted);
+    acceptedBy.value = "";
+    await refresh();
+  } catch (cause) {
+    acceptError.value = errorMessage(cause);
+  } finally {
+    accepting.value = false;
+  }
+};
+const detailPending = ref(false);
+const transitioning = ref(false);
+
+const downloadPdf = (id: string) => {
+  const link = document.createElement("a");
+  link.href = `/api/proxy/rentals/contracts/${id}/pdf`;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+};
+
+/** Secondary actions for the "more" menu (view is the number link itself). */
+const moreMenuItems = (c: RentalContract): DropdownMenuItem[][] => {
+  const items: DropdownMenuItem[] = [
+    {
+      label: t("common.downloadPdf"),
+      icon: "solar:download-linear",
+      onSelect: () => downloadPdf(c.id),
+    },
+  ];
+  if (canWrite.value && c.status === "DRAFT") {
+    items.push({
+      label: t("common.edit"),
+      icon: "solar:pen-linear",
+      onSelect: () => openEdit(c),
+    });
+  }
+  return [items];
+};
+
+const openDetail = async (c: RentalContract) => {
+  acceptedBy.value = "";
+  acceptError.value = "";
+  detailOpen.value = true;
+  detail.value = null;
+  detailPending.value = true;
+  try {
+    detail.value = await api.contract(c.id);
+  } catch (err) {
+    toast.add({
+      title: errorMessage(err),
+      color: "error",
+      icon: "solar:danger-triangle-linear",
+    });
+    detailOpen.value = false;
+  } finally {
+    detailPending.value = false;
+  }
+};
+
+interface Transition {
+  label: string;
+  value: string;
+  icon: string;
+  color: "primary" | "success" | "error" | "neutral";
+}
+
+const transitions = computed<Transition[]>(() => {
+  const s = detail.value?.status;
+  if (s === "DRAFT") {
+    return [
+      { label: t("contracts.activate"), value: "ACTIVE", icon: "solar:shield-check-linear", color: "success" },
+      { label: t("contracts.terminate"), value: "TERMINATED", icon: "solar:close-circle-linear", color: "error" },
+    ];
+  }
+  if (s === "ACTIVE") {
+    return [
+      { label: t("contracts.complete"), value: "COMPLETED", icon: "solar:check-circle-linear", color: "primary" },
+      { label: t("contracts.terminate"), value: "TERMINATED", icon: "solar:close-circle-linear", color: "error" },
+    ];
+  }
+  return [];
+});
+
+const changeStatus = async (status: string) => {
+  if (!detail.value) return;
+  transitioning.value = true;
+  try {
+    await api.updateContract(detail.value.id, { status });
+    toast.add({
+      title: t("contracts.saved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    detailOpen.value = false;
+    await refresh();
+  } catch (err) {
+    toast.add({
+      title: errorMessage(err),
+      color: "error",
+      icon: "solar:danger-triangle-linear",
+    });
+  } finally {
+    transitioning.value = false;
+  }
+};
+
+const editFromDetail = () => {
+  if (!detail.value) return;
+  const c = detail.value;
+  detailOpen.value = false;
+  openEdit(c);
+};
+</script>

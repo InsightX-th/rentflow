@@ -1,408 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { DropdownMenuItem } from "@nuxt/ui";
-import type { Customer, Paginated, Project, Quotation } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatDate } = useFormat();
-const api = useApi();
-const toast = useToast();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("rentals", "write"));
-const canReadCustomers = computed(() => can("customers", "read"));
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-// ── Filters ───────────────────────────────────────────────────
-const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
-const projectFilter = ref("ALL");
-const customerFilter = ref("ALL");
-const statusFilter = ref("ALL");
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
-  customerId: customerFilter.value === "ALL" ? undefined : customerFilter.value,
-  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
-  search: search.value || undefined,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Quotation>>(
-  "/api/proxy/rentals/quotations",
-  { query },
-);
-
-watch([projectFilter, customerFilter, statusFilter], () => {
-  page.value = 1;
-});
-
-// ── Dropdown data ─────────────────────────────────────────────
-const { data: projectData } = await useFetch<Paginated<Project>>(
-  "/api/proxy/projects",
-  { query: { pageSize: 100 } },
-);
-const projectOptions = computed(() =>
-  (projectData.value?.items ?? []).map((p) => ({
-    label: `${p.code} — ${p.name}`,
-    value: p.id,
-  })),
-);
-
-// Customers drive the required customer picker; only roles that may read
-// customers can list them (avoids a 403 for other roles).
-const { data: customerData } = await useFetch<Paginated<Customer>>(
-  "/api/proxy/customers",
-  { query: { pageSize: 100 }, enabled: canReadCustomers },
-);
-const customerOptions = computed(() =>
-  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
-);
-
-const statusOptions = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"].map(
-  (s) => ({ label: t(`quotationStatus.${s}`), value: s }),
-);
-
-const projectFilterOptions = computed(() => [
-  { label: t("common.allProjects"), value: "ALL" },
-  ...projectOptions.value,
-]);
-const customerFilterOptions = computed(() => [
-  { label: t("common.allCustomers"), value: "ALL" },
-  ...customerOptions.value,
-]);
-const statusFilterOptions = computed(() => [
-  { label: t("quotations.allStatuses"), value: "ALL" },
-  ...statusOptions,
-]);
-
-const hasActiveFilters = computed(
-  () =>
-    search.value !== "" ||
-    projectFilter.value !== "ALL" ||
-    customerFilter.value !== "ALL" ||
-    statusFilter.value !== "ALL",
-);
-
-function clearFilters() {
-  searchInput.value = "";
-  search.value = "";
-  projectFilter.value = "ALL";
-  customerFilter.value = "ALL";
-  statusFilter.value = "ALL";
-  page.value = 1;
-}
-
-// ── Create / edit modal ───────────────────────────────────────
-const modalOpen = ref(false);
-const editingId = ref<string | null>(null);
-
-/** One row of the quotation items editor. Numbers stay strings for inputs. */
-interface ItemRow {
-  description: string;
-  quantity: string;
-  unitPrice: string;
-}
-
-/**
- * Leniently parse stored quotation items (free-form JSON) into editor rows.
- * Mirrors the field aliases accepted by the PDF renderer.
- */
-function parseItemsToRows(value: unknown): ItemRow[] {
-  if (!Array.isArray(value)) return [];
-  const rows: ItemRow[] = [];
-  for (const raw of value) {
-    if (raw == null || typeof raw !== "object") continue;
-    const o = raw as Record<string, unknown>;
-    const description = o.description ?? o.name ?? o.item ?? o.title;
-    const quantity = o.qty ?? o.quantity;
-    const unitPrice = o.unitPrice ?? o.price ?? o.rate;
-    rows.push({
-      description: description != null ? String(description) : "",
-      quantity:
-        quantity != null && Number.isFinite(Number(quantity)) ? String(quantity) : "",
-      unitPrice:
-        unitPrice != null && Number.isFinite(Number(unitPrice)) ? String(unitPrice) : "",
-    });
-  }
-  return rows;
-}
-
-function rowTotal(row: ItemRow): number {
-  const qty = Number(row.quantity);
-  const price = Number(row.unitPrice);
-  if (!Number.isFinite(qty) || !Number.isFinite(price)) return 0;
-  return qty * price;
-}
-
-const emptyForm = () => ({
-  number: "",
-  title: "",
-  customerId: "",
-  projectId: "ALL",
-  validUntil: "",
-  items: [] as ItemRow[],
-  notes: "",
-});
-const form = reactive(emptyForm());
-
-const schema = z.object({
-  number: z.string().min(1, t("common.required")),
-  title: z.string().min(1, t("common.required")),
-  customerId: z.string().min(1, t("common.required")),
-});
-
-const computedTotal = computed(() =>
-  form.items.reduce((sum, row) => sum + rowTotal(row), 0),
-);
-
-function addItemRow() {
-  form.items.push({ description: "", quantity: "", unitPrice: "" });
-}
-
-function removeItemRow(index: number) {
-  form.items.splice(index, 1);
-}
-
-const saving = ref(false);
-const formError = ref("");
-
-function openCreate() {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-function openEdit(q: Quotation) {
-  editingId.value = q.id;
-  Object.assign(form, {
-    number: q.number,
-    title: q.title,
-    customerId: q.customerId,
-    projectId: q.projectId ?? "ALL",
-    validUntil: q.validUntil ? q.validUntil.slice(0, 10) : "",
-    items: parseItemsToRows(q.items),
-    notes: q.notes ?? "",
-  });
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-// When a project is picked (create mode), auto-fill its customer so the
-// API's "customer must match the project" rule is satisfied.
-watch(
-  () => form.projectId,
-  (pid) => {
-    if (editingId.value) return;
-    if (pid && pid !== "ALL") {
-      const proj = projectData.value?.items.find((p) => p.id === pid);
-      if (proj?.customer?.id) form.customerId = proj.customer.id;
-    }
-  },
-);
-
-async function onSubmit() {
-  formError.value = "";
-
-  // Validate rows and build the items payload (skip fully empty rows).
-  const items: { description: string; quantity: number; unitPrice: number }[] = [];
-  for (const row of form.items) {
-    const hasContent =
-      row.description.trim() !== "" ||
-      row.quantity.trim() !== "" ||
-      row.unitPrice.trim() !== "";
-    if (!hasContent) continue;
-    const qty = row.quantity.trim() === "" ? 0 : Number(row.quantity);
-    const price = row.unitPrice.trim() === "" ? 0 : Number(row.unitPrice);
-    if (
-      !Number.isFinite(qty) ||
-      qty < 0 ||
-      !Number.isFinite(price) ||
-      price < 0
-    ) {
-      formError.value = t("quotations.itemsRowInvalid");
-      return;
-    }
-    items.push({ description: row.description.trim(), quantity: qty, unitPrice: price });
-  }
-
-  const total = items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0);
-
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      number: form.number.trim(),
-      title: form.title.trim(),
-      customerId: form.customerId,
-      total,
-      items,
-    };
-    if (form.projectId && form.projectId !== "ALL") body.projectId = form.projectId;
-    if (form.validUntil) body.validUntil = form.validUntil;
-    if (form.notes.trim()) body.notes = form.notes.trim();
-
-    if (editingId.value) {
-      await api.updateQuotation(editingId.value, body);
-    } else {
-      await api.createQuotation(body);
-    }
-    toast.add({
-      title: t("quotations.saved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    modalOpen.value = false;
-    await refresh();
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// ── Detail modal + status transitions ─────────────────────────
-const detailOpen = ref(false);
-const detail = ref<Quotation | null>(null);
-const detailPending = ref(false);
-const transitioning = ref(false);
-
-function downloadPdf(id: string) {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/quotations/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
-
-/** Secondary actions for the "more" menu (view is the number link itself). */
-function moreMenuItems(q: Quotation): DropdownMenuItem[][] {
-  const items: DropdownMenuItem[] = [
-    {
-      label: t("common.downloadPdf"),
-      icon: "solar:download-linear",
-      onSelect: () => downloadPdf(q.id),
-    },
-  ];
-  if (canWrite.value && q.status === "DRAFT") {
-    items.push({
-      label: t("common.edit"),
-      icon: "solar:pen-linear",
-      onSelect: () => openEdit(q),
-    });
-  }
-  return [items];
-}
-
-async function openDetail(q: Quotation) {
-  detailOpen.value = true;
-  detail.value = null;
-  detailPending.value = true;
-  try {
-    detail.value = await api.quotation(q.id);
-  } catch (err) {
-    toast.add({
-      title: errorMessage(err),
-      color: "error",
-      icon: "solar:danger-triangle-linear",
-    });
-    detailOpen.value = false;
-  } finally {
-    detailPending.value = false;
-  }
-}
-
-const detailRows = computed(() =>
-  detail.value ? parseItemsToRows(detail.value.items) : [],
-);
-
-/** How to render stored items: table when rows parsed, raw JSON otherwise. */
-const detailItemsKind = computed<"table" | "json" | "none">(() => {
-  const items = detail.value?.items;
-  if (items == null) return "none";
-  if (Array.isArray(items)) {
-    return parseItemsToRows(items).length > 0 ? "table" : "none";
-  }
-  return "json";
-});
-
-const detailItemsJson = computed(() =>
-  detail.value?.items != null ? JSON.stringify(detail.value.items, null, 2) : "",
-);
-
-interface Transition {
-  label: string;
-  value: string;
-  icon: string;
-  color: "primary" | "success" | "error" | "neutral";
-}
-
-const transitions = computed<Transition[]>(() => {
-  const s = detail.value?.status;
-  if (s === "DRAFT") {
-    return [
-      { label: t("quotations.send"), value: "SENT", icon: "solar:airplane-linear", color: "primary" },
-    ];
-  }
-  if (s === "SENT") {
-    return [
-      { label: t("quotations.accept"), value: "ACCEPTED", icon: "solar:check-circle-linear", color: "success" },
-      { label: t("quotations.reject"), value: "REJECTED", icon: "solar:close-circle-linear", color: "error" },
-      { label: t("quotations.expire"), value: "EXPIRED", icon: "solar:clock-circle-linear", color: "neutral" },
-    ];
-  }
-  return [];
-});
-
-async function changeStatus(status: string) {
-  if (!detail.value) return;
-  transitioning.value = true;
-  try {
-    await api.updateQuotation(detail.value.id, { status });
-    toast.add({
-      title: t("quotations.saved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    detailOpen.value = false;
-    await refresh();
-  } catch (err) {
-    toast.add({
-      title: errorMessage(err),
-      color: "error",
-      icon: "solar:danger-triangle-linear",
-    });
-  } finally {
-    transitioning.value = false;
-  }
-}
-
-function editFromDetail() {
-  if (!detail.value) return;
-  const q = detail.value;
-  detailOpen.value = false;
-  openEdit(q);
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('quotations.title')" :subtitle="t('quotations.subtitle')">
@@ -836,3 +431,408 @@ function editFromDetail() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import type { Customer, Paginated, Project, Quotation } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate } = useFormat();
+const api = useApi();
+const toast = useToast();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("rentals", "write"));
+const canReadCustomers = computed(() => can("customers", "read"));
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+// ── Filters ───────────────────────────────────────────────────
+const page = ref(1);
+const searchInput = ref("");
+const search = ref("");
+const projectFilter = ref("ALL");
+const customerFilter = ref("ALL");
+const statusFilter = ref("ALL");
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
+  customerId: customerFilter.value === "ALL" ? undefined : customerFilter.value,
+  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
+  search: search.value || undefined,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Quotation>>(
+  "/api/proxy/rentals/quotations",
+  { query },
+);
+
+watch([projectFilter, customerFilter, statusFilter], () => {
+  page.value = 1;
+});
+
+// ── Dropdown data ─────────────────────────────────────────────
+const { data: projectData } = await useFetch<Paginated<Project>>(
+  "/api/proxy/projects",
+  { query: { pageSize: 100 } },
+);
+const projectOptions = computed(() =>
+  (projectData.value?.items ?? []).map((p) => ({
+    label: `${p.code} — ${p.name}`,
+    value: p.id,
+  })),
+);
+
+// Customers drive the required customer picker; only roles that may read
+// customers can list them (avoids a 403 for other roles).
+const { data: customerData } = await useFetch<Paginated<Customer>>(
+  "/api/proxy/customers",
+  { query: { pageSize: 100 }, enabled: canReadCustomers },
+);
+const customerOptions = computed(() =>
+  (customerData.value?.items ?? []).map((c) => ({ label: c.name, value: c.id })),
+);
+
+const statusOptions = ["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"].map(
+  (s) => ({ label: t(`quotationStatus.${s}`), value: s }),
+);
+
+const projectFilterOptions = computed(() => [
+  { label: t("common.allProjects"), value: "ALL" },
+  ...projectOptions.value,
+]);
+const customerFilterOptions = computed(() => [
+  { label: t("common.allCustomers"), value: "ALL" },
+  ...customerOptions.value,
+]);
+const statusFilterOptions = computed(() => [
+  { label: t("quotations.allStatuses"), value: "ALL" },
+  ...statusOptions,
+]);
+
+const hasActiveFilters = computed(
+  () =>
+    search.value !== "" ||
+    projectFilter.value !== "ALL" ||
+    customerFilter.value !== "ALL" ||
+    statusFilter.value !== "ALL",
+);
+
+const clearFilters = () => {
+  searchInput.value = "";
+  search.value = "";
+  projectFilter.value = "ALL";
+  customerFilter.value = "ALL";
+  statusFilter.value = "ALL";
+  page.value = 1;
+};
+
+// ── Create / edit modal ───────────────────────────────────────
+const modalOpen = ref(false);
+const editingId = ref<string | null>(null);
+
+/** One row of the quotation items editor. Numbers stay strings for inputs. */
+interface ItemRow {
+  description: string;
+  quantity: string;
+  unitPrice: string;
+}
+
+/**
+ * Leniently parse stored quotation items (free-form JSON) into editor rows.
+ * Mirrors the field aliases accepted by the PDF renderer.
+ */
+const parseItemsToRows = (value: unknown): ItemRow[] => {
+  if (!Array.isArray(value)) return [];
+  const rows: ItemRow[] = [];
+  for (const raw of value) {
+    if (raw == null || typeof raw !== "object") continue;
+    const o = raw as Record<string, unknown>;
+    const description = o.description ?? o.name ?? o.item ?? o.title;
+    const quantity = o.qty ?? o.quantity;
+    const unitPrice = o.unitPrice ?? o.price ?? o.rate;
+    rows.push({
+      description: description != null ? String(description) : "",
+      quantity:
+        quantity != null && Number.isFinite(Number(quantity)) ? String(quantity) : "",
+      unitPrice:
+        unitPrice != null && Number.isFinite(Number(unitPrice)) ? String(unitPrice) : "",
+    });
+  }
+  return rows;
+};
+
+const rowTotal = (row: ItemRow): number => {
+  const qty = Number(row.quantity);
+  const price = Number(row.unitPrice);
+  if (!Number.isFinite(qty) || !Number.isFinite(price)) return 0;
+  return qty * price;
+};
+
+const emptyForm = () => ({
+  number: "",
+  title: "",
+  customerId: "",
+  projectId: "ALL",
+  validUntil: "",
+  items: [] as ItemRow[],
+  notes: "",
+});
+const form = reactive(emptyForm());
+
+const schema = z.object({
+  number: z.string().min(1, t("common.required")),
+  title: z.string().min(1, t("common.required")),
+  customerId: z.string().min(1, t("common.required")),
+});
+
+const computedTotal = computed(() =>
+  form.items.reduce((sum, row) => sum + rowTotal(row), 0),
+);
+
+const addItemRow = () => {
+  form.items.push({ description: "", quantity: "", unitPrice: "" });
+};
+
+const removeItemRow = (index: number) => {
+  form.items.splice(index, 1);
+};
+
+const saving = ref(false);
+const formError = ref("");
+
+const openCreate = () => {
+  editingId.value = null;
+  Object.assign(form, emptyForm());
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const openEdit = (q: Quotation) => {
+  editingId.value = q.id;
+  Object.assign(form, {
+    number: q.number,
+    title: q.title,
+    customerId: q.customerId,
+    projectId: q.projectId ?? "ALL",
+    validUntil: q.validUntil ? q.validUntil.slice(0, 10) : "",
+    items: parseItemsToRows(q.items),
+    notes: q.notes ?? "",
+  });
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+// When a project is picked (create mode), auto-fill its customer so the
+// API's "customer must match the project" rule is satisfied.
+watch(
+  () => form.projectId,
+  (pid) => {
+    if (editingId.value) return;
+    if (pid && pid !== "ALL") {
+      const proj = projectData.value?.items.find((p) => p.id === pid);
+      if (proj?.customer?.id) form.customerId = proj.customer.id;
+    }
+  },
+);
+
+const onSubmit = async () => {
+  formError.value = "";
+
+  // Validate rows and build the items payload (skip fully empty rows).
+  const items: { description: string; quantity: number; unitPrice: number }[] = [];
+  for (const row of form.items) {
+    const hasContent =
+      row.description.trim() !== "" ||
+      row.quantity.trim() !== "" ||
+      row.unitPrice.trim() !== "";
+    if (!hasContent) continue;
+    const qty = row.quantity.trim() === "" ? 0 : Number(row.quantity);
+    const price = row.unitPrice.trim() === "" ? 0 : Number(row.unitPrice);
+    if (
+      !Number.isFinite(qty) ||
+      qty < 0 ||
+      !Number.isFinite(price) ||
+      price < 0
+    ) {
+      formError.value = t("quotations.itemsRowInvalid");
+      return;
+    }
+    items.push({ description: row.description.trim(), quantity: qty, unitPrice: price });
+  }
+
+  const total = items.reduce((sum, it) => sum + it.quantity * it.unitPrice, 0);
+
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      number: form.number.trim(),
+      title: form.title.trim(),
+      customerId: form.customerId,
+      total,
+      items,
+    };
+    if (form.projectId && form.projectId !== "ALL") body.projectId = form.projectId;
+    if (form.validUntil) body.validUntil = form.validUntil;
+    if (form.notes.trim()) body.notes = form.notes.trim();
+
+    if (editingId.value) {
+      await api.updateQuotation(editingId.value, body);
+    } else {
+      await api.createQuotation(body);
+    }
+    toast.add({
+      title: t("quotations.saved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    modalOpen.value = false;
+    await refresh();
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ── Detail modal + status transitions ─────────────────────────
+const detailOpen = ref(false);
+const detail = ref<Quotation | null>(null);
+const detailPending = ref(false);
+const transitioning = ref(false);
+
+const downloadPdf = (id: string) => {
+  const link = document.createElement("a");
+  link.href = `/api/proxy/rentals/quotations/${id}/pdf`;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+};
+
+/** Secondary actions for the "more" menu (view is the number link itself). */
+const moreMenuItems = (q: Quotation): DropdownMenuItem[][] => {
+  const items: DropdownMenuItem[] = [
+    {
+      label: t("common.downloadPdf"),
+      icon: "solar:download-linear",
+      onSelect: () => downloadPdf(q.id),
+    },
+  ];
+  if (canWrite.value && q.status === "DRAFT") {
+    items.push({
+      label: t("common.edit"),
+      icon: "solar:pen-linear",
+      onSelect: () => openEdit(q),
+    });
+  }
+  return [items];
+};
+
+const openDetail = async (q: Quotation) => {
+  detailOpen.value = true;
+  detail.value = null;
+  detailPending.value = true;
+  try {
+    detail.value = await api.quotation(q.id);
+  } catch (err) {
+    toast.add({
+      title: errorMessage(err),
+      color: "error",
+      icon: "solar:danger-triangle-linear",
+    });
+    detailOpen.value = false;
+  } finally {
+    detailPending.value = false;
+  }
+};
+
+const detailRows = computed(() =>
+  detail.value ? parseItemsToRows(detail.value.items) : [],
+);
+
+/** How to render stored items: table when rows parsed, raw JSON otherwise. */
+const detailItemsKind = computed<"table" | "json" | "none">(() => {
+  const items = detail.value?.items;
+  if (items == null) return "none";
+  if (Array.isArray(items)) {
+    return parseItemsToRows(items).length > 0 ? "table" : "none";
+  }
+  return "json";
+});
+
+const detailItemsJson = computed(() =>
+  detail.value?.items != null ? JSON.stringify(detail.value.items, null, 2) : "",
+);
+
+interface Transition {
+  label: string;
+  value: string;
+  icon: string;
+  color: "primary" | "success" | "error" | "neutral";
+}
+
+const transitions = computed<Transition[]>(() => {
+  const s = detail.value?.status;
+  if (s === "DRAFT") {
+    return [
+      { label: t("quotations.send"), value: "SENT", icon: "solar:airplane-linear", color: "primary" },
+    ];
+  }
+  if (s === "SENT") {
+    return [
+      { label: t("quotations.accept"), value: "ACCEPTED", icon: "solar:check-circle-linear", color: "success" },
+      { label: t("quotations.reject"), value: "REJECTED", icon: "solar:close-circle-linear", color: "error" },
+      { label: t("quotations.expire"), value: "EXPIRED", icon: "solar:clock-circle-linear", color: "neutral" },
+    ];
+  }
+  return [];
+});
+
+const changeStatus = async (status: string) => {
+  if (!detail.value) return;
+  transitioning.value = true;
+  try {
+    await api.updateQuotation(detail.value.id, { status });
+    toast.add({
+      title: t("quotations.saved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    detailOpen.value = false;
+    await refresh();
+  } catch (err) {
+    toast.add({
+      title: errorMessage(err),
+      color: "error",
+      icon: "solar:danger-triangle-linear",
+    });
+  } finally {
+    transitioning.value = false;
+  }
+};
+
+const editFromDetail = () => {
+  if (!detail.value) return;
+  const q = detail.value;
+  detailOpen.value = false;
+  openEdit(q);
+};
+</script>

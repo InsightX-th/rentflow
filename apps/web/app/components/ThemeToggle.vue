@@ -1,3 +1,15 @@
+<template>
+  <UButton
+    variant="ghost"
+    color="neutral"
+    size="sm"
+    :icon="icon"
+    :aria-label="t('theme.toggle')"
+    :title="title"
+    @click="toggle"
+  />
+</template>
+
 <script setup lang="ts">
 const colorMode = useColorMode();
 const { t } = useI18n();
@@ -16,19 +28,7 @@ const title = computed(() =>
   isReady.value ? (isDark.value ? t("theme.light") : t("theme.dark")) : t("theme.dark"),
 );
 
-function toggle() {
+const toggle = () => {
   colorMode.preference = isDark.value ? "light" : "dark";
-}
+};
 </script>
-
-<template>
-  <UButton
-    variant="ghost"
-    color="neutral"
-    size="sm"
-    :icon="icon"
-    :aria-label="t('theme.toggle')"
-    :title="title"
-    @click="toggle"
-  />
-</template>

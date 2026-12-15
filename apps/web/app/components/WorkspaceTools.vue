@@ -1,60 +1,3 @@
-<script setup lang="ts">
-type SearchKind = "projects" | "equipment" | "customers" | "invoices";
-interface SearchHit { id: string; type: SearchKind; label: string; detail?: string }
-interface TaskAlert { id: string; title: string; dueAt: string }
-
-const dialog = ref<"search" | "alerts" | "help">();
-const query = ref("");
-const results = ref<SearchHit[]>([]);
-const alerts = ref<TaskAlert[]>([]);
-const error = ref("");
-const busy = ref(false);
-const searched = ref(false);
-const kinds: Record<SearchKind, string> = { projects: "โปรเจกต์", equipment: "อุปกรณ์", customers: "ลูกค้า", invoices: "ใบแจ้งหนี้" };
-const formatter = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
-
-function href(hit: SearchHit) {
-  if (hit.type === "customers") return { path: "/customers", query: { q: hit.label } };
-  return `/${hit.type === "equipment" ? "catalog" : hit.type}/${encodeURIComponent(hit.id)}`;
-}
-
-async function find() {
-  if (query.value.trim().length < 2 || busy.value) return;
-  busy.value = true;
-  error.value = "";
-  searched.value = true;
-  try {
-    results.value = await $fetch<SearchHit[]>("/api/proxy/workspace/search", { query: { q: query.value.trim() } });
-  } catch {
-    results.value = [];
-    error.value = "ค้นหาไม่สำเร็จ กรุณาลองใหม่";
-  } finally {
-    busy.value = false;
-  }
-}
-
-async function showAlerts() {
-  dialog.value = "alerts";
-  busy.value = true;
-  error.value = "";
-  try {
-    alerts.value = await $fetch<TaskAlert[]>("/api/proxy/workspace/alerts");
-  } catch {
-    alerts.value = [];
-    error.value = "โหลดการแจ้งเตือนไม่สำเร็จ";
-  } finally {
-    busy.value = false;
-  }
-}
-
-function close(isOpen: boolean) {
-  if (!isOpen) {
-    dialog.value = undefined;
-    error.value = "";
-  }
-}
-</script>
-
 <template>
   <div class="flex items-center">
     <UButton icon="solar:magnifier-linear" variant="ghost" color="neutral" aria-label="ค้นหาทั่วระบบ" @click="dialog = 'search'" />
@@ -103,3 +46,60 @@ function close(isOpen: boolean) {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+type SearchKind = "projects" | "equipment" | "customers" | "invoices";
+interface SearchHit { id: string; type: SearchKind; label: string; detail?: string }
+interface TaskAlert { id: string; title: string; dueAt: string }
+
+const dialog = ref<"search" | "alerts" | "help">();
+const query = ref("");
+const results = ref<SearchHit[]>([]);
+const alerts = ref<TaskAlert[]>([]);
+const error = ref("");
+const busy = ref(false);
+const searched = ref(false);
+const kinds: Record<SearchKind, string> = { projects: "โปรเจกต์", equipment: "อุปกรณ์", customers: "ลูกค้า", invoices: "ใบแจ้งหนี้" };
+const formatter = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
+
+const href = (hit: SearchHit) => {
+  if (hit.type === "customers") return { path: "/customers", query: { q: hit.label } };
+  return `/${hit.type === "equipment" ? "catalog" : hit.type}/${encodeURIComponent(hit.id)}`;
+};
+
+const find = async () => {
+  if (query.value.trim().length < 2 || busy.value) return;
+  busy.value = true;
+  error.value = "";
+  searched.value = true;
+  try {
+    results.value = await $fetch<SearchHit[]>("/api/proxy/workspace/search", { query: { q: query.value.trim() } });
+  } catch {
+    results.value = [];
+    error.value = "ค้นหาไม่สำเร็จ กรุณาลองใหม่";
+  } finally {
+    busy.value = false;
+  }
+};
+
+const showAlerts = async () => {
+  dialog.value = "alerts";
+  busy.value = true;
+  error.value = "";
+  try {
+    alerts.value = await $fetch<TaskAlert[]>("/api/proxy/workspace/alerts");
+  } catch {
+    alerts.value = [];
+    error.value = "โหลดการแจ้งเตือนไม่สำเร็จ";
+  } finally {
+    busy.value = false;
+  }
+};
+
+const close = (isOpen: boolean) => {
+  if (!isOpen) {
+    dialog.value = undefined;
+    error.value = "";
+  }
+};
+</script>

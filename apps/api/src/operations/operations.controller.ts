@@ -12,9 +12,9 @@ import {
 } from "./operations.dto";
 import { assetSummary, cleanName, dateRange, OperationsService, personSummary, projectSummary, unitFields } from "./operations.service";
 
-function managesTasks(req: SessionRequest) {
+const managesTasks = (req: SessionRequest) => {
   return ["OWNER", "PROJECT_MANAGER"].includes(req.user.role);
-}
+};
 
 @Controller("tasks")
 @UseFilters(WorkflowErrors)

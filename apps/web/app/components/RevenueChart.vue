@@ -1,17 +1,3 @@
-<script setup lang="ts">
-import type { RevenueMonth } from "~/types/api";
-
-const { t } = useI18n();
-const { formatMoney } = useFormat();
-
-const { data: months, pending, error, refresh } =
-  await useFetch<RevenueMonth[]>("/api/proxy/dashboard/revenue-trend");
-
-const max = computed(() =>
-  Math.max(...(months.value ?? []).map((m) => m.value), 1),
-);
-</script>
-
 <template>
   <section class="rounded-2xl border border-default bg-elevated p-5">
     <div class="mb-4 flex items-center justify-between gap-2">
@@ -57,3 +43,17 @@ const max = computed(() =>
     </div>
   </section>
 </template>
+
+<script setup lang="ts">
+import type { RevenueMonth } from "~/types/api";
+
+const { t } = useI18n();
+const { formatMoney } = useFormat();
+
+const { data: months, pending, error, refresh } =
+  await useFetch<RevenueMonth[]>("/api/proxy/dashboard/revenue-trend");
+
+const max = computed(() =>
+  Math.max(...(months.value ?? []).map((m) => m.value), 1),
+);
+</script>

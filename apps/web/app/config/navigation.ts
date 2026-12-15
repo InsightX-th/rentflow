@@ -16,10 +16,10 @@ export interface NavSection {
   items: NavItem[];
 }
 
-function operationNav(key: string, path: string, resource: string, icon: string): NavItem {
+const operationNav = (key: string, path: string, resource: string, icon: string): NavItem => {
   return { key: `nav.${key}`, to: `/${path}`, icon: `solar:${icon}-linear`,
     roles: [...(permissionMatrix.find(rule => rule.resource === resource)?.read ?? [])] };
-}
+};
 
 const operationItems: NavItem[] = [
   operationNav("tasks", "tasks", "tasks", "check-circle"),
@@ -134,7 +134,7 @@ export const navigation: NavSection[] = [
 ];
 
 /** Filter the navigation to the sections/items a role may access. */
-export function visibleNavigation(role: Role | undefined): NavSection[] {
+export const visibleNavigation = (role: Role | undefined): NavSection[] => {
   if (!role) return [];
   return navigation
     .map((section) => ({
@@ -145,4 +145,4 @@ export function visibleNavigation(role: Role | undefined): NavSection[] {
       ),
     }))
     .filter((section) => section.items.length > 0);
-}
+};

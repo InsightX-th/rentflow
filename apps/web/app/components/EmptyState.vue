@@ -1,13 +1,3 @@
-<script setup lang="ts">
-defineProps<{
-  title?: string;
-  description?: string;
-  icon?: string;
-}>();
-
-const { t } = useI18n();
-</script>
-
 <template>
   <div
     class="flex flex-col items-center justify-center rounded-2xl border border-dashed border-default bg-elevated/50 px-6 py-14 text-center"
@@ -22,3 +12,13 @@ const { t } = useI18n();
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{
+  title?: string;
+  description?: string;
+  icon?: string;
+}>();
+
+const { t } = useI18n();
+</script>

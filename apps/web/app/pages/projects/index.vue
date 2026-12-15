@@ -1,99 +1,3 @@
-<script setup lang="ts">
-import type { Paginated, Project, Warehouse } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatDate } = useFormat();
-const router = useRouter();
-
-const PAGE_SIZE = 20;
-
-const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
-const status = ref("ALL");
-const managerId = ref("ALL");
-const warehouseId = ref("ALL");
-const view = ref("list");
-const projectStates = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
-const { data: managers } = await useFetch<{ id: string; name: string }[]>("/api/proxy/projects/managers");
-const { data: warehouses } = await useAsyncData("project-list-warehouses", () =>
-  can("inventory") ? useRequestFetch()<Warehouse[]>("/api/proxy/inventory/warehouses") : Promise.resolve([]),
-  { default: () => [] });
-const cols = reactive({ customer: true, manager: true, date: true });
-const managerOptions = computed(() => [{ label: "ทุกผู้จัดการ", value: "ALL" },
-  ...(managers.value ?? []).map(manager => ({ value: manager.id, label: manager.name }))]);
-const warehouseOptions = computed(() => [{ label: "ทุกคลัง", value: "ALL" },
-  ...warehouses.value.map(warehouse => ({ value: warehouse.id, label: warehouse.name }))]);
-const viewOptions = [{ label: "รายการ", value: "list" }, { label: "บอร์ด", value: "board" }, { label: "ปฏิทิน", value: "calendar" }];
-
-// Debounce the search box so we don't refetch on every keystroke.
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-function onStatusChange() {
-  page.value = 1;
-}
-
-const statusOptions = computed(() => [
-  { label: t("projects.allStatuses"), value: "ALL" },
-  ...projectStates.map((s) => ({
-    label: t(`projectStatus.${s}`),
-    value: s,
-  })),
-]);
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  search: search.value || undefined,
-  status: status.value === "ALL" ? undefined : status.value,
-  managerId: managerId.value === "ALL" ? undefined : managerId.value,
-  warehouseId: warehouseId.value === "ALL" ? undefined : warehouseId.value,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Project>>(
-  "/api/proxy/projects",
-  { query },
-);
-
-const hasActiveFilters = computed(
-  () => search.value !== "" || status.value !== "ALL" || managerId.value !== "ALL" || warehouseId.value !== "ALL",
-);
-
-function clearFilters() {
-  searchInput.value = "";
-  search.value = "";
-  status.value = "ALL";
-  managerId.value = "ALL";
-  warehouseId.value = "ALL";
-  page.value = 1;
-}
-
-const calendar = computed(() => {
-  const groups = new Map<string, Project[]>();
-  for (const item of data.value?.items ?? []) {
-    const day = formatDate(item.startDate);
-    const entries = groups.get(day) ?? [];
-    entries.push(item);
-    groups.set(day, entries);
-  }
-  return [...groups.entries()];
-});
-
-const canWrite = computed(() => can("projects", "write"));
-
-function openProject(id: string) {
-  router.push(`/projects/${id}`);
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('projects.title')" :subtitle="t('projects.subtitle')">
@@ -262,3 +166,99 @@ function openProject(id: string) {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import type { Paginated, Project, Warehouse } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatDate } = useFormat();
+const router = useRouter();
+
+const PAGE_SIZE = 20;
+
+const page = ref(1);
+const searchInput = ref("");
+const search = ref("");
+const status = ref("ALL");
+const managerId = ref("ALL");
+const warehouseId = ref("ALL");
+const view = ref("list");
+const projectStates = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const { data: managers } = await useFetch<{ id: string; name: string }[]>("/api/proxy/projects/managers");
+const { data: warehouses } = await useAsyncData("project-list-warehouses", () =>
+  can("inventory") ? useRequestFetch()<Warehouse[]>("/api/proxy/inventory/warehouses") : Promise.resolve([]),
+  { default: () => [] });
+const cols = reactive({ customer: true, manager: true, date: true });
+const managerOptions = computed(() => [{ label: "ทุกผู้จัดการ", value: "ALL" },
+  ...(managers.value ?? []).map(manager => ({ value: manager.id, label: manager.name }))]);
+const warehouseOptions = computed(() => [{ label: "ทุกคลัง", value: "ALL" },
+  ...warehouses.value.map(warehouse => ({ value: warehouse.id, label: warehouse.name }))]);
+const viewOptions = [{ label: "รายการ", value: "list" }, { label: "บอร์ด", value: "board" }, { label: "ปฏิทิน", value: "calendar" }];
+
+// Debounce the search box so we don't refetch on every keystroke.
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const onStatusChange = () => {
+  page.value = 1;
+};
+
+const statusOptions = computed(() => [
+  { label: t("projects.allStatuses"), value: "ALL" },
+  ...projectStates.map((s) => ({
+    label: t(`projectStatus.${s}`),
+    value: s,
+  })),
+]);
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  search: search.value || undefined,
+  status: status.value === "ALL" ? undefined : status.value,
+  managerId: managerId.value === "ALL" ? undefined : managerId.value,
+  warehouseId: warehouseId.value === "ALL" ? undefined : warehouseId.value,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Project>>(
+  "/api/proxy/projects",
+  { query },
+);
+
+const hasActiveFilters = computed(
+  () => search.value !== "" || status.value !== "ALL" || managerId.value !== "ALL" || warehouseId.value !== "ALL",
+);
+
+const clearFilters = () => {
+  searchInput.value = "";
+  search.value = "";
+  status.value = "ALL";
+  managerId.value = "ALL";
+  warehouseId.value = "ALL";
+  page.value = 1;
+};
+
+const calendar = computed(() => {
+  const groups = new Map<string, Project[]>();
+  for (const item of data.value?.items ?? []) {
+    const day = formatDate(item.startDate);
+    const entries = groups.get(day) ?? [];
+    entries.push(item);
+    groups.set(day, entries);
+  }
+  return [...groups.entries()];
+});
+
+const canWrite = computed(() => can("projects", "write"));
+
+const openProject = (id: string) => {
+  router.push(`/projects/${id}`);
+};
+</script>

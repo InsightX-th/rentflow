@@ -1,181 +1,3 @@
-<script setup lang="ts">
-import type { Equipment, Paginated, Rental } from "~/types/api";
-
-const { t, locale } = useI18n();
-const { formatNumber } = useFormat();
-
-const PAGE_SIZE = 100;
-const HORIZON_DAYS = 30;
-
-// ── Data ────────────────────────────────────────────────────────
-const {
-  data: equipmentData,
-  pending: equipmentPending,
-  error: equipmentError,
-  refresh: refreshEquipment,
-} = await useFetch<Paginated<Equipment>>("/api/proxy/equipment", {
-  query: { pageSize: PAGE_SIZE },
-});
-
-const {
-  data: reservedData,
-  pending: reservedPending,
-  error: reservedError,
-  refresh: refreshReserved,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "RESERVED", pageSize: PAGE_SIZE },
-});
-
-const {
-  data: outData,
-  pending: outPending,
-  error: outError,
-  refresh: refreshOut,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "OUT", pageSize: PAGE_SIZE },
-});
-
-const pending = computed(
-  () => equipmentPending.value || reservedPending.value || outPending.value,
-);
-const error = computed(
-  () => equipmentError.value ?? reservedError.value ?? outError.value,
-);
-
-function refresh() {
-  refreshEquipment();
-  refreshReserved();
-  refreshOut();
-}
-
-// ── Grid days (local time, next 30 days) ────────────────────────
-function dayKey(date: Date): string {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
-  return `${y}-${m}-${d}`;
-}
-
-interface GridDay {
-  key: string;
-  date: Date;
-  isToday: boolean;
-}
-
-const days = computed<GridDay[]>(() => {
-  const result: GridDay[] = [];
-  const today = new Date();
-  today.setHours(0, 0, 0, 0);
-  for (let i = 0; i < HORIZON_DAYS; i += 1) {
-    const date = new Date(today);
-    date.setDate(date.getDate() + i);
-    result.push({ key: dayKey(date), date, isToday: i === 0 });
-  }
-  return result;
-});
-
-const dayNumber = (date: Date) =>
-  new Intl.DateTimeFormat(locale.value, { day: "numeric" }).format(date);
-const weekdayNarrow = (date: Date) =>
-  new Intl.DateTimeFormat(locale.value, { weekday: "narrow" }).format(date);
-
-// ── Booked quantity per equipment per day ───────────────────────
-const activeBookings = computed<Rental[]>(() => [
-  ...(reservedData.value?.items ?? []),
-  ...(outData.value?.items ?? []),
-]);
-
-/** equipmentId → (dayKey → booked qty). Reservation dates are UTC-midnight
- *  ISO strings, so the YYYY-MM-DD prefix is the intended calendar date. */
-const bookedMap = computed(() => {
-  const map = new Map<string, Map<string, number>>();
-  for (const booking of activeBookings.value) {
-    const start = booking.startDate.slice(0, 10);
-    const end = booking.endDate.slice(0, 10);
-    let perDay = map.get(booking.equipmentId);
-    if (!perDay) {
-      perDay = new Map();
-      map.set(booking.equipmentId, perDay);
-    }
-    for (const day of days.value) {
-      if (day.key >= start && day.key <= end) {
-        perDay.set(day.key, (perDay.get(day.key) ?? 0) + booking.qty);
-      }
-    }
-  }
-  return map;
-});
-
-// ── Filters ─────────────────────────────────────────────────────
-const search = ref("");
-const categoryFilter = ref("ALL");
-
-const categoryOptions = computed(() => {
-  const categories = new Set<string>();
-  for (const item of equipmentData.value?.items ?? []) {
-    if (item.category) categories.add(item.category);
-  }
-  return [
-    { label: t("common.all"), value: "ALL" },
-    ...[...categories].sort().map((c) => ({ label: c, value: c })),
-  ];
-});
-
-const rows = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  return (equipmentData.value?.items ?? []).filter((item) => {
-    if (categoryFilter.value !== "ALL" && item.category !== categoryFilter.value) {
-      return false;
-    }
-    if (!q) return true;
-    return (
-      item.name.toLowerCase().includes(q) ||
-      item.sku.toLowerCase().includes(q) ||
-      item.brand.toLowerCase().includes(q)
-    );
-  });
-});
-
-const hasActiveFilters = computed(
-  () => search.value.trim() !== "" || categoryFilter.value !== "ALL",
-);
-
-function clearFilters() {
-  search.value = "";
-  categoryFilter.value = "ALL";
-}
-
-// ── Cell state ──────────────────────────────────────────────────
-type CellState = "maintenance" | "available" | "partial" | "full";
-
-function cell(equipment: Equipment, key: string): { booked: number; state: CellState } {
-  if (equipment.status === "MAINTENANCE" || equipment.status === "RETIRED") {
-    return { booked: 0, state: "maintenance" };
-  }
-  const booked = bookedMap.value.get(equipment.id)?.get(key) ?? 0;
-  if (booked === 0) return { booked, state: "available" };
-  if (booked >= equipment.totalQty) return { booked, state: "full" };
-  return { booked, state: "partial" };
-}
-
-const cellClasses: Record<CellState, string> = {
-  maintenance: "bg-muted/60 text-muted",
-  available: "bg-success/10 text-success",
-  partial: "bg-warning/15 text-warning",
-  full: "bg-error/15 text-error",
-};
-
-const totalBookedToday = computed(() => {
-  const key = days.value[0]?.key;
-  if (!key) return 0;
-  let sum = 0;
-  for (const item of equipmentData.value?.items ?? []) {
-    sum += bookedMap.value.get(item.id)?.get(key) ?? 0;
-  }
-  return sum;
-});
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('timeline.title')" :subtitle="t('timeline.subtitle')">
@@ -334,3 +156,181 @@ const totalBookedToday = computed(() => {
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import type { Equipment, Paginated, Rental } from "~/types/api";
+
+const { t, locale } = useI18n();
+const { formatNumber } = useFormat();
+
+const PAGE_SIZE = 100;
+const HORIZON_DAYS = 30;
+
+// ── Data ────────────────────────────────────────────────────────
+const {
+  data: equipmentData,
+  pending: equipmentPending,
+  error: equipmentError,
+  refresh: refreshEquipment,
+} = await useFetch<Paginated<Equipment>>("/api/proxy/equipment", {
+  query: { pageSize: PAGE_SIZE },
+});
+
+const {
+  data: reservedData,
+  pending: reservedPending,
+  error: reservedError,
+  refresh: refreshReserved,
+} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
+  query: { status: "RESERVED", pageSize: PAGE_SIZE },
+});
+
+const {
+  data: outData,
+  pending: outPending,
+  error: outError,
+  refresh: refreshOut,
+} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
+  query: { status: "OUT", pageSize: PAGE_SIZE },
+});
+
+const pending = computed(
+  () => equipmentPending.value || reservedPending.value || outPending.value,
+);
+const error = computed(
+  () => equipmentError.value ?? reservedError.value ?? outError.value,
+);
+
+const refresh = () => {
+  refreshEquipment();
+  refreshReserved();
+  refreshOut();
+};
+
+// ── Grid days (local time, next 30 days) ────────────────────────
+const dayKey = (date: Date): string => {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, "0");
+  const d = String(date.getDate()).padStart(2, "0");
+  return `${y}-${m}-${d}`;
+};
+
+interface GridDay {
+  key: string;
+  date: Date;
+  isToday: boolean;
+}
+
+const days = computed<GridDay[]>(() => {
+  const result: GridDay[] = [];
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  for (let i = 0; i < HORIZON_DAYS; i += 1) {
+    const date = new Date(today);
+    date.setDate(date.getDate() + i);
+    result.push({ key: dayKey(date), date, isToday: i === 0 });
+  }
+  return result;
+});
+
+const dayNumber = (date: Date) =>
+  new Intl.DateTimeFormat(locale.value, { day: "numeric" }).format(date);
+const weekdayNarrow = (date: Date) =>
+  new Intl.DateTimeFormat(locale.value, { weekday: "narrow" }).format(date);
+
+// ── Booked quantity per equipment per day ───────────────────────
+const activeBookings = computed<Rental[]>(() => [
+  ...(reservedData.value?.items ?? []),
+  ...(outData.value?.items ?? []),
+]);
+
+/** equipmentId → (dayKey → booked qty). Reservation dates are UTC-midnight
+ *  ISO strings, so the YYYY-MM-DD prefix is the intended calendar date. */
+const bookedMap = computed(() => {
+  const map = new Map<string, Map<string, number>>();
+  for (const booking of activeBookings.value) {
+    const start = booking.startDate.slice(0, 10);
+    const end = booking.endDate.slice(0, 10);
+    let perDay = map.get(booking.equipmentId);
+    if (!perDay) {
+      perDay = new Map();
+      map.set(booking.equipmentId, perDay);
+    }
+    for (const day of days.value) {
+      if (day.key >= start && day.key <= end) {
+        perDay.set(day.key, (perDay.get(day.key) ?? 0) + booking.qty);
+      }
+    }
+  }
+  return map;
+});
+
+// ── Filters ─────────────────────────────────────────────────────
+const search = ref("");
+const categoryFilter = ref("ALL");
+
+const categoryOptions = computed(() => {
+  const categories = new Set<string>();
+  for (const item of equipmentData.value?.items ?? []) {
+    if (item.category) categories.add(item.category);
+  }
+  return [
+    { label: t("common.all"), value: "ALL" },
+    ...[...categories].sort().map((c) => ({ label: c, value: c })),
+  ];
+});
+
+const rows = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return (equipmentData.value?.items ?? []).filter((item) => {
+    if (categoryFilter.value !== "ALL" && item.category !== categoryFilter.value) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.sku.toLowerCase().includes(q) ||
+      item.brand.toLowerCase().includes(q)
+    );
+  });
+});
+
+const hasActiveFilters = computed(
+  () => search.value.trim() !== "" || categoryFilter.value !== "ALL",
+);
+
+const clearFilters = () => {
+  search.value = "";
+  categoryFilter.value = "ALL";
+};
+
+// ── Cell state ──────────────────────────────────────────────────
+type CellState = "maintenance" | "available" | "partial" | "full";
+
+const cell = (equipment: Equipment, key: string): { booked: number; state: CellState } => {
+  if (equipment.status === "MAINTENANCE" || equipment.status === "RETIRED") {
+    return { booked: 0, state: "maintenance" };
+  }
+  const booked = bookedMap.value.get(equipment.id)?.get(key) ?? 0;
+  if (booked === 0) return { booked, state: "available" };
+  if (booked >= equipment.totalQty) return { booked, state: "full" };
+  return { booked, state: "partial" };
+};
+
+const cellClasses: Record<CellState, string> = {
+  maintenance: "bg-muted/60 text-muted",
+  available: "bg-success/10 text-success",
+  partial: "bg-warning/15 text-warning",
+  full: "bg-error/15 text-error",
+};
+
+const totalBookedToday = computed(() => {
+  const key = days.value[0]?.key;
+  if (!key) return 0;
+  let sum = 0;
+  for (const item of equipmentData.value?.items ?? []) {
+    sum += bookedMap.value.get(item.id)?.get(key) ?? 0;
+  }
+  return sum;
+});
+</script>

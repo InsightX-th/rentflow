@@ -1,3 +1,9 @@
+<template>
+  <div class="space-y-3" role="status" :aria-label="t('common.loading')">
+    <USkeleton v-for="n in rows" :key="n" class="h-14 w-full rounded-xl" />
+  </div>
+</template>
+
 <script setup lang="ts">
 withDefaults(
   defineProps<{
@@ -9,9 +15,3 @@ withDefaults(
 
 const { t } = useI18n();
 </script>
-
-<template>
-  <div class="space-y-3" role="status" :aria-label="t('common.loading')">
-    <USkeleton v-for="n in rows" :key="n" class="h-14 w-full rounded-xl" />
-  </div>
-</template>

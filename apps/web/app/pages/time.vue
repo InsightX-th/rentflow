@@ -1,3 +1,21 @@
+<template>
+  <div class="space-y-6">
+    <UCard v-if="can('time', 'write')">
+      <UAlert v-if="fault || error" :title="fault || 'ตรวจสถานะเข้างานไม่สำเร็จ'" color="error" class="mb-3" />
+      <p v-if="active.entry" class="mb-3">ลงเวลาเข้างานแล้ว</p>
+      <div v-else class="mb-4 flex flex-wrap items-end gap-3">
+        <UFormField label="โปรเจกต์"><USelect v-model="projectId" :items="intervals" /></UFormField>
+        <UFormField label="หมายเหตุ"><UInput v-model="notes" maxlength="2000" /></UFormField>
+      </div>
+      <UButton :loading="busy" :disabled="Boolean(error)" @click="clock">
+        {{ active.entry ? "ลงเวลาออกงาน" : "ลงเวลาเข้างาน" }}
+      </UButton>
+      <UButton v-if="error" variant="ghost" @click="refresh()">ตรวจสถานะใหม่</UButton>
+    </UCard>
+    <OperationsTable :config="operations.time!" :revision="revision" />
+  </div>
+</template>
+
 <script setup lang="ts">
 import { operations } from "~/config/operations";
 
@@ -22,7 +40,7 @@ const intervals = computed(() => [
   ...projects.value.items.map(item => ({ label: item.name, value: item.id })),
 ]);
 
-async function clock() {
+const clock = async () => {
   busy.value = true;
   fault.value = "";
   const direction = active.value.entry ? "clock-out" : "clock-in";
@@ -39,23 +57,5 @@ async function clock() {
   } finally {
     busy.value = false;
   }
-}
+};
 </script>
-
-<template>
-  <div class="space-y-6">
-    <UCard v-if="can('time', 'write')">
-      <UAlert v-if="fault || error" :title="fault || 'ตรวจสถานะเข้างานไม่สำเร็จ'" color="error" class="mb-3" />
-      <p v-if="active.entry" class="mb-3">ลงเวลาเข้างานแล้ว</p>
-      <div v-else class="mb-4 flex flex-wrap items-end gap-3">
-        <UFormField label="โปรเจกต์"><USelect v-model="projectId" :items="intervals" /></UFormField>
-        <UFormField label="หมายเหตุ"><UInput v-model="notes" maxlength="2000" /></UFormField>
-      </div>
-      <UButton :loading="busy" :disabled="Boolean(error)" @click="clock">
-        {{ active.entry ? "ลงเวลาออกงาน" : "ลงเวลาเข้างาน" }}
-      </UButton>
-      <UButton v-if="error" variant="ghost" @click="refresh()">ตรวจสถานะใหม่</UButton>
-    </UCard>
-    <OperationsTable :config="operations.time!" :revision="revision" />
-  </div>
-</template>

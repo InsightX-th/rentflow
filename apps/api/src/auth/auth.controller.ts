@@ -6,9 +6,9 @@ import { Public } from "./public.decorator";
 import { LoginDto } from "./dto/login.dto";
 import type { SessionRequest } from "./session.guard";
 
-function cookieOptions() {
+const cookieOptions = () => {
   return { httpOnly: true, sameSite: "lax" as const, secure: process.env.NODE_ENV === "production" || process.env.COOKIE_SECURE === "true", path: "/" };
-}
+};
 
 @Controller("auth")
 export class AuthController {

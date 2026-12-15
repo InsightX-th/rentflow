@@ -1,10 +1,3 @@
-<script setup lang="ts">
-defineProps<{
-  title: string;
-  subtitle?: string;
-}>();
-</script>
-
 <template>
   <div class="flex flex-wrap items-start justify-between gap-3">
     <div class="min-w-0">
@@ -16,3 +9,10 @@ defineProps<{
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{
+  title: string;
+  subtitle?: string;
+}>();
+</script>

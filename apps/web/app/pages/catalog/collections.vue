@@ -1,65 +1,3 @@
-<script setup lang="ts">
-interface CategoryRow { id: string; name: string; slug: string }
-interface KitRow { id: string; name: string; description: string | null; items: {
-  equipmentId: string; quantity: number; equipment: { name: string; availableQty: number; dailyRate: string };
-}[] }
-
-useHead({ title: "หมวดและแพ็กเกจอุปกรณ์" });
-const { can } = useCan();
-const request = useRequestFetch();
-const { formatMoney } = useFormat();
-const { data: categories, error: categoriesError, refresh: refreshCategories } = await useFetch<CategoryRow[]>("/api/proxy/catalog/categories", { default: () => [] });
-const { data: kits, error: kitsError, refresh: refreshKits } = await useFetch<KitRow[]>("/api/proxy/catalog/kits", { default: () => [] });
-const { data: equipment } = await useFetch<{ items: { id: string; name: string; sku: string }[] }>("/api/proxy/equipment", { query: { pageSize: 100 } });
-const equipmentOptions = computed(() => (equipment.value?.items ?? []).map(row => ({ value: row.id, label: `${row.name} (${row.sku})` })));
-const category = ref<{ id?: string; name: string; slug: string }>();
-let entryId = 0;
-const emptyEntry = () => ({ key: entryId++, equipmentId: "", quantity: 1 });
-const kit = ref<{ id?: string; name: string; description: string; items: ReturnType<typeof emptyEntry>[] }>();
-const saving = ref(false);
-const fault = ref("");
-
-function editCategory(row?: CategoryRow) {
-  fault.value = "";
-  category.value = row ? { ...row } : { name: "", slug: "" };
-}
-
-function editKit(row?: KitRow) {
-  fault.value = "";
-  kit.value = row ? { ...row, description: row.description ?? "", items: row.items.map(item => ({
-    key: entryId++, equipmentId: item.equipmentId, quantity: item.quantity,
-  })) } : { name: "", description: "", items: [emptyEntry()] };
-}
-
-async function save(kind: "categories" | "kits") {
-  const current = kind === "categories" ? category.value : kit.value;
-  if (!current || saving.value) return;
-  saving.value = true;
-  fault.value = "";
-  try {
-    const data = kind === "categories" && category.value
-      ? { name: category.value.name.trim(), slug: category.value.slug.trim() }
-      : { name: kit.value?.name.trim(), description: kit.value?.description.trim() || null,
-        items: kit.value?.items.map(item => ({ equipmentId: item.equipmentId, quantity: Number(item.quantity) })) };
-    await request(`/api/proxy/catalog/${kind}${current.id ? `/${encodeURIComponent(current.id)}` : ""}`, {
-      method: current.id ? "PATCH" : "POST", body: data,
-    });
-    category.value = undefined;
-    kit.value = undefined;
-    await (kind === "categories" ? refreshCategories() : refreshKits());
-  } catch (cause) {
-    const error = cause as { data?: { message?: string | string[] } };
-    fault.value = Array.isArray(error.data?.message) ? error.data.message.join(" · ") : error.data?.message ?? "บันทึกไม่สำเร็จ";
-  } finally {
-    saving.value = false;
-  }
-}
-
-function availability(row: KitRow) {
-  return Math.min(...row.items.map(item => Math.floor(item.equipment.availableQty / item.quantity)));
-}
-</script>
-
 <template>
   <section class="space-y-6">
     <PageHeader title="หมวดและแพ็กเกจอุปกรณ์">
@@ -128,3 +66,65 @@ function availability(row: KitRow) {
     </UModal>
   </section>
 </template>
+
+<script setup lang="ts">
+interface CategoryRow { id: string; name: string; slug: string }
+interface KitRow { id: string; name: string; description: string | null; items: {
+  equipmentId: string; quantity: number; equipment: { name: string; availableQty: number; dailyRate: string };
+}[] }
+
+useHead({ title: "หมวดและแพ็กเกจอุปกรณ์" });
+const { can } = useCan();
+const request = useRequestFetch();
+const { formatMoney } = useFormat();
+const { data: categories, error: categoriesError, refresh: refreshCategories } = await useFetch<CategoryRow[]>("/api/proxy/catalog/categories", { default: () => [] });
+const { data: kits, error: kitsError, refresh: refreshKits } = await useFetch<KitRow[]>("/api/proxy/catalog/kits", { default: () => [] });
+const { data: equipment } = await useFetch<{ items: { id: string; name: string; sku: string }[] }>("/api/proxy/equipment", { query: { pageSize: 100 } });
+const equipmentOptions = computed(() => (equipment.value?.items ?? []).map(row => ({ value: row.id, label: `${row.name} (${row.sku})` })));
+const category = ref<{ id?: string; name: string; slug: string }>();
+let entryId = 0;
+const emptyEntry = () => ({ key: entryId++, equipmentId: "", quantity: 1 });
+const kit = ref<{ id?: string; name: string; description: string; items: ReturnType<typeof emptyEntry>[] }>();
+const saving = ref(false);
+const fault = ref("");
+
+const editCategory = (row?: CategoryRow) => {
+  fault.value = "";
+  category.value = row ? { ...row } : { name: "", slug: "" };
+};
+
+const editKit = (row?: KitRow) => {
+  fault.value = "";
+  kit.value = row ? { ...row, description: row.description ?? "", items: row.items.map(item => ({
+    key: entryId++, equipmentId: item.equipmentId, quantity: item.quantity,
+  })) } : { name: "", description: "", items: [emptyEntry()] };
+};
+
+const save = async (kind: "categories" | "kits") => {
+  const current = kind === "categories" ? category.value : kit.value;
+  if (!current || saving.value) return;
+  saving.value = true;
+  fault.value = "";
+  try {
+    const data = kind === "categories" && category.value
+      ? { name: category.value.name.trim(), slug: category.value.slug.trim() }
+      : { name: kit.value?.name.trim(), description: kit.value?.description.trim() || null,
+        items: kit.value?.items.map(item => ({ equipmentId: item.equipmentId, quantity: Number(item.quantity) })) };
+    await request(`/api/proxy/catalog/${kind}${current.id ? `/${encodeURIComponent(current.id)}` : ""}`, {
+      method: current.id ? "PATCH" : "POST", body: data,
+    });
+    category.value = undefined;
+    kit.value = undefined;
+    await (kind === "categories" ? refreshCategories() : refreshKits());
+  } catch (cause) {
+    const error = cause as { data?: { message?: string | string[] } };
+    fault.value = Array.isArray(error.data?.message) ? error.data.message.join(" · ") : error.data?.message ?? "บันทึกไม่สำเร็จ";
+  } finally {
+    saving.value = false;
+  }
+};
+
+const availability = (row: KitRow) => {
+  return Math.min(...row.items.map(item => Math.floor(item.equipment.availableQty / item.quantity)));
+};
+</script>

@@ -1,150 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Rental, Warehouse } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatDate, formatDateTime } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-const route = useRoute();
-
-const canWrite = computed(() => can("rentals", "write"));
-const canReadInventory = computed(() => can("inventory", "read"));
-const id = computed(() => String(route.params.id ?? ""));
-
-const {
-  data: rental,
-  pending,
-  error,
-  refresh,
-} = await useFetch<Rental>(() => `/api/proxy/rentals/${id.value}`);
-
-watch(id, () => refresh());
-
-const isReserved = computed(() => rental.value?.status === "RESERVED");
-const isOut = computed(() => rental.value?.status === "OUT");
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-// ── Warehouses (for checkout) ─────────────────────────────────
-// Checkout needs a warehouse; only roles that can read inventory can list
-// them. The API stays the source of truth regardless.
-const { data: warehouseData } = await useFetch<Warehouse[]>(
-  "/api/proxy/inventory/warehouses",
-  { enabled: canReadInventory },
-);
-const warehouseOptions = computed(() =>
-  (warehouseData.value ?? [])
-    .filter((w) => w.isActive)
-    .map((w) => ({ label: `${w.name} (${w.code})`, value: w.id })),
-);
-
-// ── Checkout modal ────────────────────────────────────────────
-const checkoutOpen = ref(false);
-const checkoutForm = reactive({ warehouseId: "", notes: "" });
-const checkoutSchema = z.object({
-  warehouseId: z.string().min(1, t("common.required")),
-});
-const checkoutError = ref("");
-const checkingOut = ref(false);
-
-function openCheckout() {
-  Object.assign(checkoutForm, { warehouseId: "", notes: "" });
-  checkoutError.value = "";
-  checkoutOpen.value = true;
-}
-
-async function onSubmitCheckout() {
-  if (!rental.value) return;
-  checkoutError.value = "";
-  checkingOut.value = true;
-  try {
-    const body: Record<string, unknown> = { warehouseId: checkoutForm.warehouseId };
-    if (checkoutForm.notes.trim()) body.notes = checkoutForm.notes.trim();
-    await api.checkoutRental(rental.value.id, body);
-    toast.add({
-      title: t("rentals.checkoutSaved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    checkoutOpen.value = false;
-    await refresh();
-  } catch (err) {
-    checkoutError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
-  } finally {
-    checkingOut.value = false;
-  }
-}
-
-// ── Return modal ──────────────────────────────────────────────
-const returnOpen = ref(false);
-const returnForm = reactive({ notes: "" });
-const returnSchema = z.object({
-  notes: z.string().optional(),
-});
-const returnError = ref("");
-const returning = ref(false);
-
-function openReturn() {
-  Object.assign(returnForm, { notes: "" });
-  returnError.value = "";
-  returnOpen.value = true;
-}
-
-async function onSubmitReturn() {
-  if (!rental.value) return;
-  returnError.value = "";
-  returning.value = true;
-  try {
-    const body: Record<string, unknown> = {};
-    if (returnForm.notes.trim()) body.notes = returnForm.notes.trim();
-    await api.returnRental(rental.value.id, body);
-    toast.add({
-      title: t("rentals.returnSaved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    returnOpen.value = false;
-    await refresh();
-  } catch (err) {
-    returnError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
-  } finally {
-    returning.value = false;
-  }
-}
-
-// ── Cancel ────────────────────────────────────────────────────
-const cancelOpen = ref(false);
-const cancelling = ref(false);
-const cancelError = ref("");
-
-async function onCancel() {
-  if (!rental.value) return;
-  cancelError.value = "";
-  cancelling.value = true;
-  try {
-    await api.cancelRental(rental.value.id);
-    toast.add({
-      title: t("rentals.cancelled"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    cancelOpen.value = false;
-    await refresh();
-  } catch (err) {
-    cancelError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
-  } finally {
-    cancelling.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader
@@ -346,3 +199,150 @@ async function onCancel() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Rental, Warehouse } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatDate, formatDateTime } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+const route = useRoute();
+
+const canWrite = computed(() => can("rentals", "write"));
+const canReadInventory = computed(() => can("inventory", "read"));
+const id = computed(() => String(route.params.id ?? ""));
+
+const {
+  data: rental,
+  pending,
+  error,
+  refresh,
+} = await useFetch<Rental>(() => `/api/proxy/rentals/${id.value}`);
+
+watch(id, () => refresh());
+
+const isReserved = computed(() => rental.value?.status === "RESERVED");
+const isOut = computed(() => rental.value?.status === "OUT");
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+// ── Warehouses (for checkout) ─────────────────────────────────
+// Checkout needs a warehouse; only roles that can read inventory can list
+// them. The API stays the source of truth regardless.
+const { data: warehouseData } = await useFetch<Warehouse[]>(
+  "/api/proxy/inventory/warehouses",
+  { enabled: canReadInventory },
+);
+const warehouseOptions = computed(() =>
+  (warehouseData.value ?? [])
+    .filter((w) => w.isActive)
+    .map((w) => ({ label: `${w.name} (${w.code})`, value: w.id })),
+);
+
+// ── Checkout modal ────────────────────────────────────────────
+const checkoutOpen = ref(false);
+const checkoutForm = reactive({ warehouseId: "", notes: "" });
+const checkoutSchema = z.object({
+  warehouseId: z.string().min(1, t("common.required")),
+});
+const checkoutError = ref("");
+const checkingOut = ref(false);
+
+const openCheckout = () => {
+  Object.assign(checkoutForm, { warehouseId: "", notes: "" });
+  checkoutError.value = "";
+  checkoutOpen.value = true;
+};
+
+const onSubmitCheckout = async () => {
+  if (!rental.value) return;
+  checkoutError.value = "";
+  checkingOut.value = true;
+  try {
+    const body: Record<string, unknown> = { warehouseId: checkoutForm.warehouseId };
+    if (checkoutForm.notes.trim()) body.notes = checkoutForm.notes.trim();
+    await api.checkoutRental(rental.value.id, body);
+    toast.add({
+      title: t("rentals.checkoutSaved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    checkoutOpen.value = false;
+    await refresh();
+  } catch (err) {
+    checkoutError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
+  } finally {
+    checkingOut.value = false;
+  }
+};
+
+// ── Return modal ──────────────────────────────────────────────
+const returnOpen = ref(false);
+const returnForm = reactive({ notes: "" });
+const returnSchema = z.object({
+  notes: z.string().optional(),
+});
+const returnError = ref("");
+const returning = ref(false);
+
+const openReturn = () => {
+  Object.assign(returnForm, { notes: "" });
+  returnError.value = "";
+  returnOpen.value = true;
+};
+
+const onSubmitReturn = async () => {
+  if (!rental.value) return;
+  returnError.value = "";
+  returning.value = true;
+  try {
+    const body: Record<string, unknown> = {};
+    if (returnForm.notes.trim()) body.notes = returnForm.notes.trim();
+    await api.returnRental(rental.value.id, body);
+    toast.add({
+      title: t("rentals.returnSaved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    returnOpen.value = false;
+    await refresh();
+  } catch (err) {
+    returnError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
+  } finally {
+    returning.value = false;
+  }
+};
+
+// ── Cancel ────────────────────────────────────────────────────
+const cancelOpen = ref(false);
+const cancelling = ref(false);
+const cancelError = ref("");
+
+const onCancel = async () => {
+  if (!rental.value) return;
+  cancelError.value = "";
+  cancelling.value = true;
+  try {
+    await api.cancelRental(rental.value.id);
+    toast.add({
+      title: t("rentals.cancelled"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    cancelOpen.value = false;
+    await refresh();
+  } catch (err) {
+    cancelError.value = `${errorMessage(err)} — ${t("rentals.conflictHint")}`;
+  } finally {
+    cancelling.value = false;
+  }
+};
+</script>

@@ -40,9 +40,9 @@ class ContractAcceptanceDto {
   @Text(160) acceptedBy!: string;
 }
 
-function quotationFields({ items, validUntil, ...fields }: QuotationDto) {
+const quotationFields = ({ items, validUntil, ...fields }: QuotationDto) => {
   return { ...fields, items: prismaJson(items), validUntil: validUntil ? new Date(validUntil) : validUntil };
-}
+};
 
 const quotationTransitions: Readonly<Record<string, readonly string[]>> = {
   DRAFT: ["SENT"], SENT: ["ACCEPTED", "REJECTED", "EXPIRED"],
@@ -52,17 +52,17 @@ const contractTransitions: Readonly<Record<string, readonly string[]>> = {
 };
 const includeProject = { id: true, code: true, name: true } satisfies Prisma.ProjectSelect;
 
-function safeFilename(value: string): string {
+const safeFilename = (value: string): string => {
   return value.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 80) || "document";
-}
+};
 
-function checkDocumentStatus(
+const checkDocumentStatus = (
   current: string, next: string | undefined, transitions: Readonly<Record<string, readonly string[]>>,
-) {
+) => {
   if (next !== undefined && next !== current && !transitions[current]?.includes(next)) {
     throw new ConflictException("Invalid document status transition");
   }
-}
+};
 
 @Controller("rentals/quotations")
 @UseFilters(WorkflowErrors)

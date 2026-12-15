@@ -12,9 +12,9 @@ export const publicUser = {
 } satisfies Prisma.UserSelect;
 export type PublicUser = Pick<User, keyof typeof publicUser>;
 
-function tokenHash(token: string) {
+const tokenHash = (token: string) => {
   return createHash("sha256").update(token).digest("hex");
-}
+};
 
 @Injectable()
 export class AuthService {

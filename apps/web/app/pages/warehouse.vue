@@ -1,32 +1,3 @@
-<script setup lang="ts">
-import type { InventoryStock, Paginated, Rental, Warehouse } from "~/types/api";
-
-useHead({ title: "ปฏิบัติการคลัง" });
-const { can } = useCan();
-const allowed = computed(() => can("inventory"));
-const request = useRequestFetch();
-const warehouseId = ref("__all");
-const filter = ref("AVAILABLE");
-const { data: warehouses, error: warehousesError } = await useAsyncData("operations-warehouses",
-  () => allowed.value ? request<Warehouse[]>("/api/proxy/inventory/warehouses") : Promise.resolve([]), { default: () => [] });
-const { data: stock, error: stockError, status, refresh } = await useAsyncData("operations-warehouse-stock",
-  () => allowed.value ? request<InventoryStock>("/api/proxy/inventory/stock", {
-    query: { warehouseId: warehouseId.value === "__all" ? undefined : warehouseId.value },
-  }) : Promise.resolve({ items: [], totalUnits: 0 }), { default: () => ({ items: [], totalUnits: 0 }), watch: [warehouseId] });
-const { data: rentals, error: rentalsError } = await useAsyncData("operations-warehouse-out",
-  () => allowed.value ? request<Paginated<Rental>>("/api/proxy/rentals", { query: { status: "OUT", pageSize: 100 } })
-    : Promise.resolve({ items: [], page: 1, pageSize: 100, total: 0 }),
-  { default: () => ({ items: [], page: 1, pageSize: 100, total: 0 }) });
-const overdue = computed(() => rentals.value.items.filter(rental => Date.parse(rental.endDate) < Date.now()));
-const warehouseOptions = computed(() => [{ label: "ทุกคลัง", value: "__all" },
-  ...warehouses.value.map(value => ({ label: value.name, value: value.id }))]);
-const stockOptions = [
-  { label: "พร้อมใช้", value: "AVAILABLE" }, { label: "ออกงาน", value: "OUT" },
-  { label: "จองแล้ว", value: "RESERVED" }, { label: "ซ่อมบำรุง", value: "MAINTENANCE" },
-];
-const stockRows = computed(() => stock.value.items.filter(item => (item.byStatus[filter.value] ?? 0) > 0));
-</script>
-
 <template>
   <section class="space-y-4">
     <h1 class="text-xl font-semibold">ปฏิบัติการคลัง</h1>
@@ -70,3 +41,32 @@ const stockRows = computed(() => stock.value.items.filter(item => (item.byStatus
     </template>
   </section>
 </template>
+
+<script setup lang="ts">
+import type { InventoryStock, Paginated, Rental, Warehouse } from "~/types/api";
+
+useHead({ title: "ปฏิบัติการคลัง" });
+const { can } = useCan();
+const allowed = computed(() => can("inventory"));
+const request = useRequestFetch();
+const warehouseId = ref("__all");
+const filter = ref("AVAILABLE");
+const { data: warehouses, error: warehousesError } = await useAsyncData("operations-warehouses",
+  () => allowed.value ? request<Warehouse[]>("/api/proxy/inventory/warehouses") : Promise.resolve([]), { default: () => [] });
+const { data: stock, error: stockError, status, refresh } = await useAsyncData("operations-warehouse-stock",
+  () => allowed.value ? request<InventoryStock>("/api/proxy/inventory/stock", {
+    query: { warehouseId: warehouseId.value === "__all" ? undefined : warehouseId.value },
+  }) : Promise.resolve({ items: [], totalUnits: 0 }), { default: () => ({ items: [], totalUnits: 0 }), watch: [warehouseId] });
+const { data: rentals, error: rentalsError } = await useAsyncData("operations-warehouse-out",
+  () => allowed.value ? request<Paginated<Rental>>("/api/proxy/rentals", { query: { status: "OUT", pageSize: 100 } })
+    : Promise.resolve({ items: [], page: 1, pageSize: 100, total: 0 }),
+  { default: () => ({ items: [], page: 1, pageSize: 100, total: 0 }) });
+const overdue = computed(() => rentals.value.items.filter(rental => Date.parse(rental.endDate) < Date.now()));
+const warehouseOptions = computed(() => [{ label: "ทุกคลัง", value: "__all" },
+  ...warehouses.value.map(value => ({ label: value.name, value: value.id }))]);
+const stockOptions = [
+  { label: "พร้อมใช้", value: "AVAILABLE" }, { label: "ออกงาน", value: "OUT" },
+  { label: "จองแล้ว", value: "RESERVED" }, { label: "ซ่อมบำรุง", value: "MAINTENANCE" },
+];
+const stockRows = computed(() => stock.value.items.filter(item => (item.byStatus[filter.value] ?? 0) > 0));
+</script>

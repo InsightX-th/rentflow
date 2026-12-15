@@ -1,7 +1,3 @@
-<script setup lang="ts">
-const { locale, setLocale, t } = useI18n();
-</script>
-
 <template>
   <UButton
     variant="ghost"
@@ -14,3 +10,7 @@ const { locale, setLocale, t } = useI18n();
     {{ locale === "th" ? "EN" : "ไทย" }}
   </UButton>
 </template>
+
+<script setup lang="ts">
+const { locale, setLocale, t } = useI18n();
+</script>

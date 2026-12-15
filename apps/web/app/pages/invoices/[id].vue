@@ -1,125 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { InvoiceDetail } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatDate, formatDateTime } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-const route = useRoute();
-
-const canWrite = computed(() => can("invoices", "write"));
-const id = computed(() => String(route.params.id ?? ""));
-
-const {
-  data: invoice,
-  pending,
-  error,
-  refresh,
-} = await useFetch<InvoiceDetail>(() => `/api/proxy/invoices/${id.value}`);
-
-watch(id, () => refresh());
-
-const outstanding = computed(() => {
-  if (!invoice.value) return 0;
-  return Number(invoice.value.total) - Number(invoice.value.paid);
-});
-
-const canAcceptPayment = computed(() =>
-  invoice.value ? ["SENT", "PARTIAL", "OVERDUE"].includes(invoice.value.status) : false,
-);
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-// ── Send (DRAFT → SENT) ──────────────────────────────────────
-const sending = ref(false);
-
-async function sendInvoice() {
-  if (!invoice.value) return;
-  sending.value = true;
-  try {
-    await api.updateInvoice(invoice.value.id, { status: "SENT" });
-    toast.add({ title: t("invoices.saved"), color: "success", icon: "solar:check-circle-linear" });
-    await refresh();
-  } catch (err) {
-    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
-  } finally {
-    sending.value = false;
-  }
-}
-
-// ── Payment modal ────────────────────────────────────────────
-const payOpen = ref(false);
-const payForm = reactive({
-  amount: "",
-  method: "TRANSFER",
-  reference: "",
-  paidAt: "",
-  notes: "",
-});
-
-const methodOptions = ["TRANSFER", "CASH", "CARD", "QR"].map((m) => ({
-  label: t(`invoices.${m}`),
-  value: m,
-}));
-
-const paySchema = z.object({
-  amount: z.string().min(1, t("common.required")),
-});
-
-function openPay() {
-  Object.assign(payForm, {
-    amount: outstanding.value > 0 ? String(outstanding.value) : "",
-    method: "TRANSFER",
-    reference: "",
-    paidAt: new Date().toISOString().slice(0, 10),
-    notes: "",
-  });
-  payError.value = "";
-  payOpen.value = true;
-}
-
-const savingPay = ref(false);
-const payError = ref("");
-
-async function onSubmitPay() {
-  if (!invoice.value) return;
-  payError.value = "";
-  const amount = Number(payForm.amount);
-  if (!Number.isFinite(amount) || amount <= 0) {
-    payError.value = t("common.required");
-    return;
-  }
-  if (amount > outstanding.value) {
-    payError.value = t("invoices.overpay");
-    return;
-  }
-  savingPay.value = true;
-  try {
-    const body: Record<string, unknown> = { amount };
-    if (payForm.method) body.method = payForm.method;
-    if (payForm.reference.trim()) body.reference = payForm.reference.trim();
-    if (payForm.paidAt) body.paidAt = payForm.paidAt;
-    if (payForm.notes.trim()) body.notes = payForm.notes.trim();
-
-    await api.addPayment(invoice.value.id, body);
-    toast.add({ title: t("invoices.paymentSaved"), color: "success", icon: "solar:check-circle-linear" });
-    payOpen.value = false;
-    await refresh();
-  } catch (err) {
-    payError.value = errorMessage(err);
-  } finally {
-    savingPay.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="invoice?.number || t('common.loading')" :subtitle="invoice?.customer?.name">
@@ -287,3 +165,125 @@ async function onSubmitPay() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { InvoiceDetail } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate, formatDateTime } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+const route = useRoute();
+
+const canWrite = computed(() => can("invoices", "write"));
+const id = computed(() => String(route.params.id ?? ""));
+
+const {
+  data: invoice,
+  pending,
+  error,
+  refresh,
+} = await useFetch<InvoiceDetail>(() => `/api/proxy/invoices/${id.value}`);
+
+watch(id, () => refresh());
+
+const outstanding = computed(() => {
+  if (!invoice.value) return 0;
+  return Number(invoice.value.total) - Number(invoice.value.paid);
+});
+
+const canAcceptPayment = computed(() =>
+  invoice.value ? ["SENT", "PARTIAL", "OVERDUE"].includes(invoice.value.status) : false,
+);
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+// ── Send (DRAFT → SENT) ──────────────────────────────────────
+const sending = ref(false);
+
+const sendInvoice = async () => {
+  if (!invoice.value) return;
+  sending.value = true;
+  try {
+    await api.updateInvoice(invoice.value.id, { status: "SENT" });
+    toast.add({ title: t("invoices.saved"), color: "success", icon: "solar:check-circle-linear" });
+    await refresh();
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    sending.value = false;
+  }
+};
+
+// ── Payment modal ────────────────────────────────────────────
+const payOpen = ref(false);
+const payForm = reactive({
+  amount: "",
+  method: "TRANSFER",
+  reference: "",
+  paidAt: "",
+  notes: "",
+});
+
+const methodOptions = ["TRANSFER", "CASH", "CARD", "QR"].map((m) => ({
+  label: t(`invoices.${m}`),
+  value: m,
+}));
+
+const paySchema = z.object({
+  amount: z.string().min(1, t("common.required")),
+});
+
+const openPay = () => {
+  Object.assign(payForm, {
+    amount: outstanding.value > 0 ? String(outstanding.value) : "",
+    method: "TRANSFER",
+    reference: "",
+    paidAt: new Date().toISOString().slice(0, 10),
+    notes: "",
+  });
+  payError.value = "";
+  payOpen.value = true;
+};
+
+const savingPay = ref(false);
+const payError = ref("");
+
+const onSubmitPay = async () => {
+  if (!invoice.value) return;
+  payError.value = "";
+  const amount = Number(payForm.amount);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    payError.value = t("common.required");
+    return;
+  }
+  if (amount > outstanding.value) {
+    payError.value = t("invoices.overpay");
+    return;
+  }
+  savingPay.value = true;
+  try {
+    const body: Record<string, unknown> = { amount };
+    if (payForm.method) body.method = payForm.method;
+    if (payForm.reference.trim()) body.reference = payForm.reference.trim();
+    if (payForm.paidAt) body.paidAt = payForm.paidAt;
+    if (payForm.notes.trim()) body.notes = payForm.notes.trim();
+
+    await api.addPayment(invoice.value.id, body);
+    toast.add({ title: t("invoices.paymentSaved"), color: "success", icon: "solar:check-circle-linear" });
+    payOpen.value = false;
+    await refresh();
+  } catch (err) {
+    payError.value = errorMessage(err);
+  } finally {
+    savingPay.value = false;
+  }
+};
+</script>

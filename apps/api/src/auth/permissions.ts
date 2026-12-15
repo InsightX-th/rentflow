@@ -1,9 +1,9 @@
 export const roles = ["OWNER", "PROJECT_MANAGER", "SALES", "WAREHOUSE", "TECHNICIAN", "FINANCE", "CREW"] as const;
 export type Role = (typeof roles)[number];
 
-export function isRole(role: string): role is Role {
+export const isRole = (role: string): role is Role => {
   return roles.some((allowed) => allowed === role);
-}
+};
 
 interface ResourcePermissions {
   read: readonly Role[];
@@ -38,11 +38,11 @@ const permissions: Readonly<Record<string, ResourcePermissions>> = {
   subrentals: { read: [...warehouseStaff, "SALES", "FINANCE"], write: warehouseStaff },
 };
 
-export function isReadMethod(method: string) {
+export const isReadMethod = (method: string) => {
   return method === "GET" || method === "HEAD" || method === "OPTIONS";
-}
+};
 
-export function canAccess(role: Role, pathname: string, method: string) {
+export const canAccess = (role: Role, pathname: string, method: string) => {
   const [, prefix, resource, action] = pathname.split("/");
   if (prefix !== "api" || !resource) return false;
   if (resource === "auth") return action === "me" || action === "logout";
@@ -50,4 +50,4 @@ export function canAccess(role: Role, pathname: string, method: string) {
   if (resource === "dashboard" && action === "revenue-trend") return role === "FINANCE" || role === "PROJECT_MANAGER";
   const rules = Object.hasOwn(permissions, resource) ? permissions[resource] : undefined;
   return rules?.[isReadMethod(method) ? "read" : "write"].includes(role) ?? false;
-}
+};

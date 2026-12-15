@@ -22,31 +22,31 @@ const transitions: Readonly<Record<string, readonly string[]>> = {
   OVERDUE: ["SENT", "CANCELLED"],
 };
 
-function invoiceFields({ items, project, customer, projectId, customerId, subtotal, vat, total, issueDate, dueDate, ...fields }: InvoiceDto) {
+const invoiceFields = ({ items, project, customer, projectId, customerId, subtotal, vat, total, issueDate, dueDate, ...fields }: InvoiceDto) => {
   return {
     ...fields, subtotal, vat, total, issueDate, dueDate,
     projectId: referenceId(projectId, project, "projectId"),
     customerId: referenceId(customerId, customer, "customerId") ?? undefined,
     items: prismaJson(items),
   };
-}
+};
 
-function invoiceTotal(subtotal: Prisma.Decimal.Value, vat: Prisma.Decimal.Value, expected?: number | string) {
+const invoiceTotal = (subtotal: Prisma.Decimal.Value, vat: Prisma.Decimal.Value, expected?: number | string) => {
   const total = new Prisma.Decimal(subtotal).add(vat);
   if (total.greaterThan("9999999999.99") || (expected !== undefined && !total.equals(expected))) {
     throw new BadRequestException("Total must equal subtotal plus VAT and fit the invoice amount");
   }
   return total;
-}
+};
 
-function invoiceDates(issueDate: string | Date, dueDate: string | Date) {
+const invoiceDates = (issueDate: string | Date, dueDate: string | Date) => {
   const issue = new Date(issueDate);
   const due = new Date(dueDate);
   const issueDay = issue.toISOString().slice(0, 10);
   const dueDay = due.toISOString().slice(0, 10);
   if (dueDay < issueDay) throw new BadRequestException("dueDate must be on or after issueDate");
   return { issueDate: issue, dueDate: due };
-}
+};
 
 @Controller("invoices")
 @UseFilters(WorkflowErrors)

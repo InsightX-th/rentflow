@@ -44,7 +44,7 @@ const customers = [
   { name: "รีสอร์ต ลากูน หัวหิน", type: "COMPANY", province: "ประจวบคีรีขันธ์" },
 ];
 
-async function main() {
+const main = async () => {
   const email = process.env.RENTFLOW_OWNER_EMAIL?.trim().toLowerCase();
   const password = process.env.RENTFLOW_OWNER_PASSWORD;
   if (!email || !password || Buffer.byteLength(password) < 12 || Buffer.byteLength(password) > 72) {
@@ -147,7 +147,7 @@ async function main() {
   console.log(`✓ ${customers.length} customers`);
 
   console.log("Seed complete!");
-}
+};
 
 main()
   .catch((e) => {

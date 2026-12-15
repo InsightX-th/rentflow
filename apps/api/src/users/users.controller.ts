@@ -59,10 +59,10 @@ class UpdateUserDto {
   phone?: string;
 }
 
-function hashPassword(password: string) {
+const hashPassword = (password: string) => {
   if (Buffer.byteLength(password, "utf8") > 72) throw new BadRequestException("รหัสผ่านยาวเกินกำหนด");
   return bcrypt.hash(password, 12);
-}
+};
 
 @Controller("users")
 export class UsersController {

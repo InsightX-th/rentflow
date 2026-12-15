@@ -4,21 +4,21 @@ import type { H3Event } from "h3";
 export const SESSION_COOKIE = "rentflow_session";
 
 /** Base URL of the NestJS API (server-side only, from runtimeConfig). */
-export function getApiBase(): string {
+export const getApiBase = (): string => {
   const config = useRuntimeConfig();
   return String(config.apiBase || "http://127.0.0.1:4300/api").replace(/\/+$/, "");
-}
+};
 
 /** Read the session token from the incoming request cookie. */
-export function getSessionToken(event: H3Event): string | undefined {
+export const getSessionToken = (event: H3Event): string | undefined => {
   return getCookie(event, SESSION_COOKIE) || undefined;
-}
+};
 
 /** Build an absolute API URL, appending non-empty query params. */
-export function buildApiUrl(
+export const buildApiUrl = (
   path: string,
   query?: Record<string, unknown>,
-): string {
+): string => {
   const cleanPath = path.replace(/^\/+/, "");
   const base = new URL(`${getApiBase()}/`);
   const url = new URL(`${base.href}${cleanPath}`);
@@ -33,27 +33,27 @@ export function buildApiUrl(
     }
   }
   return url.toString();
-}
+};
 
 /** Headers that present the session cookie to the API. */
-export function sessionHeaders(token: string | undefined): Record<string, string> {
+export const sessionHeaders = (token: string | undefined): Record<string, string> => {
   return token ? { cookie: `${SESSION_COOKIE}=${token}` } : {};
-}
+};
 
-export function mutationHeaders(event: H3Event): Record<string, string> {
+export const mutationHeaders = (event: H3Event): Record<string, string> => {
   const origin = getRequestHeader(event, "origin");
   return origin ? { origin } : {};
-}
+};
 
 /**
  * Forward a request to the NestJS API, preserving method, query, body and the
  * session cookie. Returns the API status code and parsed body.
  */
-export async function proxyApi(
+export const proxyApi = async (
   event: H3Event,
   path: string,
   method?: string,
-): Promise<{ status: number; data: unknown }> {
+): Promise<{ status: number; data: unknown }> => {
   const m = (method ?? getMethod(event)).toUpperCase();
   const token = getSessionToken(event);
   const url = buildApiUrl(path, getQuery(event) as Record<string, unknown>);
@@ -89,27 +89,27 @@ export async function proxyApi(
       },
     };
   }
-}
+};
 
 /** Copy Set-Cookie headers from an API response onto the Nuxt response. */
-export function forwardSetCookies(event: H3Event, headers: Headers): void {
+export const forwardSetCookies = (event: H3Event, headers: Headers): void => {
   const getSetCookie = (headers as Headers & { getSetCookie?: () => string[] })
     .getSetCookie;
   const cookies = typeof getSetCookie === "function" ? getSetCookie.call(headers) : [];
   for (const cookie of cookies) {
     appendHeader(event, "set-cookie", cookie);
   }
-}
+};
 
 /**
  * Forward a GET request to the NestJS API and return the raw response bytes
  * (used for binary payloads such as PDFs), plus the upstream content type and
  * disposition headers so the caller can pass them through unchanged.
  */
-export async function proxyBinary(
+export const proxyBinary = async (
   event: H3Event,
   path: string,
-): Promise<{ status: number; data: Uint8Array; contentType: string; disposition: string | null }> {
+): Promise<{ status: number; data: Uint8Array; contentType: string; disposition: string | null }> => {
   const token = getSessionToken(event);
   const url = buildApiUrl(path, getQuery(event) as Record<string, unknown>);
   try {
@@ -133,4 +133,4 @@ export async function proxyBinary(
       disposition: null,
     };
   }
-}
+};

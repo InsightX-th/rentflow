@@ -1,161 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Customer, Paginated } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const api = useApi();
-const toast = useToast();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("customers", "write"));
-
-const page = ref(1);
-const customerType = ref("ALL");
-const groupFilter = ref("");
-const receives = ref("ALL");
-watch([customerType, groupFilter, receives], () => { page.value = 1; });
-const route = useRoute();
-const searchInput = ref(typeof route.query.q === "string" ? route.query.q : "");
-watch(() => route.query.q, value => { searchInput.value = typeof value === "string" ? value : ""; });
-const search = ref(searchInput.value);
-
-let searchTimer: ReturnType<typeof setTimeout> | undefined;
-watch(searchInput, (value) => {
-  clearTimeout(searchTimer);
-  searchTimer = setTimeout(() => {
-    search.value = value.trim();
-    page.value = 1;
-  }, 300);
-});
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  search: search.value || undefined,
-  type: customerType.value === "ALL" ? undefined : customerType.value,
-  group: groupFilter.value.trim() || undefined,
-  receivables: receives.value === "ALL" ? undefined : receives.value,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Customer>>(
-  "/api/proxy/customers",
-  { query },
-);
-
-// ── Create / edit modal ──────────────────────────────────────
-const modalOpen = ref(false);
-const editingId = ref<string | null>(null);
-
-const emptyForm = () => ({
-  name: "",
-  type: "COMPANY",
-  taxId: "",
-  contact: "",
-  email: "",
-  phone: "",
-  address: "",
-  province: "",
-  group: "",
-  notes: "",
-});
-const form = reactive(emptyForm());
-
-const schema = z.object({
-  name: z.string().min(1, t("common.required")),
-});
-
-const typeOptions = [
-  { label: t("customers.COMPANY"), value: "COMPANY" },
-  { label: t("customers.PERSON"), value: "PERSON" },
-];
-
-function openCreate() {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-function openEdit(item: Customer) {
-  editingId.value = item.id;
-  Object.assign(form, {
-    name: item.name,
-    type: item.type,
-    taxId: item.taxId ?? "",
-    contact: item.contact ?? "",
-    email: item.email ?? "",
-    phone: item.phone ?? "",
-    address: item.address ?? "",
-    province: item.province ?? "",
-    group: item.group ?? "",
-    notes: item.notes ?? "",
-  });
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-const saving = ref(false);
-const formError = ref("");
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-async function onSubmit() {
-  formError.value = "";
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      name: form.name.trim(),
-      type: form.type,
-    };
-    body.taxId = form.taxId.trim() || null;
-    body.contact = form.contact.trim() || null;
-    body.email = form.email.trim() || null;
-    body.phone = form.phone.trim() || null;
-    body.address = form.address.trim() || null;
-    body.province = form.province.trim() || null;
-    body.group = form.group.trim() || null;
-    body.notes = form.notes.trim() || null;
-
-    if (editingId.value) {
-      await api.updateCustomer(editingId.value, body);
-    } else {
-      await api.createCustomer(body);
-    }
-    toast.add({ title: t("customers.saved"), color: "success", icon: "solar:check-circle-linear" });
-    modalOpen.value = false;
-    await refresh();
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// ── Delete ───────────────────────────────────────────────────
-const deleteTarget = ref<Customer | null>(null);
-const deleting = ref(false);
-
-async function onDelete() {
-  if (!deleteTarget.value) return;
-  deleting.value = true;
-  try {
-    await api.deleteCustomer(deleteTarget.value.id);
-    toast.add({ title: t("customers.deleted"), color: "success", icon: "solar:check-circle-linear" });
-    deleteTarget.value = null;
-    await refresh();
-  } catch (err) {
-    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
-  } finally {
-    deleting.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('customers.title')" :subtitle="t('customers.subtitle')">
@@ -324,3 +166,161 @@ async function onDelete() {
     />
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Customer, Paginated } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const api = useApi();
+const toast = useToast();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("customers", "write"));
+
+const page = ref(1);
+const customerType = ref("ALL");
+const groupFilter = ref("");
+const receives = ref("ALL");
+watch([customerType, groupFilter, receives], () => { page.value = 1; });
+const route = useRoute();
+const searchInput = ref(typeof route.query.q === "string" ? route.query.q : "");
+watch(() => route.query.q, value => { searchInput.value = typeof value === "string" ? value : ""; });
+const search = ref(searchInput.value);
+
+let searchTimer: ReturnType<typeof setTimeout> | undefined;
+watch(searchInput, (value) => {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => {
+    search.value = value.trim();
+    page.value = 1;
+  }, 300);
+});
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  search: search.value || undefined,
+  type: customerType.value === "ALL" ? undefined : customerType.value,
+  group: groupFilter.value.trim() || undefined,
+  receivables: receives.value === "ALL" ? undefined : receives.value,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Customer>>(
+  "/api/proxy/customers",
+  { query },
+);
+
+// ── Create / edit modal ──────────────────────────────────────
+const modalOpen = ref(false);
+const editingId = ref<string | null>(null);
+
+const emptyForm = () => ({
+  name: "",
+  type: "COMPANY",
+  taxId: "",
+  contact: "",
+  email: "",
+  phone: "",
+  address: "",
+  province: "",
+  group: "",
+  notes: "",
+});
+const form = reactive(emptyForm());
+
+const schema = z.object({
+  name: z.string().min(1, t("common.required")),
+});
+
+const typeOptions = [
+  { label: t("customers.COMPANY"), value: "COMPANY" },
+  { label: t("customers.PERSON"), value: "PERSON" },
+];
+
+const openCreate = () => {
+  editingId.value = null;
+  Object.assign(form, emptyForm());
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const openEdit = (item: Customer) => {
+  editingId.value = item.id;
+  Object.assign(form, {
+    name: item.name,
+    type: item.type,
+    taxId: item.taxId ?? "",
+    contact: item.contact ?? "",
+    email: item.email ?? "",
+    phone: item.phone ?? "",
+    address: item.address ?? "",
+    province: item.province ?? "",
+    group: item.group ?? "",
+    notes: item.notes ?? "",
+  });
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const saving = ref(false);
+const formError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const onSubmit = async () => {
+  formError.value = "";
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      name: form.name.trim(),
+      type: form.type,
+    };
+    body.taxId = form.taxId.trim() || null;
+    body.contact = form.contact.trim() || null;
+    body.email = form.email.trim() || null;
+    body.phone = form.phone.trim() || null;
+    body.address = form.address.trim() || null;
+    body.province = form.province.trim() || null;
+    body.group = form.group.trim() || null;
+    body.notes = form.notes.trim() || null;
+
+    if (editingId.value) {
+      await api.updateCustomer(editingId.value, body);
+    } else {
+      await api.createCustomer(body);
+    }
+    toast.add({ title: t("customers.saved"), color: "success", icon: "solar:check-circle-linear" });
+    modalOpen.value = false;
+    await refresh();
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ── Delete ───────────────────────────────────────────────────
+const deleteTarget = ref<Customer | null>(null);
+const deleting = ref(false);
+
+const onDelete = async () => {
+  if (!deleteTarget.value) return;
+  deleting.value = true;
+  try {
+    await api.deleteCustomer(deleteTarget.value.id);
+    toast.add({ title: t("customers.deleted"), color: "success", icon: "solar:check-circle-linear" });
+    deleteTarget.value = null;
+    await refresh();
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    deleting.value = false;
+  }
+};
+</script>

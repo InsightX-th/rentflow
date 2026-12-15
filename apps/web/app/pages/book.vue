@@ -1,36 +1,3 @@
-<script setup lang="ts">
-definePageMeta({ layout: "auth" });
-useHead({ title: "ส่งคำขอเช่าอุปกรณ์" });
-const form = reactive({ name: "", email: "", phone: "", description: "", startDate: "", endDate: "" });
-const busy = ref(false);
-const received = ref(false);
-const fault = ref("");
-
-async function submit() {
-  if (busy.value) return;
-  busy.value = true;
-  fault.value = "";
-  try {
-    const start = new Date(form.startDate);
-    const end = new Date(form.endDate);
-    if (!(start < end)) {
-      fault.value = "วันสิ้นสุดต้องอยู่หลังวันเริ่ม";
-      return;
-    }
-    const response = await $fetch<{ received: boolean }>("/api/proxy/booking-requests/submit", {
-      method: "POST",
-      body: { ...form, phone: form.phone.trim() || null, startDate: start.toISOString(), endDate: end.toISOString() },
-    });
-    received.value = response.received;
-  } catch (cause) {
-    const error = cause as { data?: { message?: unknown } };
-    fault.value = typeof error.data?.message === "string" ? error.data.message : "ส่งคำขอไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่";
-  } finally {
-    busy.value = false;
-  }
-}
-</script>
-
 <template>
   <UCard class="w-full max-w-xl">
     <template #header>
@@ -54,3 +21,36 @@ async function submit() {
     </form>
   </UCard>
 </template>
+
+<script setup lang="ts">
+definePageMeta({ layout: "auth" });
+useHead({ title: "ส่งคำขอเช่าอุปกรณ์" });
+const form = reactive({ name: "", email: "", phone: "", description: "", startDate: "", endDate: "" });
+const busy = ref(false);
+const received = ref(false);
+const fault = ref("");
+
+const submit = async () => {
+  if (busy.value) return;
+  busy.value = true;
+  fault.value = "";
+  try {
+    const start = new Date(form.startDate);
+    const end = new Date(form.endDate);
+    if (!(start < end)) {
+      fault.value = "วันสิ้นสุดต้องอยู่หลังวันเริ่ม";
+      return;
+    }
+    const response = await $fetch<{ received: boolean }>("/api/proxy/booking-requests/submit", {
+      method: "POST",
+      body: { ...form, phone: form.phone.trim() || null, startDate: start.toISOString(), endDate: end.toISOString() },
+    });
+    received.value = response.received;
+  } catch (cause) {
+    const error = cause as { data?: { message?: unknown } };
+    fault.value = typeof error.data?.message === "string" ? error.data.message : "ส่งคำขอไม่สำเร็จ กรุณาตรวจข้อมูลแล้วลองใหม่";
+  } finally {
+    busy.value = false;
+  }
+};
+</script>

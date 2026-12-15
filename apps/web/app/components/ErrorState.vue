@@ -1,13 +1,3 @@
-<script setup lang="ts">
-defineProps<{
-  message?: string;
-}>();
-
-const emit = defineEmits<{ retry: [] }>();
-
-const { t } = useI18n();
-</script>
-
 <template>
   <div
     class="flex flex-col items-center justify-center rounded-2xl border border-error/30 bg-error-50 px-6 py-12 text-center dark:bg-error-950/20"
@@ -28,3 +18,13 @@ const { t } = useI18n();
     </UButton>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{
+  message?: string;
+}>();
+
+const emit = defineEmits<{ retry: [] }>();
+
+const { t } = useI18n();
+</script>

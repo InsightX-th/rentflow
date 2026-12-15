@@ -1,26 +1,3 @@
-<script setup lang="ts">
-import { visibleNavigation } from "~/config/navigation";
-
-const { user } = useAuth();
-const { t } = useI18n();
-const route = useRoute();
-
-const navSections = computed(() => visibleNavigation(user.value?.role));
-
-const mobileOpen = ref(false);
-
-watch(
-  () => route.fullPath,
-  () => {
-    mobileOpen.value = false;
-  },
-);
-
-function isActive(to: string) {
-  return route.path === to || route.path.startsWith(to + "/");
-}
-</script>
-
 <template>
   <div class="flex h-screen overflow-hidden bg-default">
     <!-- ── Sidebar (desktop) ─────────────────────────────── -->
@@ -166,6 +143,29 @@ function isActive(to: string) {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+import { visibleNavigation } from "~/config/navigation";
+
+const { user } = useAuth();
+const { t } = useI18n();
+const route = useRoute();
+
+const navSections = computed(() => visibleNavigation(user.value?.role));
+
+const mobileOpen = ref(false);
+
+watch(
+  () => route.fullPath,
+  () => {
+    mobileOpen.value = false;
+  },
+);
+
+const isActive = (to: string) => {
+  return route.path === to || route.path.startsWith(to + "/");
+};
+</script>
 
 <style scoped>
 .fade-enter-active,

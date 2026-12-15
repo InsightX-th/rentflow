@@ -1,21 +1,3 @@
-<script setup lang="ts">
-const props = defineProps<{
-  open: boolean;
-  title: string;
-  message?: string;
-  loading?: boolean;
-}>();
-
-const emit = defineEmits<{ confirm: []; cancel: [] }>();
-
-const { t } = useI18n();
-
-function onCancel() {
-  if (props.loading) return;
-  emit("cancel");
-}
-</script>
-
 <template>
   <UModal :open="open" :title="title" @update:open="(v) => !v && onCancel()">
     <template #body>
@@ -33,3 +15,21 @@ function onCancel() {
     </template>
   </UModal>
 </template>
+
+<script setup lang="ts">
+const props = defineProps<{
+  open: boolean;
+  title: string;
+  message?: string;
+  loading?: boolean;
+}>();
+
+const emit = defineEmits<{ confirm: []; cancel: [] }>();
+
+const { t } = useI18n();
+
+const onCancel = () => {
+  if (props.loading) return;
+  emit("cancel");
+};
+</script>

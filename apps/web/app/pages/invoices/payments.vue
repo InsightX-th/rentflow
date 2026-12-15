@@ -1,27 +1,3 @@
-<script setup lang="ts">
-import type { Paginated } from "~/types/api";
-
-interface Payment {
-  id: string; paidAt: string; amount: string; method: string; reference: string | null;
-  invoice: { id: string; number: string; customer: { name: string } };
-}
-useHead({ title: "รายการรับชำระ" });
-const { can } = useCan();
-const { formatDate, formatMoney } = useFormat();
-const request = useRequestFetch();
-const page = ref(1);
-const method = ref("ALL");
-const methods = [
-  { label: "ทุกช่องทาง", value: "ALL" }, { label: "โอนเงิน", value: "TRANSFER" }, { label: "เงินสด", value: "CASH" },
-  { label: "บัตร", value: "CARD" }, { label: "QR", value: "QR" },
-];
-const filters = computed(() => ({ method: method.value === "ALL" ? undefined : method.value }));
-const { data, status, error, refresh } = await useAsyncData("all-payments", () =>
-  can("invoices") ? request<Paginated<Payment>>("/api/proxy/invoices/payments", { query: { ...filters.value, page: page.value } })
-    : Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 }),
-  { default: () => ({ items: [], total: 0, page: 1, pageSize: 20 }), watch: [page, filters] });
-</script>
-
 <template>
   <section class="space-y-4">
     <PageHeader title="รายการรับชำระ">
@@ -51,3 +27,27 @@ const { data, status, error, refresh } = await useAsyncData("all-payments", () =
     </template>
   </section>
 </template>
+
+<script setup lang="ts">
+import type { Paginated } from "~/types/api";
+
+interface Payment {
+  id: string; paidAt: string; amount: string; method: string; reference: string | null;
+  invoice: { id: string; number: string; customer: { name: string } };
+}
+useHead({ title: "รายการรับชำระ" });
+const { can } = useCan();
+const { formatDate, formatMoney } = useFormat();
+const request = useRequestFetch();
+const page = ref(1);
+const method = ref("ALL");
+const methods = [
+  { label: "ทุกช่องทาง", value: "ALL" }, { label: "โอนเงิน", value: "TRANSFER" }, { label: "เงินสด", value: "CASH" },
+  { label: "บัตร", value: "CARD" }, { label: "QR", value: "QR" },
+];
+const filters = computed(() => ({ method: method.value === "ALL" ? undefined : method.value }));
+const { data, status, error, refresh } = await useAsyncData("all-payments", () =>
+  can("invoices") ? request<Paginated<Payment>>("/api/proxy/invoices/payments", { query: { ...filters.value, page: page.value } })
+    : Promise.resolve({ items: [], total: 0, page: 1, pageSize: 20 }),
+  { default: () => ({ items: [], total: 0, page: 1, pageSize: 20 }), watch: [page, filters] });
+</script>

@@ -1,213 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Role, User } from "~/types/api";
-import { allRoles, permissionMatrix } from "~/config/permissions";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { user } = useAuth();
-const api = useApi();
-const toast = useToast();
-
-/** User management is OWNER-only in the API permission matrix. */
-const allowed = computed(() => can("users"));
-
-const { data: users, pending, error, refresh } =
-  await useFetch<User[]>("/api/proxy/users");
-
-// ── User list filter ────────────────────────────────────────────
-const search = ref("");
-
-const filteredUsers = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  const items = users.value ?? [];
-  if (!q) return items;
-  return items.filter(
-    (u) =>
-      u.name.toLowerCase().includes(q) ||
-      u.email.toLowerCase().includes(q) ||
-      (u.phone ?? "").toLowerCase().includes(q) ||
-      t(`roles.${u.role}`).toLowerCase().includes(q),
-  );
-});
-
-const roleOptions = computed(() =>
-  allRoles.map((role): { label: string; value: string } => ({
-    label: t(`roles.${role}`),
-    value: role,
-  })),
-);
-
-type BadgeColor = "neutral" | "info" | "primary" | "success" | "warning" | "error";
-
-const roleColor: Record<string, BadgeColor> = {
-  OWNER: "error",
-  PROJECT_MANAGER: "primary",
-  SALES: "info",
-  WAREHOUSE: "warning",
-  TECHNICIAN: "info",
-  FINANCE: "success",
-  CREW: "neutral",
-};
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-// ── Create / edit modal ─────────────────────────────────────────
-const modalOpen = ref(false);
-const editingId = ref<string | null>(null);
-const saving = ref(false);
-const formError = ref("");
-
-const form = reactive({
-  email: "",
-  name: "",
-  role: "",
-  password: "",
-  phone: "",
-  isActive: true,
-});
-
-const isSelf = computed(
-  () => editingId.value !== null && editingId.value === user.value?.id,
-);
-
-const createSchema = z.object({
-  email: z.string().min(1, t("common.required")).email(),
-  name: z.string().min(1, t("common.required")),
-  role: z.string().min(1, t("common.required")),
-  password: z.string().min(12, t("settings.passwordTooShort")),
-});
-
-const editSchema = z.object({
-  name: z.string().min(1, t("common.required")),
-  role: z.string().min(1, t("common.required")),
-  password: z
-    .union([z.literal(""), z.string().min(12, t("settings.passwordTooShort"))])
-    .optional(),
-});
-
-const activeSchema = computed(() =>
-  editingId.value ? editSchema : createSchema,
-);
-
-function openCreate() {
-  editingId.value = null;
-  Object.assign(form, {
-    email: "",
-    name: "",
-    role: "",
-    password: "",
-    phone: "",
-    isActive: true,
-  });
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-function openEdit(u: User) {
-  editingId.value = u.id;
-  Object.assign(form, {
-    email: u.email,
-    name: u.name,
-    role: u.role,
-    password: "",
-    phone: u.phone ?? "",
-    isActive: u.isActive,
-  });
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-async function onSubmit() {
-  formError.value = "";
-  saving.value = true;
-  try {
-    if (editingId.value) {
-      const body: Record<string, unknown> = {
-        name: form.name.trim(),
-      };
-      // The API rejects role changes / deactivation on your own account,
-      // so only send them for other users.
-      if (!isSelf.value) {
-        body.role = form.role;
-        body.isActive = form.isActive;
-      }
-      if (form.phone.trim()) body.phone = form.phone.trim();
-      if (form.password) body.password = form.password;
-      await api.updateUser(editingId.value, body);
-      toast.add({
-        title: t("settings.userSaved"),
-        color: "success",
-        icon: "solar:check-circle-linear",
-      });
-    } else {
-      const body: Record<string, unknown> = {
-        email: form.email.trim(),
-        name: form.name.trim(),
-        role: form.role,
-        password: form.password,
-      };
-      if (form.phone.trim()) body.phone = form.phone.trim();
-      await api.createUser(body);
-      toast.add({
-        title: t("settings.userCreated"),
-        color: "success",
-        icon: "solar:check-circle-linear",
-      });
-    }
-    modalOpen.value = false;
-    await refresh();
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-
-// ── Activate / deactivate ───────────────────────────────────────
-const togglingId = ref<string | null>(null);
-
-async function toggleActive(u: User) {
-  if (u.id === user.value?.id) {
-    toast.add({
-      title: t("settings.selfGuard"),
-      color: "warning",
-      icon: "solar:danger-triangle-linear",
-    });
-    return;
-  }
-  togglingId.value = u.id;
-  try {
-    await api.updateUser(u.id, { isActive: !u.isActive });
-    toast.add({
-      title: t("common.saved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    await refresh();
-  } catch (err) {
-    toast.add({
-      title: errorMessage(err),
-      color: "error",
-      icon: "solar:danger-triangle-linear",
-    });
-  } finally {
-    togglingId.value = null;
-  }
-}
-
-// ── Permission matrix rendering ─────────────────────────────────
-function roleChips(roles: readonly Role[]): string[] {
-  if (roles.length === 0) return [t("settings.ownerOnly")];
-  if (roles === allRoles) return [t("settings.allRoles")];
-  return roles.map((role) => t(`roles.${role}`));
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('settings.title')" :subtitle="t('settings.subtitle')">
@@ -536,3 +326,213 @@ function roleChips(roles: readonly Role[]): string[] {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Role, User } from "~/types/api";
+import { allRoles, permissionMatrix } from "~/config/permissions";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { user } = useAuth();
+const api = useApi();
+const toast = useToast();
+
+/** User management is OWNER-only in the API permission matrix. */
+const allowed = computed(() => can("users"));
+
+const { data: users, pending, error, refresh } =
+  await useFetch<User[]>("/api/proxy/users");
+
+// ── User list filter ────────────────────────────────────────────
+const search = ref("");
+
+const filteredUsers = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  const items = users.value ?? [];
+  if (!q) return items;
+  return items.filter(
+    (u) =>
+      u.name.toLowerCase().includes(q) ||
+      u.email.toLowerCase().includes(q) ||
+      (u.phone ?? "").toLowerCase().includes(q) ||
+      t(`roles.${u.role}`).toLowerCase().includes(q),
+  );
+});
+
+const roleOptions = computed(() =>
+  allRoles.map((role): { label: string; value: string } => ({
+    label: t(`roles.${role}`),
+    value: role,
+  })),
+);
+
+type BadgeColor = "neutral" | "info" | "primary" | "success" | "warning" | "error";
+
+const roleColor: Record<string, BadgeColor> = {
+  OWNER: "error",
+  PROJECT_MANAGER: "primary",
+  SALES: "info",
+  WAREHOUSE: "warning",
+  TECHNICIAN: "info",
+  FINANCE: "success",
+  CREW: "neutral",
+};
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+// ── Create / edit modal ─────────────────────────────────────────
+const modalOpen = ref(false);
+const editingId = ref<string | null>(null);
+const saving = ref(false);
+const formError = ref("");
+
+const form = reactive({
+  email: "",
+  name: "",
+  role: "",
+  password: "",
+  phone: "",
+  isActive: true,
+});
+
+const isSelf = computed(
+  () => editingId.value !== null && editingId.value === user.value?.id,
+);
+
+const createSchema = z.object({
+  email: z.string().min(1, t("common.required")).email(),
+  name: z.string().min(1, t("common.required")),
+  role: z.string().min(1, t("common.required")),
+  password: z.string().min(12, t("settings.passwordTooShort")),
+});
+
+const editSchema = z.object({
+  name: z.string().min(1, t("common.required")),
+  role: z.string().min(1, t("common.required")),
+  password: z
+    .union([z.literal(""), z.string().min(12, t("settings.passwordTooShort"))])
+    .optional(),
+});
+
+const activeSchema = computed(() =>
+  editingId.value ? editSchema : createSchema,
+);
+
+const openCreate = () => {
+  editingId.value = null;
+  Object.assign(form, {
+    email: "",
+    name: "",
+    role: "",
+    password: "",
+    phone: "",
+    isActive: true,
+  });
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const openEdit = (u: User) => {
+  editingId.value = u.id;
+  Object.assign(form, {
+    email: u.email,
+    name: u.name,
+    role: u.role,
+    password: "",
+    phone: u.phone ?? "",
+    isActive: u.isActive,
+  });
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const onSubmit = async () => {
+  formError.value = "";
+  saving.value = true;
+  try {
+    if (editingId.value) {
+      const body: Record<string, unknown> = {
+        name: form.name.trim(),
+      };
+      // The API rejects role changes / deactivation on your own account,
+      // so only send them for other users.
+      if (!isSelf.value) {
+        body.role = form.role;
+        body.isActive = form.isActive;
+      }
+      if (form.phone.trim()) body.phone = form.phone.trim();
+      if (form.password) body.password = form.password;
+      await api.updateUser(editingId.value, body);
+      toast.add({
+        title: t("settings.userSaved"),
+        color: "success",
+        icon: "solar:check-circle-linear",
+      });
+    } else {
+      const body: Record<string, unknown> = {
+        email: form.email.trim(),
+        name: form.name.trim(),
+        role: form.role,
+        password: form.password,
+      };
+      if (form.phone.trim()) body.phone = form.phone.trim();
+      await api.createUser(body);
+      toast.add({
+        title: t("settings.userCreated"),
+        color: "success",
+        icon: "solar:check-circle-linear",
+      });
+    }
+    modalOpen.value = false;
+    await refresh();
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+
+// ── Activate / deactivate ───────────────────────────────────────
+const togglingId = ref<string | null>(null);
+
+const toggleActive = async (u: User) => {
+  if (u.id === user.value?.id) {
+    toast.add({
+      title: t("settings.selfGuard"),
+      color: "warning",
+      icon: "solar:danger-triangle-linear",
+    });
+    return;
+  }
+  togglingId.value = u.id;
+  try {
+    await api.updateUser(u.id, { isActive: !u.isActive });
+    toast.add({
+      title: t("common.saved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    await refresh();
+  } catch (err) {
+    toast.add({
+      title: errorMessage(err),
+      color: "error",
+      icon: "solar:danger-triangle-linear",
+    });
+  } finally {
+    togglingId.value = null;
+  }
+};
+
+// ── Permission matrix rendering ─────────────────────────────────
+const roleChips = (roles: readonly Role[]): string[] => {
+  if (roles.length === 0) return [t("settings.ownerOnly")];
+  if (roles === allRoles) return [t("settings.allRoles")];
+  return roles.map((role) => t(`roles.${role}`));
+};
+</script>

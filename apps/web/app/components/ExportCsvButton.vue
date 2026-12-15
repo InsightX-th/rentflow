@@ -1,3 +1,7 @@
+<template>
+  <UButton color="neutral" variant="soft" :loading="busy" @click="download">ส่งออก CSV</UButton>
+</template>
+
 <script setup lang="ts">
 type Field = { label: string; key: string };
 type CellRecord = Record<string, unknown>;
@@ -10,19 +14,19 @@ const props = defineProps<{
 const busy = ref(false);
 const toast = useToast();
 
-function csvCell(value: unknown): string {
+const csvCell = (value: unknown): string => {
   const raw = typeof value === "string" || typeof value === "number" || typeof value === "boolean" ? String(value) : "";
   // Preserve formula-like text as text when a spreadsheet opens the CSV.
   const safe = typeof value === "string" && /^[\s\u0000-\u001f]*[=+\-@]|^[\t\r\n]/.test(raw) ? "'" + raw : raw;
   return '"' + safe.replaceAll('"', '""') + '"';
-}
+};
 
-function read(record: CellRecord, key: string): unknown {
+const read = (record: CellRecord, key: string): unknown => {
   return key.split(".").reduce<unknown>((value, part) =>
     value && typeof value === "object" ? (value as CellRecord)[part] : undefined, record);
-}
+};
 
-async function download() {
+const download = async () => {
   if (busy.value) return;
   busy.value = true;
   try {
@@ -53,9 +57,5 @@ async function download() {
   } finally {
     busy.value = false;
   }
-}
+};
 </script>
-
-<template>
-  <UButton color="neutral" variant="soft" :loading="busy" @click="download">ส่งออก CSV</UButton>
-</template>

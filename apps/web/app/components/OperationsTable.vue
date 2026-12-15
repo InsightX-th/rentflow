@@ -1,173 +1,3 @@
-<script setup lang="ts">
-import { operationLabels, type OperationConfig, type OperationField, type OperationOption, type OperationRecord, type OperationValue } from "~/config/operations";
-
-const props = defineProps<{ config: OperationConfig; revision?: number }>();
-const { can } = useCan();
-const { user } = useAuth();
-const request = useRequestFetch();
-const canRead = computed(() => can(props.config.resource));
-const canWrite = computed(() => can(props.config.resource, "write") && Boolean(props.config.fields?.length));
-const page = ref(1);
-const route = useRoute();
-const search = ref(typeof route.query.q === "string" ? route.query.q : "");
-watch(() => route.query.q, value => { search.value = typeof value === "string" ? value : ""; });
-const editing = ref<OperationRecord>();
-const open = ref(false);
-const saving = ref(false);
-const form = reactive<Record<string, string>>({});
-const availableOptions = reactive<Record<string, OperationOption[]>>({});
-const optionError = ref(false);
-const fault = ref("");
-
-const { data: rows, status, error, refresh } = await useAsyncData(
-  `operation-${props.config.endpoint}`,
-  () => canRead.value
-    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { page: page.value } })
-    : Promise.resolve([]),
-  { default: () => [], watch: [page, canRead, () => props.revision] },
-);
-
-function getValue(row: OperationRecord, key: string): unknown {
-  return key.split(".").reduce<unknown>((value, part) =>
-    value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined, row);
-}
-
-function display(value: unknown, type?: string) {
-  if (value === null || value === undefined || value === "") return "—";
-  if (type === "date" && typeof value === "string") {
-    const date = new Date(value);
-    if (!Number.isNaN(date.getTime())) return new Intl.DateTimeFormat("th-TH", {
-      dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok",
-    }).format(date);
-  }
-  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return "—";
-  return type === "status" ? operationLabels[String(value)] ?? String(value) : String(value);
-}
-
-const visible = computed(() => {
-  const query = search.value.trim().toLocaleLowerCase();
-  return query ? rows.value.filter(row => props.config.columns.some(column =>
-    display(getValue(row, column.key), column.type).toLocaleLowerCase().includes(query))) : rows.value;
-});
-
-const managesTasks = computed(() => ["OWNER", "PROJECT_MANAGER"].includes(user.value?.role ?? ""));
-const assignedOnly = computed(() => props.config.resource === "tasks" && Boolean(editing.value) &&
-  !managesTasks.value && editing.value?.createdById !== user.value?.id);
-const formFields = computed(() => (props.config.fields ?? []).filter(field => !field.privileged || managesTasks.value));
-
-async function loadOptions(field: OperationField) {
-  if (!field.source) return;
-  const parent = field.parent ? form[field.parent] : undefined;
-  if (field.parent && !parent) {
-    availableOptions[field.key] = [];
-    return;
-  }
-  try {
-    const result = await request<OperationRecord[] | { items: OperationRecord[] }>(`/api/proxy/${field.source}`, {
-      query: { pageSize: 100, equipmentId: parent },
-    });
-    if (field.parent && form[field.parent] !== parent) return;
-    const records = Array.isArray(result) ? result : result.items;
-    availableOptions[field.key] = records.map(record => ({
-      value: record.id, label: String(record.name ?? record.serialNumber ?? record.code ?? record.plate ?? record.id),
-    }));
-  } catch {
-    optionError.value = true;
-    availableOptions[field.key] = [];
-  }
-}
-
-function fieldOptions(field: OperationField): OperationOption[] {
-  const options = field.options ? [...field.options] : [...(availableOptions[field.key] ?? [])];
-  const selected = form[field.key];
-  if (field.source && selected && !options.some(option => option.value === selected)) {
-    options.push({ value: selected, label: "รายการเดิม" });
-  }
-  if (!field.required) options.unshift({ value: "", label: "ไม่ระบุ" });
-  return options;
-}
-
-async function setField(field: OperationField, value: string | number | undefined) {
-  form[field.key] = String(value ?? "");
-  await Promise.all(formFields.value.filter(item => item.parent === field.key).map(item => {
-    form[item.key] = "";
-    return loadOptions(item);
-  }));
-}
-
-function localDate(value: string) {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "";
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-}
-
-async function show(row?: OperationRecord) {
-  editing.value = row;
-  fault.value = "";
-  optionError.value = false;
-  for (const field of formFields.value) {
-    const value = row?.[field.key];
-    form[field.key] = typeof value === "string" && field.type === "datetime-local" ? localDate(value)
-      : value != null ? String(value) : field.options?.[0]?.value ?? "";
-  }
-  open.value = true;
-  await Promise.all(formFields.value.map(loadOptions));
-}
-
-function message(cause: unknown) {
-  if (cause && typeof cause === "object" && "data" in cause) {
-    const data = cause.data as { message?: string | string[] } | undefined;
-    if (data?.message) return Array.isArray(data.message) ? data.message.join(" · ") : data.message;
-  }
-  return "ทำรายการไม่สำเร็จ กรุณาลองใหม่";
-}
-
-async function save() {
-  if (saving.value) return;
-  saving.value = true;
-  fault.value = "";
-  try {
-    const body: Record<string, OperationValue> = {};
-    for (const field of formFields.value) {
-      const value = form[field.key]?.trim();
-      if (field.required && !value) throw { data: { message: `กรุณาระบุ${field.label}` } };
-      body[field.key] = !value ? null : field.type === "number" ? Number(value)
-        : field.type === "datetime-local" ? new Date(value).toISOString() : value;
-    }
-    const id = editing.value?.id;
-    await request(`/api/proxy/${props.config.endpoint}${id ? `/${encodeURIComponent(id)}` : ""}`, {
-      method: id ? "PATCH" : "POST", body,
-    });
-    open.value = false;
-    await refresh();
-  } catch (cause) {
-    fault.value = message(cause);
-  } finally {
-    saving.value = false;
-  }
-}
-
-const removing = ref<OperationRecord>();
-async function remove() {
-  if (!removing.value || saving.value) return;
-  saving.value = true;
-  fault.value = "";
-  try {
-    await request(`/api/proxy/${props.config.endpoint}/${encodeURIComponent(removing.value.id)}`, { method: "DELETE" });
-    removing.value = undefined;
-    await refresh();
-  } catch (cause) {
-    fault.value = message(cause);
-  } finally {
-    saving.value = false;
-  }
-}
-
-function mayRemove(row: OperationRecord) {
-  return props.config.allowDelete && (props.config.resource !== "tasks" || managesTasks.value || row.createdById === user.value?.id);
-}
-</script>
-
 <template>
   <section class="space-y-4">
     <div class="flex flex-wrap items-center justify-between gap-2">
@@ -255,3 +85,173 @@ function mayRemove(row: OperationRecord) {
     </UModal>
   </section>
 </template>
+
+<script setup lang="ts">
+import { operationLabels, type OperationConfig, type OperationField, type OperationOption, type OperationRecord, type OperationValue } from "~/config/operations";
+
+const props = defineProps<{ config: OperationConfig; revision?: number }>();
+const { can } = useCan();
+const { user } = useAuth();
+const request = useRequestFetch();
+const canRead = computed(() => can(props.config.resource));
+const canWrite = computed(() => can(props.config.resource, "write") && Boolean(props.config.fields?.length));
+const page = ref(1);
+const route = useRoute();
+const search = ref(typeof route.query.q === "string" ? route.query.q : "");
+watch(() => route.query.q, value => { search.value = typeof value === "string" ? value : ""; });
+const editing = ref<OperationRecord>();
+const open = ref(false);
+const saving = ref(false);
+const form = reactive<Record<string, string>>({});
+const availableOptions = reactive<Record<string, OperationOption[]>>({});
+const optionError = ref(false);
+const fault = ref("");
+
+const { data: rows, status, error, refresh } = await useAsyncData(
+  `operation-${props.config.endpoint}`,
+  () => canRead.value
+    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { page: page.value } })
+    : Promise.resolve([]),
+  { default: () => [], watch: [page, canRead, () => props.revision] },
+);
+
+const getValue = (row: OperationRecord, key: string): unknown => {
+  return key.split(".").reduce<unknown>((value, part) =>
+    value && typeof value === "object" ? (value as Record<string, unknown>)[part] : undefined, row);
+};
+
+const display = (value: unknown, type?: string) => {
+  if (value === null || value === undefined || value === "") return "—";
+  if (type === "date" && typeof value === "string") {
+    const date = new Date(value);
+    if (!Number.isNaN(date.getTime())) return new Intl.DateTimeFormat("th-TH", {
+      dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok",
+    }).format(date);
+  }
+  if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return "—";
+  return type === "status" ? operationLabels[String(value)] ?? String(value) : String(value);
+};
+
+const visible = computed(() => {
+  const query = search.value.trim().toLocaleLowerCase();
+  return query ? rows.value.filter(row => props.config.columns.some(column =>
+    display(getValue(row, column.key), column.type).toLocaleLowerCase().includes(query))) : rows.value;
+});
+
+const managesTasks = computed(() => ["OWNER", "PROJECT_MANAGER"].includes(user.value?.role ?? ""));
+const assignedOnly = computed(() => props.config.resource === "tasks" && Boolean(editing.value) &&
+  !managesTasks.value && editing.value?.createdById !== user.value?.id);
+const formFields = computed(() => (props.config.fields ?? []).filter(field => !field.privileged || managesTasks.value));
+
+const loadOptions = async (field: OperationField) => {
+  if (!field.source) return;
+  const parent = field.parent ? form[field.parent] : undefined;
+  if (field.parent && !parent) {
+    availableOptions[field.key] = [];
+    return;
+  }
+  try {
+    const result = await request<OperationRecord[] | { items: OperationRecord[] }>(`/api/proxy/${field.source}`, {
+      query: { pageSize: 100, equipmentId: parent },
+    });
+    if (field.parent && form[field.parent] !== parent) return;
+    const records = Array.isArray(result) ? result : result.items;
+    availableOptions[field.key] = records.map(record => ({
+      value: record.id, label: String(record.name ?? record.serialNumber ?? record.code ?? record.plate ?? record.id),
+    }));
+  } catch {
+    optionError.value = true;
+    availableOptions[field.key] = [];
+  }
+};
+
+const fieldOptions = (field: OperationField): OperationOption[] => {
+  const options = field.options ? [...field.options] : [...(availableOptions[field.key] ?? [])];
+  const selected = form[field.key];
+  if (field.source && selected && !options.some(option => option.value === selected)) {
+    options.push({ value: selected, label: "รายการเดิม" });
+  }
+  if (!field.required) options.unshift({ value: "", label: "ไม่ระบุ" });
+  return options;
+};
+
+const setField = async (field: OperationField, value: string | number | undefined) => {
+  form[field.key] = String(value ?? "");
+  await Promise.all(formFields.value.filter(item => item.parent === field.key).map(item => {
+    form[item.key] = "";
+    return loadOptions(item);
+  }));
+};
+
+const localDate = (value: string) => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+};
+
+const show = async (row?: OperationRecord) => {
+  editing.value = row;
+  fault.value = "";
+  optionError.value = false;
+  for (const field of formFields.value) {
+    const value = row?.[field.key];
+    form[field.key] = typeof value === "string" && field.type === "datetime-local" ? localDate(value)
+      : value != null ? String(value) : field.options?.[0]?.value ?? "";
+  }
+  open.value = true;
+  await Promise.all(formFields.value.map(loadOptions));
+};
+
+const message = (cause: unknown) => {
+  if (cause && typeof cause === "object" && "data" in cause) {
+    const data = cause.data as { message?: string | string[] } | undefined;
+    if (data?.message) return Array.isArray(data.message) ? data.message.join(" · ") : data.message;
+  }
+  return "ทำรายการไม่สำเร็จ กรุณาลองใหม่";
+};
+
+const save = async () => {
+  if (saving.value) return;
+  saving.value = true;
+  fault.value = "";
+  try {
+    const body: Record<string, OperationValue> = {};
+    for (const field of formFields.value) {
+      const value = form[field.key]?.trim();
+      if (field.required && !value) throw { data: { message: `กรุณาระบุ${field.label}` } };
+      body[field.key] = !value ? null : field.type === "number" ? Number(value)
+        : field.type === "datetime-local" ? new Date(value).toISOString() : value;
+    }
+    const id = editing.value?.id;
+    await request(`/api/proxy/${props.config.endpoint}${id ? `/${encodeURIComponent(id)}` : ""}`, {
+      method: id ? "PATCH" : "POST", body,
+    });
+    open.value = false;
+    await refresh();
+  } catch (cause) {
+    fault.value = message(cause);
+  } finally {
+    saving.value = false;
+  }
+};
+
+const removing = ref<OperationRecord>();
+const remove = async () => {
+  if (!removing.value || saving.value) return;
+  saving.value = true;
+  fault.value = "";
+  try {
+    await request(`/api/proxy/${props.config.endpoint}/${encodeURIComponent(removing.value.id)}`, { method: "DELETE" });
+    removing.value = undefined;
+    await refresh();
+  } catch (cause) {
+    fault.value = message(cause);
+  } finally {
+    saving.value = false;
+  }
+};
+
+const mayRemove = (row: OperationRecord) => {
+  return props.config.allowDelete && (props.config.resource !== "tasks" || managesTasks.value || row.createdById === user.value?.id);
+};
+</script>

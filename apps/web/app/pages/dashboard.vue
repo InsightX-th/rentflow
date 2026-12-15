@@ -1,33 +1,3 @@
-<script setup lang="ts">
-import type { DashboardStats, UpcomingJob } from "~/types/api";
-
-const { user } = useAuth();
-const { t } = useI18n();
-const { formatMoney, formatNumber, formatDate } = useFormat();
-
-const { data: stats, pending, error, refresh } =
-  await useFetch<DashboardStats>("/api/proxy/dashboard/stats");
-
-const { data: upcoming } =
-  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
-
-const canSeeFinance = computed(() => {
-  const role = user.value?.role;
-  return role === "OWNER" || role === "FINANCE" || role === "PROJECT_MANAGER";
-});
-
-const showFinance = computed(() => stats.value?.revenueThisMonth !== undefined);
-
-const today = computed(() =>
-  new Intl.DateTimeFormat("th-TH", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  }).format(new Date()),
-);
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="`${t('dashboard.greeting')}, ${user?.name ?? ''}`" :subtitle="today">
@@ -164,3 +134,33 @@ const today = computed(() =>
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import type { DashboardStats, UpcomingJob } from "~/types/api";
+
+const { user } = useAuth();
+const { t } = useI18n();
+const { formatMoney, formatNumber, formatDate } = useFormat();
+
+const { data: stats, pending, error, refresh } =
+  await useFetch<DashboardStats>("/api/proxy/dashboard/stats");
+
+const { data: upcoming } =
+  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
+
+const canSeeFinance = computed(() => {
+  const role = user.value?.role;
+  return role === "OWNER" || role === "FINANCE" || role === "PROJECT_MANAGER";
+});
+
+const showFinance = computed(() => stats.value?.revenueThisMonth !== undefined);
+
+const today = computed(() =>
+  new Intl.DateTimeFormat("th-TH", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  }).format(new Date()),
+);
+</script>

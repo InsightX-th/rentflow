@@ -1,14 +1,3 @@
-<script setup lang="ts">
-defineProps<{
-  label: string;
-  value: string;
-  sub?: string;
-  icon?: string;
-  color?: string;
-  to?: string;
-}>();
-</script>
-
 <template>
   <div
     class="rounded-2xl border border-default bg-elevated p-4 transition-colors"
@@ -32,3 +21,14 @@ defineProps<{
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+defineProps<{
+  label: string;
+  value: string;
+  sub?: string;
+  icon?: string;
+  color?: string;
+  to?: string;
+}>();
+</script>

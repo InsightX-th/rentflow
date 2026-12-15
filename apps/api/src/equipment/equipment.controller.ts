@@ -21,19 +21,19 @@ import { EquipmentDto } from "./equipment.dto";
 import { activeReservations, setTotalStock } from "../rentals/stock";
 import { lockRow, prismaJson, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 
-function equipmentFields({ supplier, supplierId, categoryRef, categoryId, spec, totalQty, availableQty, ...fields }: EquipmentDto) {
+const equipmentFields = ({ supplier, supplierId, categoryRef, categoryId, spec, totalQty, availableQty, ...fields }: EquipmentDto) => {
   return {
     ...fields, totalQty, availableQty,
     supplierId: referenceId(supplierId, supplier, "supplierId"),
     categoryId: referenceId(categoryId, categoryRef, "categoryId"),
     spec: prismaJson(spec),
   };
-}
+};
 
-function supplierProjection(req: SessionRequest): boolean | Prisma.SupplierDefaultArgs {
+const supplierProjection = (req: SessionRequest): boolean | Prisma.SupplierDefaultArgs => {
   return isRole(req.user.role) && canAccess(req.user.role, "/api/suppliers", "GET")
     ? true : { select: { id: true, name: true } };
-}
+};
 
 @Controller("equipment")
 @UseFilters(WorkflowErrors)

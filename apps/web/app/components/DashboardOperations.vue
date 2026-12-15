@@ -1,16 +1,3 @@
-<script setup lang="ts">
-interface OperationsOverview {
-  shortageCount: number;
-  shortages: { id: string; name: string; quantity: number }[];
-  overdueCount: number;
-  overdue: { id: string; equipment: { name: string }; endDate: string }[];
-  scheduleCount: number;
-  schedule: { id: string; equipment: string; project: string; day: string; type: "IN" | "OUT" }[];
-}
-const { formatDate } = useFormat();
-const { data, status, error, refresh } = await useFetch<OperationsOverview>("/api/proxy/dashboard/operations");
-</script>
-
 <template>
   <section class="space-y-3">
     <h2 class="text-lg font-semibold">รายการที่ต้องจัดการ</h2>
@@ -50,3 +37,16 @@ const { data, status, error, refresh } = await useFetch<OperationsOverview>("/ap
     </div>
   </section>
 </template>
+
+<script setup lang="ts">
+interface OperationsOverview {
+  shortageCount: number;
+  shortages: { id: string; name: string; quantity: number }[];
+  overdueCount: number;
+  overdue: { id: string; equipment: { name: string }; endDate: string }[];
+  scheduleCount: number;
+  schedule: { id: string; equipment: string; project: string; day: string; type: "IN" | "OUT" }[];
+}
+const { formatDate } = useFormat();
+const { data, status, error, refresh } = await useFetch<OperationsOverview>("/api/proxy/dashboard/operations");
+</script>

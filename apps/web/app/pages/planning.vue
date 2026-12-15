@@ -1,162 +1,3 @@
-<script setup lang="ts">
-import type { Equipment, Paginated, Rental, UpcomingJob } from "~/types/api";
-
-const { t } = useI18n();
-const { formatDate, formatNumber } = useFormat();
-
-const PAGE_SIZE = 100;
-
-// ── Data: active bookings (RESERVED + OUT), equipment stock, upcoming jobs ──
-const {
-  data: reservedData,
-  pending: reservedPending,
-  error: reservedError,
-  refresh: refreshReserved,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "RESERVED", pageSize: PAGE_SIZE },
-});
-
-const {
-  data: outData,
-  pending: outPending,
-  error: outError,
-  refresh: refreshOut,
-} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
-  query: { status: "OUT", pageSize: PAGE_SIZE },
-});
-
-const {
-  data: equipmentData,
-  pending: equipmentPending,
-  error: equipmentError,
-  refresh: refreshEquipment,
-} = await useFetch<Paginated<Equipment>>("/api/proxy/equipment", {
-  query: { pageSize: PAGE_SIZE },
-});
-
-const { data: upcoming } =
-  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
-
-const pending = computed(
-  () => reservedPending.value || outPending.value || equipmentPending.value,
-);
-const error = computed(
-  () => reservedError.value ?? outError.value ?? equipmentError.value,
-);
-
-function refresh() {
-  refreshReserved();
-  refreshOut();
-  refreshEquipment();
-}
-
-// ── Derived: bookings + per-equipment load ──────────────────────
-const activeBookings = computed<Rental[]>(() => [
-  ...(reservedData.value?.items ?? []),
-  ...(outData.value?.items ?? []),
-]);
-
-const sortedBookings = computed(() =>
-  [...activeBookings.value].sort((a, b) =>
-    a.startDate.localeCompare(b.startDate),
-  ),
-);
-
-const equipmentById = computed(() => {
-  const map = new Map<string, Equipment>();
-  for (const item of equipmentData.value?.items ?? []) map.set(item.id, item);
-  return map;
-});
-
-interface EquipmentLoad {
-  equipmentId: string;
-  name: string;
-  sku: string;
-  committed: number;
-  totalQty: number;
-  availableQty: number;
-  /** committed > total stock — cannot be fulfilled */
-  overbooked: boolean;
-  /** committed > currently free stock — plan returns/checkouts carefully */
-  tight: boolean;
-}
-
-const loads = computed<EquipmentLoad[]>(() => {
-  const committedByEquipment = new Map<string, number>();
-  for (const booking of activeBookings.value) {
-    committedByEquipment.set(
-      booking.equipmentId,
-      (committedByEquipment.get(booking.equipmentId) ?? 0) + booking.qty,
-    );
-  }
-  const result: EquipmentLoad[] = [];
-  for (const [equipmentId, committed] of committedByEquipment) {
-    const equipment = equipmentById.value.get(equipmentId);
-    const totalQty = equipment?.totalQty ?? 0;
-    const availableQty = equipment?.availableQty ?? 0;
-    const overbooked = committed > totalQty;
-    result.push({
-      equipmentId,
-      name: equipment?.name ?? "—",
-      sku: equipment?.sku ?? "",
-      committed,
-      totalQty,
-      availableQty,
-      overbooked,
-      tight: !overbooked && committed > availableQty,
-    });
-  }
-  return result.sort((a, b) => b.committed - a.committed);
-});
-
-const shortages = computed(() =>
-  loads.value.filter((load) => load.overbooked || load.tight),
-);
-
-// ── Stats ───────────────────────────────────────────────────────
-const activeCount = computed(() => activeBookings.value.length);
-const unitsOut = computed(
-  () => outData.value?.items.reduce((sum, r) => sum + r.qty, 0) ?? 0,
-);
-const shortageCount = computed(() => shortages.value.length);
-const upcomingCount = computed(() => upcoming.value?.length ?? 0);
-
-// ── Filters (client-side over the fetched bookings) ─────────────
-const search = ref("");
-const statusFilter = ref("ALL");
-
-const statusOptions = [
-  { label: t("planning.allStatuses"), value: "ALL" },
-  { label: t("rentalStatus.RESERVED"), value: "RESERVED" },
-  { label: t("rentalStatus.OUT"), value: "OUT" },
-];
-
-const filteredBookings = computed(() => {
-  const q = search.value.trim().toLowerCase();
-  return sortedBookings.value.filter((booking) => {
-    if (statusFilter.value !== "ALL" && booking.status !== statusFilter.value) {
-      return false;
-    }
-    if (!q) return true;
-    return (
-      booking.equipment?.name.toLowerCase().includes(q) ||
-      booking.equipment?.sku.toLowerCase().includes(q) ||
-      booking.project?.name.toLowerCase().includes(q) ||
-      booking.project?.code.toLowerCase().includes(q)
-    );
-  });
-});
-
-const hasActiveFilters = computed(
-  () => search.value.trim() !== "" || statusFilter.value !== "ALL",
-);
-
-function clearFilters() {
-  search.value = "";
-  statusFilter.value = "ALL";
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('planning.title')" :subtitle="t('planning.subtitle')">
@@ -476,3 +317,162 @@ function clearFilters() {
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import type { Equipment, Paginated, Rental, UpcomingJob } from "~/types/api";
+
+const { t } = useI18n();
+const { formatDate, formatNumber } = useFormat();
+
+const PAGE_SIZE = 100;
+
+// ── Data: active bookings (RESERVED + OUT), equipment stock, upcoming jobs ──
+const {
+  data: reservedData,
+  pending: reservedPending,
+  error: reservedError,
+  refresh: refreshReserved,
+} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
+  query: { status: "RESERVED", pageSize: PAGE_SIZE },
+});
+
+const {
+  data: outData,
+  pending: outPending,
+  error: outError,
+  refresh: refreshOut,
+} = await useFetch<Paginated<Rental>>("/api/proxy/rentals", {
+  query: { status: "OUT", pageSize: PAGE_SIZE },
+});
+
+const {
+  data: equipmentData,
+  pending: equipmentPending,
+  error: equipmentError,
+  refresh: refreshEquipment,
+} = await useFetch<Paginated<Equipment>>("/api/proxy/equipment", {
+  query: { pageSize: PAGE_SIZE },
+});
+
+const { data: upcoming } =
+  await useFetch<UpcomingJob[]>("/api/proxy/dashboard/upcoming");
+
+const pending = computed(
+  () => reservedPending.value || outPending.value || equipmentPending.value,
+);
+const error = computed(
+  () => reservedError.value ?? outError.value ?? equipmentError.value,
+);
+
+const refresh = () => {
+  refreshReserved();
+  refreshOut();
+  refreshEquipment();
+};
+
+// ── Derived: bookings + per-equipment load ──────────────────────
+const activeBookings = computed<Rental[]>(() => [
+  ...(reservedData.value?.items ?? []),
+  ...(outData.value?.items ?? []),
+]);
+
+const sortedBookings = computed(() =>
+  [...activeBookings.value].sort((a, b) =>
+    a.startDate.localeCompare(b.startDate),
+  ),
+);
+
+const equipmentById = computed(() => {
+  const map = new Map<string, Equipment>();
+  for (const item of equipmentData.value?.items ?? []) map.set(item.id, item);
+  return map;
+});
+
+interface EquipmentLoad {
+  equipmentId: string;
+  name: string;
+  sku: string;
+  committed: number;
+  totalQty: number;
+  availableQty: number;
+  /** committed > total stock — cannot be fulfilled */
+  overbooked: boolean;
+  /** committed > currently free stock — plan returns/checkouts carefully */
+  tight: boolean;
+}
+
+const loads = computed<EquipmentLoad[]>(() => {
+  const committedByEquipment = new Map<string, number>();
+  for (const booking of activeBookings.value) {
+    committedByEquipment.set(
+      booking.equipmentId,
+      (committedByEquipment.get(booking.equipmentId) ?? 0) + booking.qty,
+    );
+  }
+  const result: EquipmentLoad[] = [];
+  for (const [equipmentId, committed] of committedByEquipment) {
+    const equipment = equipmentById.value.get(equipmentId);
+    const totalQty = equipment?.totalQty ?? 0;
+    const availableQty = equipment?.availableQty ?? 0;
+    const overbooked = committed > totalQty;
+    result.push({
+      equipmentId,
+      name: equipment?.name ?? "—",
+      sku: equipment?.sku ?? "",
+      committed,
+      totalQty,
+      availableQty,
+      overbooked,
+      tight: !overbooked && committed > availableQty,
+    });
+  }
+  return result.sort((a, b) => b.committed - a.committed);
+});
+
+const shortages = computed(() =>
+  loads.value.filter((load) => load.overbooked || load.tight),
+);
+
+// ── Stats ───────────────────────────────────────────────────────
+const activeCount = computed(() => activeBookings.value.length);
+const unitsOut = computed(
+  () => outData.value?.items.reduce((sum, r) => sum + r.qty, 0) ?? 0,
+);
+const shortageCount = computed(() => shortages.value.length);
+const upcomingCount = computed(() => upcoming.value?.length ?? 0);
+
+// ── Filters (client-side over the fetched bookings) ─────────────
+const search = ref("");
+const statusFilter = ref("ALL");
+
+const statusOptions = [
+  { label: t("planning.allStatuses"), value: "ALL" },
+  { label: t("rentalStatus.RESERVED"), value: "RESERVED" },
+  { label: t("rentalStatus.OUT"), value: "OUT" },
+];
+
+const filteredBookings = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  return sortedBookings.value.filter((booking) => {
+    if (statusFilter.value !== "ALL" && booking.status !== statusFilter.value) {
+      return false;
+    }
+    if (!q) return true;
+    return (
+      booking.equipment?.name.toLowerCase().includes(q) ||
+      booking.equipment?.sku.toLowerCase().includes(q) ||
+      booking.project?.name.toLowerCase().includes(q) ||
+      booking.project?.code.toLowerCase().includes(q)
+    );
+  });
+});
+
+const hasActiveFilters = computed(
+  () => search.value.trim() !== "" || statusFilter.value !== "ALL",
+);
+
+const clearFilters = () => {
+  search.value = "";
+  statusFilter.value = "ALL";
+};
+</script>

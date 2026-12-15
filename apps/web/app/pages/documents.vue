@@ -1,145 +1,3 @@
-<script setup lang="ts">
-import type {
-  Invoice,
-  Paginated,
-  Quotation,
-  RentalContract,
-} from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatDate } = useFormat();
-
-const canReadInvoices = computed(() => can("invoices"));
-
-type Tab = "quotations" | "contracts" | "invoices";
-const tab = ref<Tab>("quotations");
-
-const tabs = computed(() => {
-  const base: Array<{ id: Tab; label: string; icon: string }> = [
-    { id: "quotations", label: t("documents.tabQuotations"), icon: "solar:document-text-linear" },
-    { id: "contracts", label: t("documents.tabContracts"), icon: "solar:shield-check-linear" },
-  ];
-  if (canReadInvoices.value) {
-    base.push({ id: "invoices", label: t("documents.tabInvoices"), icon: "solar:bill-linear" });
-  }
-  return base;
-});
-
-const PAGE_SIZE = 20;
-
-// ── Shared filters (reset when switching tabs) ──────────────────
-const search = ref("");
-const status = ref("ALL");
-const page = ref(1);
-
-watch(tab, () => {
-  search.value = "";
-  status.value = "ALL";
-  page.value = 1;
-});
-
-const baseQuery = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  search: search.value.trim() || undefined,
-  status: status.value === "ALL" ? undefined : status.value,
-}));
-
-const {
-  data: quotationData,
-  pending: quotationPending,
-  error: quotationError,
-  refresh: refreshQuotations,
-} = await useFetch<Paginated<Quotation>>("/api/proxy/rentals/quotations", {
-  query: baseQuery,
-});
-
-const {
-  data: contractData,
-  pending: contractPending,
-  error: contractError,
-  refresh: refreshContracts,
-} = await useFetch<Paginated<RentalContract>>("/api/proxy/rentals/contracts", {
-  query: baseQuery,
-});
-
-const {
-  data: invoiceData,
-  pending: invoicePending,
-  error: invoiceError,
-  refresh: refreshInvoices,
-} = await useFetch<Paginated<Invoice>>("/api/proxy/invoices", {
-  query: baseQuery,
-});
-
-const statusOptions = computed(() => {
-  const all = { label: t("documents.allStatuses"), value: "ALL" };
-  if (tab.value === "quotations") {
-    return [
-      all,
-      ...(["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"] as const).map((s) => ({
-        label: t(`quotationStatus.${s}`),
-        value: s,
-      })),
-    ];
-  }
-  if (tab.value === "contracts") {
-    return [
-      all,
-      ...(["DRAFT", "ACTIVE", "COMPLETED", "TERMINATED"] as const).map((s) => ({
-        label: t(`contractStatus.${s}`),
-        value: s,
-      })),
-    ];
-  }
-  return [
-    all,
-    ...(["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"] as const).map((s) => ({
-      label: t(`invoiceStatus.${s}`),
-      value: s,
-    })),
-  ];
-});
-
-const hasActiveFilters = computed(
-  () => search.value.trim() !== "" || status.value !== "ALL",
-);
-
-function clearFilters() {
-  search.value = "";
-  status.value = "ALL";
-  page.value = 1;
-}
-
-function refreshActive() {
-  if (tab.value === "quotations") refreshQuotations();
-  else if (tab.value === "contracts") refreshContracts();
-  else refreshInvoices();
-}
-
-function downloadPdf(kind: "quotations" | "contracts", id: string) {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/${kind}/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-}
-
-const manageLink = computed(() => {
-  if (tab.value === "quotations") return "/rentals/quotations";
-  if (tab.value === "contracts") return "/rentals/contracts";
-  return "/invoices";
-});
-
-const manageLabel = computed(() => {
-  if (tab.value === "quotations") return t("documents.manageQuotations");
-  if (tab.value === "contracts") return t("documents.manageContracts");
-  return t("documents.manageInvoices");
-});
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="t('documents.title')" :subtitle="t('documents.subtitle')">
@@ -596,3 +454,145 @@ const manageLabel = computed(() => {
     </template>
   </div>
 </template>
+
+<script setup lang="ts">
+import type {
+  Invoice,
+  Paginated,
+  Quotation,
+  RentalContract,
+} from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate } = useFormat();
+
+const canReadInvoices = computed(() => can("invoices"));
+
+type Tab = "quotations" | "contracts" | "invoices";
+const tab = ref<Tab>("quotations");
+
+const tabs = computed(() => {
+  const base: Array<{ id: Tab; label: string; icon: string }> = [
+    { id: "quotations", label: t("documents.tabQuotations"), icon: "solar:document-text-linear" },
+    { id: "contracts", label: t("documents.tabContracts"), icon: "solar:shield-check-linear" },
+  ];
+  if (canReadInvoices.value) {
+    base.push({ id: "invoices", label: t("documents.tabInvoices"), icon: "solar:bill-linear" });
+  }
+  return base;
+});
+
+const PAGE_SIZE = 20;
+
+// ── Shared filters (reset when switching tabs) ──────────────────
+const search = ref("");
+const status = ref("ALL");
+const page = ref(1);
+
+watch(tab, () => {
+  search.value = "";
+  status.value = "ALL";
+  page.value = 1;
+});
+
+const baseQuery = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  search: search.value.trim() || undefined,
+  status: status.value === "ALL" ? undefined : status.value,
+}));
+
+const {
+  data: quotationData,
+  pending: quotationPending,
+  error: quotationError,
+  refresh: refreshQuotations,
+} = await useFetch<Paginated<Quotation>>("/api/proxy/rentals/quotations", {
+  query: baseQuery,
+});
+
+const {
+  data: contractData,
+  pending: contractPending,
+  error: contractError,
+  refresh: refreshContracts,
+} = await useFetch<Paginated<RentalContract>>("/api/proxy/rentals/contracts", {
+  query: baseQuery,
+});
+
+const {
+  data: invoiceData,
+  pending: invoicePending,
+  error: invoiceError,
+  refresh: refreshInvoices,
+} = await useFetch<Paginated<Invoice>>("/api/proxy/invoices", {
+  query: baseQuery,
+});
+
+const statusOptions = computed(() => {
+  const all = { label: t("documents.allStatuses"), value: "ALL" };
+  if (tab.value === "quotations") {
+    return [
+      all,
+      ...(["DRAFT", "SENT", "ACCEPTED", "REJECTED", "EXPIRED"] as const).map((s) => ({
+        label: t(`quotationStatus.${s}`),
+        value: s,
+      })),
+    ];
+  }
+  if (tab.value === "contracts") {
+    return [
+      all,
+      ...(["DRAFT", "ACTIVE", "COMPLETED", "TERMINATED"] as const).map((s) => ({
+        label: t(`contractStatus.${s}`),
+        value: s,
+      })),
+    ];
+  }
+  return [
+    all,
+    ...(["DRAFT", "SENT", "PARTIAL", "PAID", "OVERDUE", "CANCELLED"] as const).map((s) => ({
+      label: t(`invoiceStatus.${s}`),
+      value: s,
+    })),
+  ];
+});
+
+const hasActiveFilters = computed(
+  () => search.value.trim() !== "" || status.value !== "ALL",
+);
+
+const clearFilters = () => {
+  search.value = "";
+  status.value = "ALL";
+  page.value = 1;
+};
+
+const refreshActive = () => {
+  if (tab.value === "quotations") refreshQuotations();
+  else if (tab.value === "contracts") refreshContracts();
+  else refreshInvoices();
+};
+
+const downloadPdf = (kind: "quotations" | "contracts", id: string) => {
+  const link = document.createElement("a");
+  link.href = `/api/proxy/rentals/${kind}/${id}/pdf`;
+  link.download = "";
+  document.body.append(link);
+  link.click();
+  link.remove();
+};
+
+const manageLink = computed(() => {
+  if (tab.value === "quotations") return "/rentals/quotations";
+  if (tab.value === "contracts") return "/rentals/contracts";
+  return "/invoices";
+});
+
+const manageLabel = computed(() => {
+  if (tab.value === "quotations") return t("documents.manageQuotations");
+  if (tab.value === "contracts") return t("documents.manageContracts");
+  return t("documents.manageInvoices");
+});
+</script>

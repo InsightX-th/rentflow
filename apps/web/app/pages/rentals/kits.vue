@@ -1,48 +1,3 @@
-<script setup lang="ts">
-interface Kit { id: string; name: string; items: { equipmentId: string; quantity: number; equipment: { name: string } }[] }
-interface ProjectRow { id: string; name: string; status: string }
-
-useHead({ title: "จองแพ็กเกจอุปกรณ์" });
-const { can } = useCan();
-const route = useRoute();
-const { data: kits } = await useFetch<Kit[]>("/api/proxy/catalog/kits", { default: () => [] });
-const { data: projects } = await useFetch<{ items: ProjectRow[] }>("/api/proxy/projects", { query: { pageSize: 100 }, default: () => ({ items: [] }) });
-const kitId = ref(typeof route.query.kit === "string" ? route.query.kit : "");
-const projectId = ref("");
-const startDate = ref("");
-const endDate = ref("");
-const qty = ref(1);
-const busy = ref(false);
-const fault = ref("");
-const booked = ref<string[]>([]);
-const selected = computed(() => kits.value.find(row => row.id === kitId.value));
-const options = computed(() => projects.value.items.filter(row => !["COMPLETED", "CANCELLED"].includes(row.status)).map(row => ({ value: row.id, label: row.name })));
-
-async function book() {
-  if (busy.value || !kitId.value || !projectId.value) return;
-  const start = new Date(startDate.value);
-  const end = new Date(endDate.value);
-  fault.value = "";
-  if (!(start < end)) {
-    fault.value = "วันคืนต้องอยู่หลังวันเริ่ม";
-    return;
-  }
-  busy.value = true;
-  try {
-    const result = await $fetch<{ items: { id: string }[] }>("/api/proxy/rentals/kits", { method: "POST", body: {
-      kitId: kitId.value, projectId: projectId.value, qty: Number(qty.value), startDate: start.toISOString(), endDate: end.toISOString(),
-    } });
-    booked.value = result.items.map(item => item.id);
-  } catch (cause) {
-    const error = cause as { data?: { message?: string | string[] }; statusCode?: number };
-    fault.value = error.statusCode === 409 ? "จองทั้งชุดไม่สำเร็จ กรุณาเช็กจำนวนอุปกรณ์และช่วงเวลาในโปรเจกต์"
-      : typeof error.data?.message === "string" ? error.data.message : "บันทึกการจองไม่สำเร็จ";
-  } finally {
-    busy.value = false;
-  }
-}
-</script>
-
 <template>
   <section class="space-y-4">
     <PageHeader title="จองแพ็กเกจอุปกรณ์">
@@ -72,3 +27,48 @@ async function book() {
     </UCard>
   </section>
 </template>
+
+<script setup lang="ts">
+interface Kit { id: string; name: string; items: { equipmentId: string; quantity: number; equipment: { name: string } }[] }
+interface ProjectRow { id: string; name: string; status: string }
+
+useHead({ title: "จองแพ็กเกจอุปกรณ์" });
+const { can } = useCan();
+const route = useRoute();
+const { data: kits } = await useFetch<Kit[]>("/api/proxy/catalog/kits", { default: () => [] });
+const { data: projects } = await useFetch<{ items: ProjectRow[] }>("/api/proxy/projects", { query: { pageSize: 100 }, default: () => ({ items: [] }) });
+const kitId = ref(typeof route.query.kit === "string" ? route.query.kit : "");
+const projectId = ref("");
+const startDate = ref("");
+const endDate = ref("");
+const qty = ref(1);
+const busy = ref(false);
+const fault = ref("");
+const booked = ref<string[]>([]);
+const selected = computed(() => kits.value.find(row => row.id === kitId.value));
+const options = computed(() => projects.value.items.filter(row => !["COMPLETED", "CANCELLED"].includes(row.status)).map(row => ({ value: row.id, label: row.name })));
+
+const book = async () => {
+  if (busy.value || !kitId.value || !projectId.value) return;
+  const start = new Date(startDate.value);
+  const end = new Date(endDate.value);
+  fault.value = "";
+  if (!(start < end)) {
+    fault.value = "วันคืนต้องอยู่หลังวันเริ่ม";
+    return;
+  }
+  busy.value = true;
+  try {
+    const result = await $fetch<{ items: { id: string }[] }>("/api/proxy/rentals/kits", { method: "POST", body: {
+      kitId: kitId.value, projectId: projectId.value, qty: Number(qty.value), startDate: start.toISOString(), endDate: end.toISOString(),
+    } });
+    booked.value = result.items.map(item => item.id);
+  } catch (cause) {
+    const error = cause as { data?: { message?: string | string[] }; statusCode?: number };
+    fault.value = error.statusCode === 409 ? "จองทั้งชุดไม่สำเร็จ กรุณาเช็กจำนวนอุปกรณ์และช่วงเวลาในโปรเจกต์"
+      : typeof error.data?.message === "string" ? error.data.message : "บันทึกการจองไม่สำเร็จ";
+  } finally {
+    busy.value = false;
+  }
+};
+</script>

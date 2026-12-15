@@ -1,26 +1,3 @@
-<script setup lang="ts">
-const props = defineProps<{
-  page: number;
-  pageSize: number;
-  total: number;
-}>();
-
-const emit = defineEmits<{ "update:page": [value: number] }>();
-
-const { t } = useI18n();
-
-const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)));
-const canPrev = computed(() => props.page > 1);
-const canNext = computed(() => props.page < pageCount.value);
-const from = computed(() => (props.page - 1) * props.pageSize + 1);
-const to = computed(() => Math.min(props.page * props.pageSize, props.total));
-
-function go(next: number) {
-  if (next < 1 || next > pageCount.value || next === props.page) return;
-  emit("update:page", next);
-}
-</script>
-
 <template>
   <div
     v-if="total > 0"
@@ -55,3 +32,26 @@ function go(next: number) {
     </div>
   </div>
 </template>
+
+<script setup lang="ts">
+const props = defineProps<{
+  page: number;
+  pageSize: number;
+  total: number;
+}>();
+
+const emit = defineEmits<{ "update:page": [value: number] }>();
+
+const { t } = useI18n();
+
+const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)));
+const canPrev = computed(() => props.page > 1);
+const canNext = computed(() => props.page < pageCount.value);
+const from = computed(() => (props.page - 1) * props.pageSize + 1);
+const to = computed(() => Math.min(props.page * props.pageSize, props.total));
+
+const go = (next: number) => {
+  if (next < 1 || next > pageCount.value || next === props.page) return;
+  emit("update:page", next);
+};
+</script>

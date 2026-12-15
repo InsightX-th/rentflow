@@ -1,3 +1,9 @@
+<template>
+  <UBadge :color="color" variant="subtle" size="sm" class="rounded-full font-medium">
+    {{ label }}
+  </UBadge>
+</template>
+
 <script setup lang="ts">
 type Kind =
   | "project"
@@ -125,9 +131,3 @@ const label = computed(() => {
   return t(key);
 });
 </script>
-
-<template>
-  <UBadge :color="color" variant="subtle" size="sm" class="rounded-full font-medium">
-    {{ label }}
-  </UBadge>
-</template>

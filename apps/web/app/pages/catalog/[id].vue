@@ -1,55 +1,3 @@
-<script setup lang="ts">
-import type { EquipmentDetail } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatMoney, formatDate, formatDateTime } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-const route = useRoute();
-
-const canWrite = computed(() => can("equipment", "write"));
-const id = computed(() => String(route.params.id ?? ""));
-
-const {
-  data: item,
-  pending,
-  error,
-  refresh,
-} = await useFetch<EquipmentDetail>(() => `/api/proxy/equipment/${id.value}`);
-
-watch(id, () => refresh());
-
-// ── Edit ─────────────────────────────────────────────────────
-const editOpen = ref(false);
-
-// ── Delete ───────────────────────────────────────────────────
-const deleteOpen = ref(false);
-const deleting = ref(false);
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-async function onDelete() {
-  if (!item.value) return;
-  deleting.value = true;
-  try {
-    await api.deleteEquipment(item.value.id);
-    toast.add({ title: t("catalog.deleted"), color: "success", icon: "solar:check-circle-linear" });
-    deleteOpen.value = false;
-    await router.push("/catalog");
-  } catch (err) {
-    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
-  } finally {
-    deleting.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-6">
     <PageHeader :title="item?.name || t('common.loading')" :subtitle="item?.sku">
@@ -211,3 +159,55 @@ async function onDelete() {
     />
   </div>
 </template>
+
+<script setup lang="ts">
+import type { EquipmentDetail } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatMoney, formatDate, formatDateTime } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+const route = useRoute();
+
+const canWrite = computed(() => can("equipment", "write"));
+const id = computed(() => String(route.params.id ?? ""));
+
+const {
+  data: item,
+  pending,
+  error,
+  refresh,
+} = await useFetch<EquipmentDetail>(() => `/api/proxy/equipment/${id.value}`);
+
+watch(id, () => refresh());
+
+// ── Edit ─────────────────────────────────────────────────────
+const editOpen = ref(false);
+
+// ── Delete ───────────────────────────────────────────────────
+const deleteOpen = ref(false);
+const deleting = ref(false);
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const onDelete = async () => {
+  if (!item.value) return;
+  deleting.value = true;
+  try {
+    await api.deleteEquipment(item.value.id);
+    toast.add({ title: t("catalog.deleted"), color: "success", icon: "solar:check-circle-linear" });
+    deleteOpen.value = false;
+    await router.push("/catalog");
+  } catch (err) {
+    toast.add({ title: errorMessage(err), color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    deleting.value = false;
+  }
+};
+</script>

@@ -1,206 +1,3 @@
-<script setup lang="ts">
-import { z } from "zod";
-import type { Equipment, Paginated, Project, Rental } from "~/types/api";
-
-const { t } = useI18n();
-const { can } = useCan();
-const { formatDate } = useFormat();
-const api = useApi();
-const toast = useToast();
-const router = useRouter();
-
-const PAGE_SIZE = 20;
-const canWrite = computed(() => can("rentals", "write"));
-
-// ── Filters ───────────────────────────────────────────────────
-const page = ref(1);
-const projectFilter = ref("ALL");
-const equipmentFilter = ref("ALL");
-const statusFilter = ref("ALL");
-
-const query = computed(() => ({
-  page: page.value,
-  pageSize: PAGE_SIZE,
-  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
-  equipmentId: equipmentFilter.value === "ALL" ? undefined : equipmentFilter.value,
-  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
-}));
-
-const { data, pending, error, refresh } = await useFetch<Paginated<Rental>>(
-  "/api/proxy/rentals",
-  { query },
-);
-
-watch([projectFilter, equipmentFilter, statusFilter], () => {
-  page.value = 1;
-});
-
-// ── Dropdown data (projects + equipment are readable by every role) ──
-const { data: projectData } = await useFetch<Paginated<Project>>(
-  "/api/proxy/projects",
-  { query: { pageSize: 100 } },
-);
-const projectOptions = computed(() =>
-  (projectData.value?.items ?? []).map((p) => ({
-    label: `${p.code} — ${p.name}`,
-    value: p.id,
-  })),
-);
-
-const { data: equipmentData } = await useFetch<Paginated<Equipment>>(
-  "/api/proxy/equipment",
-  { query: { pageSize: 100 } },
-);
-const equipmentOptions = computed(() =>
-  (equipmentData.value?.items ?? []).map((e) => ({
-    label: `${e.sku} — ${e.name}`,
-    value: e.id,
-  })),
-);
-
-const statusOptions = ["RESERVED", "OUT", "RETURNED", "CANCELLED"].map((s) => ({
-  label: t(`rentalStatus.${s}`),
-  value: s,
-}));
-
-const projectFilterOptions = computed(() => [
-  { label: t("common.allProjects"), value: "ALL" },
-  ...projectOptions.value,
-]);
-const equipmentFilterOptions = computed(() => [
-  { label: t("common.allEquipment"), value: "ALL" },
-  ...equipmentOptions.value,
-]);
-const statusFilterOptions = computed(() => [
-  { label: t("rentals.allStatuses"), value: "ALL" },
-  ...statusOptions,
-]);
-
-const hasActiveFilters = computed(
-  () =>
-    projectFilter.value !== "ALL" ||
-    equipmentFilter.value !== "ALL" ||
-    statusFilter.value !== "ALL",
-);
-
-function clearFilters() {
-  projectFilter.value = "ALL";
-  equipmentFilter.value = "ALL";
-  statusFilter.value = "ALL";
-  page.value = 1;
-}
-
-// ── Create booking modal ──────────────────────────────────────
-const modalOpen = ref(false);
-const form = reactive({
-  projectId: "",
-  equipmentId: "",
-  qty: "1",
-  startDate: "",
-  endDate: "",
-  notes: "",
-});
-
-const schema = z.object({
-  projectId: z.string().min(1, t("common.required")),
-  equipmentId: z.string().min(1, t("common.required")),
-  startDate: z.string().min(1, t("common.required")),
-  endDate: z.string().min(1, t("common.required")),
-});
-
-const availability = ref<number | null>(null);
-const availabilityError = ref(false);
-const checkingAvailability = ref(false);
-const saving = ref(false);
-const formError = ref("");
-
-function errorMessage(err: unknown): string {
-  const d = (err as { data?: { message?: string | string[] } })?.data;
-  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
-  return message || t("common.error");
-}
-
-function openCreate() {
-  Object.assign(form, {
-    projectId: "",
-    equipmentId: "",
-    qty: "1",
-    startDate: "",
-    endDate: "",
-    notes: "",
-  });
-  availability.value = null;
-  availabilityError.value = false;
-  formError.value = "";
-  modalOpen.value = true;
-}
-
-async function checkAvailability() {
-  availability.value = null;
-  availabilityError.value = false;
-  if (!form.equipmentId || !form.startDate || !form.endDate) return;
-  checkingAvailability.value = true;
-  try {
-    const res = await api.rentalAvailability({
-      equipmentId: form.equipmentId,
-      startDate: form.startDate,
-      endDate: form.endDate,
-    });
-    availability.value = res.availableQty;
-  } catch {
-    availabilityError.value = true;
-  } finally {
-    checkingAvailability.value = false;
-  }
-}
-
-// Re-check availability whenever the equipment or the period changes.
-watch(
-  () => [form.equipmentId, form.startDate, form.endDate],
-  () => {
-    if (modalOpen.value) checkAvailability();
-  },
-);
-
-async function onSubmit() {
-  formError.value = "";
-  const qty = Number(form.qty);
-  if (!Number.isInteger(qty) || qty < 1) {
-    formError.value = t("rentals.qtyInvalid");
-    return;
-  }
-  if (availability.value !== null && qty > availability.value) {
-    formError.value = t("rentals.overBook");
-    return;
-  }
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      projectId: form.projectId,
-      equipmentId: form.equipmentId,
-      qty,
-      startDate: form.startDate,
-      endDate: form.endDate,
-    };
-    if (form.notes.trim()) body.notes = form.notes.trim();
-
-    const rental = await api.createRental(body);
-    toast.add({
-      title: t("rentals.bookingSaved"),
-      color: "success",
-      icon: "solar:check-circle-linear",
-    });
-    modalOpen.value = false;
-    await refresh();
-    await router.push(`/rentals/${rental.id}`);
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
-}
-</script>
-
 <template>
   <div class="space-y-5">
     <PageHeader :title="t('rentals.title')" :subtitle="t('rentals.subtitle')">
@@ -462,3 +259,206 @@ async function onSubmit() {
     </UModal>
   </div>
 </template>
+
+<script setup lang="ts">
+import { z } from "zod";
+import type { Equipment, Paginated, Project, Rental } from "~/types/api";
+
+const { t } = useI18n();
+const { can } = useCan();
+const { formatDate } = useFormat();
+const api = useApi();
+const toast = useToast();
+const router = useRouter();
+
+const PAGE_SIZE = 20;
+const canWrite = computed(() => can("rentals", "write"));
+
+// ── Filters ───────────────────────────────────────────────────
+const page = ref(1);
+const projectFilter = ref("ALL");
+const equipmentFilter = ref("ALL");
+const statusFilter = ref("ALL");
+
+const query = computed(() => ({
+  page: page.value,
+  pageSize: PAGE_SIZE,
+  projectId: projectFilter.value === "ALL" ? undefined : projectFilter.value,
+  equipmentId: equipmentFilter.value === "ALL" ? undefined : equipmentFilter.value,
+  status: statusFilter.value === "ALL" ? undefined : statusFilter.value,
+}));
+
+const { data, pending, error, refresh } = await useFetch<Paginated<Rental>>(
+  "/api/proxy/rentals",
+  { query },
+);
+
+watch([projectFilter, equipmentFilter, statusFilter], () => {
+  page.value = 1;
+});
+
+// ── Dropdown data (projects + equipment are readable by every role) ──
+const { data: projectData } = await useFetch<Paginated<Project>>(
+  "/api/proxy/projects",
+  { query: { pageSize: 100 } },
+);
+const projectOptions = computed(() =>
+  (projectData.value?.items ?? []).map((p) => ({
+    label: `${p.code} — ${p.name}`,
+    value: p.id,
+  })),
+);
+
+const { data: equipmentData } = await useFetch<Paginated<Equipment>>(
+  "/api/proxy/equipment",
+  { query: { pageSize: 100 } },
+);
+const equipmentOptions = computed(() =>
+  (equipmentData.value?.items ?? []).map((e) => ({
+    label: `${e.sku} — ${e.name}`,
+    value: e.id,
+  })),
+);
+
+const statusOptions = ["RESERVED", "OUT", "RETURNED", "CANCELLED"].map((s) => ({
+  label: t(`rentalStatus.${s}`),
+  value: s,
+}));
+
+const projectFilterOptions = computed(() => [
+  { label: t("common.allProjects"), value: "ALL" },
+  ...projectOptions.value,
+]);
+const equipmentFilterOptions = computed(() => [
+  { label: t("common.allEquipment"), value: "ALL" },
+  ...equipmentOptions.value,
+]);
+const statusFilterOptions = computed(() => [
+  { label: t("rentals.allStatuses"), value: "ALL" },
+  ...statusOptions,
+]);
+
+const hasActiveFilters = computed(
+  () =>
+    projectFilter.value !== "ALL" ||
+    equipmentFilter.value !== "ALL" ||
+    statusFilter.value !== "ALL",
+);
+
+const clearFilters = () => {
+  projectFilter.value = "ALL";
+  equipmentFilter.value = "ALL";
+  statusFilter.value = "ALL";
+  page.value = 1;
+};
+
+// ── Create booking modal ──────────────────────────────────────
+const modalOpen = ref(false);
+const form = reactive({
+  projectId: "",
+  equipmentId: "",
+  qty: "1",
+  startDate: "",
+  endDate: "",
+  notes: "",
+});
+
+const schema = z.object({
+  projectId: z.string().min(1, t("common.required")),
+  equipmentId: z.string().min(1, t("common.required")),
+  startDate: z.string().min(1, t("common.required")),
+  endDate: z.string().min(1, t("common.required")),
+});
+
+const availability = ref<number | null>(null);
+const availabilityError = ref(false);
+const checkingAvailability = ref(false);
+const saving = ref(false);
+const formError = ref("");
+
+const errorMessage = (err: unknown): string => {
+  const d = (err as { data?: { message?: string | string[] } })?.data;
+  const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
+  return message || t("common.error");
+};
+
+const openCreate = () => {
+  Object.assign(form, {
+    projectId: "",
+    equipmentId: "",
+    qty: "1",
+    startDate: "",
+    endDate: "",
+    notes: "",
+  });
+  availability.value = null;
+  availabilityError.value = false;
+  formError.value = "";
+  modalOpen.value = true;
+};
+
+const checkAvailability = async () => {
+  availability.value = null;
+  availabilityError.value = false;
+  if (!form.equipmentId || !form.startDate || !form.endDate) return;
+  checkingAvailability.value = true;
+  try {
+    const res = await api.rentalAvailability({
+      equipmentId: form.equipmentId,
+      startDate: form.startDate,
+      endDate: form.endDate,
+    });
+    availability.value = res.availableQty;
+  } catch {
+    availabilityError.value = true;
+  } finally {
+    checkingAvailability.value = false;
+  }
+};
+
+// Re-check availability whenever the equipment or the period changes.
+watch(
+  () => [form.equipmentId, form.startDate, form.endDate],
+  () => {
+    if (modalOpen.value) checkAvailability();
+  },
+);
+
+const onSubmit = async () => {
+  formError.value = "";
+  const qty = Number(form.qty);
+  if (!Number.isInteger(qty) || qty < 1) {
+    formError.value = t("rentals.qtyInvalid");
+    return;
+  }
+  if (availability.value !== null && qty > availability.value) {
+    formError.value = t("rentals.overBook");
+    return;
+  }
+  saving.value = true;
+  try {
+    const body: Record<string, unknown> = {
+      projectId: form.projectId,
+      equipmentId: form.equipmentId,
+      qty,
+      startDate: form.startDate,
+      endDate: form.endDate,
+    };
+    if (form.notes.trim()) body.notes = form.notes.trim();
+
+    const rental = await api.createRental(body);
+    toast.add({
+      title: t("rentals.bookingSaved"),
+      color: "success",
+      icon: "solar:check-circle-linear",
+    });
+    modalOpen.value = false;
+    await refresh();
+    await router.push(`/rentals/${rental.id}`);
+  } catch (err) {
+    formError.value = errorMessage(err);
+  } finally {
+    saving.value = false;
+  }
+};
+</script>
