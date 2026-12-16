@@ -143,7 +143,7 @@ export class DashboardController {
     };
   }
 
-  /** Next job, 14-day booking calendar, deliveries for 7 days and double-booked people or vehicles. */
+  /** Next job, deliveries for 7 days and double-booked people or vehicles. */
   @Get("overview")
   async overview(@Req() request: SessionRequest) {
     const may = (resource: string) => canAccess(request.user, `/api/${resource}`, "GET");
@@ -184,7 +184,7 @@ export class DashboardController {
       if (!end || row.endDate > end) lastEnd.set(row.userId, row.endDate);
     }
     return {
-      next: projects.find((project) => project.startDate > now) ?? null, calendar: projects, crewConflicts,
+      next: projects.find((project) => project.startDate > now) ?? null, crewConflicts,
       trips: trips.map((trip) => ({ ...trip, project: trip.projectId ? names.get(trip.projectId) ?? null : null })),
     };
   }

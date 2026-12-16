@@ -30,3 +30,30 @@ export const clashes = (items: readonly { id: string; rowId: string; startDate: 
   });
   return found;
 };
+
+/** Every page of a list that answers { items, total }. `complete` is false past the limit. */
+export const fetchAll = async <T>(request: Fetcher, path: string, query: Record<string, string | number | undefined> = {}) => {
+  const items: T[] = [];
+  let total = 0;
+  for (let page = 1; page <= 10; page++) {
+    const result = await request(`/api/proxy/${path}`, { query: { ...query, page, pageSize: 100 } }) as { items: T[]; total: number };
+    items.push(...result.items);
+    total = result.total;
+    if (result.items.length < 100) break;
+  }
+  return { items, complete: items.length >= total };
+};
+
+/** What is being dragged. The drop target needs it and the browser hides it until the drop. */
+export const dragged: { sourceId?: string; itemId?: string; grabbed?: string } = {};
+export const startDrag = (event: DragEvent, what: typeof dragged) => {
+  Object.assign(dragged, { sourceId: undefined, itemId: undefined, grabbed: undefined }, what);
+  // Firefox only starts a drag that carries data.
+  event.dataTransfer?.setData("text/plain", what.sourceId ?? what.itemId ?? "");
+};
+/** Bars cover the cells under them, so the day comes from where the pointer is along the row. */
+export const dayUnder = (event: MouseEvent, days: string[]): string => {
+  const track = (event.currentTarget as HTMLElement).closest("[data-track]") ?? event.currentTarget as HTMLElement;
+  const { left, width } = track.getBoundingClientRect();
+  return days[Math.min(days.length - 1, Math.max(0, Math.floor((event.clientX - left) / width * days.length)))] ?? "";
+};

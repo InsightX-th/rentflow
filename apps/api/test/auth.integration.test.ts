@@ -64,8 +64,8 @@ test("the owner decides what a role can see, and nobody else can", async () => {
 
     await app.call("roles/CREW", "OWNER", "PUT", { permissions: ["projects", "rentals", "team", "transport"].map((resource) => ({ resource, level: "NONE" })) });
     expect(await app.call<Row[]>("dashboard/upcoming", "CREW")).toEqual([]);
-    const overview = await app.call<{ calendar: Row[]; trips: Row[] }>("dashboard/overview", "CREW");
-    expect([overview.calendar, overview.trips]).toEqual([[], []]);
+    const overview = await app.call<{ next: Row | null; trips: Row[] }>("dashboard/overview", "CREW");
+    expect([overview.next, overview.trips]).toEqual([null, []]);
     await app.call("workspace/kpis/quotations", "CREW", "GET", undefined, 403);
   } finally {
     await app.db.rolePermission.deleteMany();

@@ -1,3 +1,5 @@
+import type { ScheduleGroup, ScheduleRange } from "~/types/schedule";
+
 export interface CalendarBooking {
   id: string; code: string; name: string; venue: string | null; province: string | null; startDate: string; endDate: string;
   status: string; quantity?: number | null;
@@ -21,18 +23,14 @@ export const bookingPeriod = ({ startDate, endDate }: Pick<CalendarBooking, "sta
 };
 
 /** Calendar colours: the ten stages fall into five groups people can tell apart. */
-export const bookingGroups = [
-  { label: "รอยืนยัน", tone: "bg-warning text-[#2b2800]", statuses: ["INQUIRY", "DRAFT", "QUOTED"] },
-  { label: "ยืนยันแล้ว / เตรียมของ", tone: "bg-primary text-white", statuses: ["CONFIRMED", "PREPARING"] },
-  { label: "ออกงานอยู่", tone: "bg-[#7a24a3] text-white", statuses: ["DISPATCHED", "ON_SITE"] },
-  { label: "คืนแล้ว / เสร็จสิ้น", tone: "bg-[#00793f] text-white", statuses: ["RETURNED", "INVOICED", "COMPLETED"] },
-  { label: "ยกเลิก", tone: "bg-accented text-toned", statuses: ["CANCELLED"] },
+export const bookingGroups: (ScheduleGroup & { statuses: string[] })[] = [
+  { key: "pending", label: "รอยืนยัน", tone: "bg-warning text-[#2b2800]", statuses: ["INQUIRY", "DRAFT", "QUOTED"] },
+  { key: "confirmed", label: "ยืนยันแล้ว / เตรียมของ", tone: "bg-primary text-white", statuses: ["CONFIRMED", "PREPARING"] },
+  { key: "out", label: "ออกงานอยู่", tone: "bg-[#7a24a3] text-white", statuses: ["DISPATCHED", "ON_SITE"] },
+  { key: "done", label: "คืนแล้ว / เสร็จสิ้น", tone: "bg-[#00793f] text-white", statuses: ["RETURNED", "INVOICED", "COMPLETED"] },
+  { key: "cancelled", label: "ยกเลิก", tone: "bg-accented text-toned", statuses: ["CANCELLED"] },
 ];
-export const bookingStatus: Record<string, { label: string; tone: string }> = Object.fromEntries(
-  bookingGroups.flatMap(({ label, tone, statuses }) => statuses.map((status) => [status, { label, tone }])));
-
-export const bookingsOn = (bookings: CalendarBooking[], key: string): CalendarBooking[] =>
-  bookings.filter((booking) => dayKey(booking.startDate) <= key && dayKey(booking.endDate) >= key);
+export const bookingGroup = (status: string): string => bookingGroups.find(({ statuses }) => statuses.includes(status))?.key ?? "pending";
 
 type Period = Pick<CalendarBooking, "startDate" | "endDate">;
 export interface WeekBar<T = CalendarBooking> { booking: T; from: number; span: number; lane: number; starts: boolean; ends: boolean }
@@ -48,8 +46,10 @@ export const layoutWeek = <T extends Period>(days: string[], bookings: T[], maxL
     .filter(({ start, end }) => start <= last && end >= first)
     .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end))
     .flatMap(({ booking, start, end }): WeekBar<T>[] => {
-      const from = Math.max(0, daySpan(first, start));
-      const to = Math.min(days.length - 1, daySpan(first, end));
+      // Looked up rather than counted: weekends may be left out of `days`.
+      const from = days.findIndex((day) => day >= start);
+      const to = days.findLastIndex((day) => day <= end);
+      if (from < 0 || to < from) return [];
       const free = lanes.findIndex((busyUntil) => busyUntil < from);
       const lane = free < 0 ? lanes.length : free;
       if (lane >= maxLanes) {
@@ -91,3 +91,20 @@ export const stockSpans = (days: string[], capacity: number, bookings: StockBook
   });
   return spans;
 };
+
+/** Days shown for a range. Weeks start on the chosen day; months and quarters on the first of the month. */
+export const rangeDays = (range: ScheduleRange, anchor: string): string[] => {
+  const months = range === "month" ? 1 : range === "quarter" ? 3 : 0;
+  const first = months ? `${anchor.slice(0, 7)}-01` : anchor;
+  const count = months ? daySpan(first, shiftMonths(first, months)) : range === "week" ? 7 : 14;
+  return Array.from({ length: count }, (_, index) => addDays(first, index));
+};
+/** First day of the month `count` months away. */
+export const shiftMonths = (day: string, count: number): string => {
+  const [year = 0, month = 1] = day.split("-").map(Number);
+  return new Date(Date.UTC(year, month - 1 + count, 1)).toISOString().slice(0, 10);
+};
+export const shiftRange = (range: ScheduleRange, anchor: string, direction: 1 | -1): string =>
+  range === "week" ? addDays(anchor, 7 * direction) : range === "fortnight" ? addDays(anchor, 14 * direction)
+    : shiftMonths(anchor, (range === "quarter" ? 3 : 1) * direction);
+export const isWeekend = (key: string): boolean => [0, 6].includes(dayFrom(key).getUTCDay());

@@ -48,10 +48,10 @@
 
       <section v-if="can('projects')">
         <div class="mb-2 flex items-center justify-between">
-          <h2 class="font-semibold text-highlighted">ปฏิทินการจอง 14 วัน</h2>
-          <UButton to="/projects?view=calendar" variant="link" trailing-icon="solar:arrow-right-linear">ดูทั้งเดือน</UButton>
+          <h2 class="font-semibold text-highlighted">ปฏิทินการจอง</h2>
+          <UButton to="/projects?view=calendar" variant="link" trailing-icon="solar:arrow-right-linear">ดูโปรเจกต์ทั้งหมด</UButton>
         </div>
-        <BookingCalendar :bookings="overview.calendar" />
+        <ProjectCalendar name="dashboard" :defaults="{ range: 'fortnight', hidden: ['cancelled'] }" />
       </section>
 
       <div class="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -101,7 +101,7 @@ interface CalendarProject {
   status: ProjectStatus; quantity: number | null; customer: { name: string };
 }
 interface Trip { id: string; type: "DELIVERY" | "RETURN"; scheduledAt: string; from: string; to: string; project: string | null; vehicle: { plate: string } }
-interface Overview { next: CalendarProject | null; calendar: CalendarProject[]; trips: Trip[]; crewConflicts: number }
+interface Overview { next: CalendarProject | null; trips: Trip[]; crewConflicts: number }
 interface Operations { shortageCount: number; shortages: { id: string; name: string; quantity: number }[]; overdueCount: number; overdue: { equipment: { name: string } }[] }
 
 useHead({ title: "แดชบอร์ด" });
@@ -118,7 +118,7 @@ const { data, error, refresh } = await useAsyncData("dashboard", async () => {
   ]);
   return { stats, overview, operations };
 });
-const overview = computed(() => data.value?.overview ?? { next: null, calendar: [], trips: [], crewConflicts: 0 });
+const overview = computed(() => data.value?.overview ?? { next: null, trips: [], crewConflicts: 0 });
 const operations = computed(() => data.value?.operations ?? { shortageCount: 0, shortages: [], overdueCount: 0, overdue: [] });
 const next = computed(() => overview.value.next);
 

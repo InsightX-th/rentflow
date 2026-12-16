@@ -1,5 +1,5 @@
 <template>
-  <div class="w-72 p-3">
+  <div>
     <p class="font-semibold text-highlighted">{{ title }}</p>
     <p class="text-sm text-muted">{{ state }}</p>
     <ul class="mt-2 space-y-1.5 border-t border-default pt-2 text-sm">

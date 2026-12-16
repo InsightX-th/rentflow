@@ -15,7 +15,7 @@
     </PageHeader>
 
     <UTabs v-model="view" :items="viewOptions" :content="false" class="w-full sm:w-96" />
-    <ProjectMonth v-if="view === 'calendar'" />
+    <ProjectCalendar v-if="view === 'calendar'" name="projects" />
     <template v-else>
 
     <!-- Toolbar -->

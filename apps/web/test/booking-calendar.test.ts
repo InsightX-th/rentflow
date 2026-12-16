@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { addDays, type CalendarBooking, dayKey, layoutWeek, stockSpans, weeksBetween } from "../app/utils/booking-calendar";
+import { addDays, type CalendarBooking, dayKey, layoutWeek, rangeDays, shiftRange, stockSpans, weeksBetween } from "../app/utils/booking-calendar";
 
 const job = (id: string, startDate: string, endDate: string): CalendarBooking =>
   ({ id, code: id, name: id, venue: null, province: null, status: "CONFIRMED", startDate, endDate });
@@ -37,4 +37,18 @@ test("stock spans merge equal days and show shortages", () => {
   ]);
   expect(spans.map(({ from, days: length, free }) => [from, length, free])).toEqual([[1, 2, 6], [3, 1, -2], [4, 1, 2]]);
   expect(stockSpans(days, 10, [{ qty: 4, status: "OUT", startDate: at(-9), endDate: at(-5) }])).toMatchObject([{ from: 0, days: 6, free: 6 }]);
+});
+
+test("ranges: weeks start on the chosen day, months and quarters on the first", () => {
+  const ends = (range: Parameters<typeof rangeDays>[0], day: string) => { const days = rangeDays(range, day); return [days.length, days[0], days.at(-1)]; };
+  expect(ends("week", "2026-12-16")).toEqual([7, "2026-12-16", "2026-12-22"]);
+  expect(ends("month", "2027-02-28")).toEqual([28, "2027-02-01", "2027-02-28"]);
+  expect(ends("quarter", "2026-12-16")).toEqual([90, "2026-12-01", "2027-02-28"]);
+  expect([shiftRange("month", "2026-12-31", 1), shiftRange("quarter", "2026-01-31", -1), shiftRange("fortnight", "2026-12-16", -1)]).toEqual(["2027-01-01", "2025-10-01", "2026-12-02"]);
+});
+
+test("without weekends, jobs join Friday to Monday and weekend-only jobs drop out", () => {
+  const days = ["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22"];
+  const { bars } = layoutWeek(days, [job("long", "2026-12-18T02:00:00Z", "2026-12-21T02:00:00Z"), job("weekend", "2026-12-19T02:00:00Z", "2026-12-20T02:00:00Z"), job("sat", "2026-12-19T02:00:00Z", "2026-12-22T02:00:00Z")], 3);
+  expect(bars.map(({ booking, from, span }) => [booking.id, from, span])).toEqual([["long", 1, 2], ["sat", 2, 2]]);
 });

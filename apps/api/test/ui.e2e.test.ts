@@ -171,7 +171,7 @@ test("projects: required fields, create with the calendar, edit", async () => {
   for (const view of ["บอร์ด", "ปฏิทิน", "รายการ"]) {
     await ui.go("/projects");
     await ui.press(view);
-    await ui.sees(view === "ปฏิทิน" ? "เดือนนี้" : id("งาน"));
+    await ui.sees(view === "ปฏิทิน" ? "ตัวกรอง" : id("งาน"));
   }
 });
 
@@ -188,7 +188,6 @@ test("rentals: book, check out, return", async () => {
   expect(booking).toMatchObject({ qty: 4, status: "RESERVED" });
 
   await ui.go("/timeline");
-  await ui.page.type("main input", id("ไมค์"));
   await ui.sees("ว่าง 4");
 
   // The board must not claim the equipment left before it was checked out.
@@ -611,6 +610,49 @@ test("crew and vehicles: drop a job on a row, then move it", async () => {
   await ui.fill("ปลายทาง", "เวที");
   await ui.save();
   expect((await app.db.transportTrip.findFirstOrThrow({ where: { projectId: project.id } })).scheduledAt.toISOString()).toBe(`${day(9)}T02:00:00.000Z`);
+});
+
+test("every calendar: three layouts, four ranges, filters, and it remembers", async () => {
+  const job = id("คอนเสิร์ต");
+  const person = `SALES ${app.key}`;
+  const calendars: { path: string; name: string; text: string; group: string }[] = [
+    { path: "/dashboard", name: "dashboard", text: job, group: "ยืนยันแล้ว / เตรียมของ" }, { path: "/projects?view=calendar", name: "projects", text: job, group: "ยืนยันแล้ว / เตรียมของ" },
+    { path: "/crew", name: "crew", text: job, group: "รอตอบรับ" }, { path: "/transport", name: "transport", text: job, group: "ส่งของ" },
+    { path: "/timeline", name: "equipment", text: "ว่าง ", group: "มีจอง ยังว่าง" },
+  ];
+  const layout = (name: string) => ui.page.click(`[role=radio][aria-label="${name}"]`);
+  /** What the schedule itself shows; the list of jobs beside it does not count. */
+  const shows = (text: string, wanted = true) => ui.until((text, wanted) =>
+    [...document.querySelectorAll<HTMLElement>("main section[aria-label] [data-track] span, main section[aria-label] li span")].some((el) => el.offsetParent && el.textContent?.includes(text)) === (wanted === "true"),
+  `${wanted ? "" : "no "}"${text}" in the schedule`, text, String(wanted));
+  for (const { path, name, text, group } of calendars) {
+    await ui.go(path);
+    for (const name of ["รายวัน", "ไทม์ไลน์", "ปฏิทิน"]) {
+      await layout(name);
+      await shows(text);
+    }
+    for (const range of ["สัปดาห์", "ไตรมาส", "2 สัปดาห์", "เดือน"]) await ui.choose("ช่วงเวลาที่แสดง", range);
+    await ui.choose("ช่วงเวลาที่แสดง", "ไตรมาส");
+    await layout("ไทม์ไลน์");
+    await shows(text);
+    await ui.press("ตัวกรอง");
+    await ui.page.click(`[aria-label="แสดง ${group}"]`);
+    await ui.page.keyboard.press("Escape");
+    await shows(text, false);
+    const cookie = (await ui.page.cookies()).find((item) => item.name === `rentflow_view_${name}`);
+    expect(JSON.parse(decodeURIComponent(cookie?.value ?? "null")), path).toMatchObject({ layout: "timeline", range: "quarter", hidden: expect.arrayContaining([expect.any(String)]) });
+    await ui.go(path);
+    await ui.press("ตัวกรอง (1)");
+    await ui.press("ล้างตัวกรอง");
+    await ui.page.keyboard.press("Escape");
+    await shows(text);
+  }
+  await ui.press("ตัวกรอง");
+  await ui.page.type("input[aria-label=ค้นหาในตารางนี้]", "ไม่มีชื่อนี้");
+  await ui.sees("ไม่พบรายการตามตัวกรอง");
+  await ui.go("/crew");
+  await layout("ปฏิทิน");
+  await shows(`${person} · ${job}`);
 });
 
 test("reports: every report opens, exports and becomes a document", async () => {
