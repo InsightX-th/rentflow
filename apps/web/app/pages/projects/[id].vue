@@ -165,6 +165,7 @@ const tab = computed({
 
 // ── Actions ───────────────────────────────────────────────────
 const { run } = useAction();
+const { view } = useDocument();
 const closed = computed(() => ["COMPLETED", "CANCELLED"].includes(project.value?.status ?? ""));
 const scan = computed(() => {
   if (!project.value || !can("rentals", "write") || !can("inventory")) return undefined;
@@ -189,7 +190,7 @@ const actions = computed<DropdownMenuItem[][]>(() => {
     { label: "สร้างจากโปรเจกต์นี้", icon: "solar:copy-linear", to: { path: "/projects/new", query: { template: current.id } } },
   ]] : [];
   if (can("rentals") && current.reservations.length) {
-    groups.push([{ label: "ใบเช็กอุปกรณ์ (PDF)", icon: "solar:clipboard-check-linear", href: `/api/proxy/projects/${current.id}/checklist/pdf`, external: true, target: "_blank" }]);
+    groups.push([{ label: "ดูใบเช็กอุปกรณ์", icon: "solar:clipboard-check-linear", onSelect: () => view(`projects/${current.id}/checklist/pdf`, `ใบเช็กอุปกรณ์ ${current.code}`) }]);
   }
   if (canWrite.value) groups.push([
     ...(closed.value ? [] : [{ label: "ยกเลิกโปรเจกต์", icon: "solar:close-circle-linear", color: "error" as const, onSelect: () => setStatus("CANCELLED") }]),

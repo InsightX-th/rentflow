@@ -56,6 +56,8 @@
       </nav>
     </div>
 
+    <DocumentViewer />
+
     <!-- Beside the page where there is room for both, over it where there is not. -->
     <template v-if="can('assistant', 'write')">
       <aside v-if="wide && assistantOpen" class="my-2 mr-2 flex w-96 shrink-0 overflow-hidden rounded-2xl border border-default bg-default print:hidden"><AssistantPanel /></aside>

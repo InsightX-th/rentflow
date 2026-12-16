@@ -6,7 +6,7 @@
         <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-primary-soft text-primary"><UIcon :name="file.icon" class="size-5" /></span>
         <div class="min-w-0 flex-1"><p class="text-sm font-medium">{{ file.kind }}</p><p class="truncate text-xs text-muted">{{ file.title }}</p></div>
         <StatusBadge v-if="file.status" :status="file.status" :kind="file.statusKind" class="hidden sm:inline-flex" />
-        <UButton :href="`/api/proxy/${file.path}`" external download variant="soft" icon="solar:download-linear" :aria-label="`ดาวน์โหลด ${file.kind} ${file.title}`">PDF</UButton>
+        <UButton variant="soft" icon="solar:eye-linear" :aria-label="`ดู ${file.kind} ${file.title}`" @click="view(file.path, `${file.kind} ${file.title}`)">ดูเอกสาร</UButton>
       </li>
     </ul>
   </section>
@@ -16,6 +16,7 @@
 import type { ProjectDetail } from "~/types/api";
 
 const props = defineProps<{ project: ProjectDetail }>();
+const { view } = useDocument();
 interface File { kind: string; title: string; path: string; icon: string; status?: string; statusKind?: "quotation" | "contract" | "invoice" }
 const files = computed<File[]>(() => [
   ...(props.project.reservations.some((row) => row.status !== "CANCELLED")

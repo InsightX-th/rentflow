@@ -25,7 +25,7 @@
       <div class="flex flex-wrap items-center gap-2 border-b border-default p-4">
         <h2 class="mr-auto font-semibold text-highlighted">อุปกรณ์ในโปรเจกต์ <span class="font-normal text-muted">({{ rows.length }} รายการ)</span></h2>
         <UButton v-if="canBook" to="/rentals/kits" variant="soft" color="neutral" icon="solar:box-linear">จองทั้งแพ็กเกจ</UButton>
-        <UButton v-if="rows.length" :href="`/api/proxy/projects/${project.id}/checklist/pdf`" external download variant="soft" color="neutral" icon="solar:clipboard-check-linear">ใบเช็กอุปกรณ์</UButton>
+        <UButton v-if="rows.length" variant="soft" color="neutral" icon="solar:clipboard-check-linear" @click="view(`projects/${project.id}/checklist/pdf`, `ใบเช็กอุปกรณ์ ${project.code}`)">ใบเช็กอุปกรณ์</UButton>
         <UButton v-if="rows.length && can('rentals', 'write')" icon="solar:document-add-linear" :loading="busy === 'quote'" @click="quote">สร้างใบเสนอราคา</UButton>
       </div>
       <EmptyState v-if="!rows.length" title="ยังไม่มีอุปกรณ์" description="เลือกจากรายการด้านข้าง ระบบแสดงเฉพาะจำนวนที่ว่างในวันของโปรเจกต์นี้" class="border-0" />
@@ -65,6 +65,7 @@ const emit = defineEmits<{ changed: []; quoted: [] }>();
 const { can } = useCan();
 const { formatMoney, formatDate } = useFormat();
 const { busy, run } = useAction();
+const { view } = useDocument();
 const base = `/api/proxy/projects/${props.project.id}`;
 const canBook = computed(() => can("rentals", "write") && can("equipment") && !["CANCELLED", "COMPLETED"].includes(props.project.status));
 

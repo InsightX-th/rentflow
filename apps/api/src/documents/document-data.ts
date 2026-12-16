@@ -46,13 +46,17 @@ const noteBlocks = (notes: string | null): Pick<RentalQuotationDocument, "notes"
     : { notes: [], terms: { title: "หมายเหตุ", paragraphs } };
 };
 
-const base = (company: CompanyProfile | null, customer: Customer) => ({
+export const letterhead = (company: CompanyProfile | null) => ({
   company: {
     name: dash(company?.nameTh || company?.nameEn), phone: dash(company?.phone), website: dash(company?.website),
     address: dash(company?.address),
     taxId: dash(company?.taxId) + (company?.branch ? ` (${company.branch})` : ""),
   },
   logo: company?.logo ?? null,
+});
+
+const base = (company: CompanyProfile | null, customer: Customer) => ({
+  ...letterhead(company),
   banks: Array.isArray(company?.banks)
     ? (company.banks as unknown[]).filter(isRecord).map((bank) => ({ name: String(bank.name ?? ""), account: String(bank.account ?? ""), logo: typeof bank.logo === "string" ? bank.logo : null }))
     : [],

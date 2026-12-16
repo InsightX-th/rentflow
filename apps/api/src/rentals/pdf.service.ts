@@ -2,6 +2,7 @@ import { Injectable, type OnModuleDestroy, ServiceUnavailableException } from "@
 import * as fs from "node:fs";
 import * as path from "node:path";
 import puppeteer, { type Browser } from "puppeteer-core";
+import { type ReportDocument, reportHtml } from "../documents/report.html";
 import { rentalQuotationHtml, type RentalQuotationDocument } from "../documents/rental-quotation.html";
 
 /** Chrome/Chromium executables to try, in order. Override with CHROME_PATH. */
@@ -74,8 +75,8 @@ export class PdfService implements OnModuleDestroy {
     return this.browserPromise;
   }
 
-  async render(document: RentalQuotationDocument): Promise<Buffer> {
-    const html = rentalQuotationHtml(document, fontCss());
+  async render(document: RentalQuotationDocument | ReportDocument): Promise<Buffer> {
+    const html = "columns" in document ? reportHtml(document, fontCss()) : rentalQuotationHtml(document, fontCss());
     if (this.activeRenders >= 2) {
       throw new ServiceUnavailableException("กำลังสร้างเอกสารหลายรายการ กรุณาลองใหม่");
     }

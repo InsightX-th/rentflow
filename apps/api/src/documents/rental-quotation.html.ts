@@ -64,6 +64,8 @@ const PAGINATE = `globalThis.paginate = () => {
     return page.querySelector('.items tbody');
   };
   let page = newPage();
+  // Only the first sheet carries the summary of a report.
+  page.append(part('q-intro').cloneNode(true));
   let body = null;
   for (const row of [...part('q-rows').querySelectorAll('tr')]) {
     body ??= newTable(page);
@@ -111,133 +113,14 @@ export const toParagraphs = (text: string, size = 500): string[] =>
     return [...blocks, chars.join("")];
   });
 
-export const rentalQuotationHtml = (doc: RentalQuotationDocument, fontFace = ""): string => {
-  const itemRows = doc.items
-    .map(
-      (item, index) => `<tr>
-        <td class="c">${index + 1}</td>
-        <td><div class="name">${e(item.name)}</div>${item.variant ? `<div class="variant">สภาพสินค้า: ${e(item.variant)}</div>` : ""}${item.detail ? `<div class="muted detail">${e(item.detail)}</div>` : ""}</td>
-        <td class="c">${e(item.quantity)}</td>
-        ${
-          doc.checks
-            ? `${doc.checks.map(() => '<td class="c"><span class="box"></span></td>').join("")}<td></td>`
-            : `<td class="r">${e(item.unitPrice)}</td>
-        <td class="c">${e(item.discount)}</td>
-        <td class="r">${e(item.total)}</td>`
-        }
-      </tr>`,
-    )
-    .join("");
-  const summaryRows = doc.summary
-    .map(
-      (row) =>
-        `<tr><th>${e(row.label)}${row.note ? `<div class="muted note">${e(row.note)}</div>` : ""}</th><td>${e(row.value)}</td></tr>`,
-    )
-    .join("");
-  const banks = doc.banks
-    .map(
-      (bank) => `<div class="bank">${bank.logo ? `<img src="${e(bank.logo)}" alt="">` : ""}<div>
-        <b>${e(bank.name)}</b><div>${e(bank.account)}</div><div class="muted">${e(doc.company.name)}</div>
-      </div></div>`,
-    )
-    .join("");
-  const customer = doc.customer;
-  const header = `  <div class="head">
-    <div class="company">
-      ${doc.logo ? `<img src="${e(doc.logo)}" alt="${e(doc.company.name)}">` : ""}
-      <div>
-        <h2>${e(doc.company.name)}</h2>
-        <div class="info">
-          <p>${e(doc.company.address)}</p>
-          <p><b>โทร</b> ${e(doc.company.phone)} &nbsp;·&nbsp; <b>เว็บไซต์</b> ${e(doc.company.website)}</p>
-          <p><b>เลขประจำตัวผู้เสียภาษี</b> ${e(doc.company.taxId)}</p>
-        </div>
-      </div>
-    </div>
-    <div class="doc">
-      <h1>${e(doc.title)}</h1>
-      <table>
-        <tr><td>เลขที่เอกสาร</td><td>${e(doc.number)}</td></tr>
-        <tr><td>วันที่เอกสาร</td><td>${e(doc.issuedAt)}</td></tr>
-        ${doc.orderNumber ? `<tr><td>อ้างอิงคำสั่งเช่า</td><td>#${e(doc.orderNumber)}</td></tr>` : ""}
-        <tr><td>ช่วงเวลาเช่า</td><td>${e(doc.period)}</td></tr>
-        <tr><td>การจัดส่ง</td><td>${e(doc.shippingMethod)}</td></tr>
-        ${doc.validity ? `<tr class="sep"><td>ยืนราคาภายใน</td><td>${doc.validity.days} วัน</td></tr><tr><td>วันที่หมดอายุ</td><td>${e(doc.validity.expiresAt)}</td></tr>` : ""}
-      </table>
-    </div>
-  </div>
-
-  <div class="customer">
-    <table>
-      <tr><td>ลูกค้า</td><td>${e(customer.name)}</td></tr>
-      ${customer.billingName ? `<tr><td>ออกในนาม</td><td>${e(customer.billingName)}</td></tr>` : ""}
-      <tr><td>ที่อยู่</td><td>${e(customer.address)}</td></tr>
-    </table>
-    <table>
-      <tr><td>เบอร์โทรศัพท์</td><td>${e(customer.phone)}</td></tr>
-      <tr><td>อีเมล</td><td>${e(customer.email)}</td></tr>
-      ${customer.taxId === null ? "" : `<tr><td>เลขประจำตัวผู้เสียภาษี</td><td>${e(customer.taxId || "-")}</td></tr>`}
-    </table>
-  </div>
-
-`;
-  const table = `  <table class="items">
-    <thead>
-      <tr>
-        <th style="width: 6%">ลำดับ</th>
-        <th style="width: ${doc.checks ? 42 : 44}%; text-align: left">รายการ</th>
-        <th style="width: 8%">จำนวน</th>
-        ${
-          doc.checks
-            ? `${doc.checks.map((check) => `<th style="width: 10%">${e(check)}</th>`).join("")}
-        <th style="width: 14%; text-align: left">หมายเหตุ</th>`
-            : `<th style="width: 15%; text-align: right">ราคา / หน่วย</th>
-        <th style="width: 10%">ส่วนลด</th>
-        <th style="width: 17%; text-align: right">มูลค่ารวม</th>`
-        }
-      </tr>
-    </thead>
-    <tbody></tbody>
-  </table>
-
-`;
-  const terms = doc.terms
-    ? `<p class="term term-title"><b>${e(doc.terms.title)}</b></p>${doc.terms.paragraphs.map((line) => `<p class="term">${e(line)}</p>`).join("")}`
-    : "";
-  const bottom = doc.checks
-    ? `<div><b>หมายเหตุเพิ่มเติม</b><div class="remark"></div></div>`
-    : `<div class="bottom">
-    <div class="left">
-      ${doc.notes.length ? `<div><b>หมายเหตุ</b><ul>${doc.notes.map((note) => `<li>${e(note)}</li>`).join("")}</ul></div>` : ""}
-      ${
-        doc.payment
-          ? `<div><b>การชำระเงิน</b><p>ชำระแล้วผ่าน ${e(doc.payment.method)}</p>${doc.payment.reference ? `<p>เลขอ้างอิง ${e(doc.payment.reference)}</p>` : ""}</div>`
-          : banks
-            ? `<div><b>ชำระเงิน (โอนเงินเข้าบัญชีในนามบริษัทเท่านั้น)</b><div class="banks">${banks}</div></div>`
-            : ""
-      }
-    </div>
-    <div class="totals">
-      <table>
-        ${summaryRows}
-        <tr class="net"><th>ยอดสุทธิ</th><td>${e(doc.netAmount)}</td></tr>
-      </table>
-      <p class="text">( ${e(doc.netText)} )</p>
-    </div>
-  </div>`;
-  const footer = `  <div class="footer">
-  ${bottom}
-
-  <div class="signs">
-${doc.signs.map((sign) => `    <div class="sign"><div class="line"></div><b>${e(sign)}</b><div>วันที่ ....................</div></div>`).join("\n")}
-  </div>
-  </div>
-`;
-  return `<!DOCTYPE html>
+/** The sheet every document is printed on. Each part is already escaped HTML; paginate() lays them out. */
+export const documentPage = ({ title, header, intro = "", table, rows, terms = "", footer, css = "", fontFace = "" }: {
+  title: string; header: string; intro?: string; table: string; rows: string; terms?: string; footer: string; css?: string; fontFace?: string;
+}): string => `<!DOCTYPE html>
 <html lang="th">
 <head>
 <meta charset="utf-8">
-<title>${e(doc.title)} ${e(doc.number)}</title>
+<title>${e(title)}</title>
 <!-- Google Sans (มีชุดอักษรไทย) จาก Google Fonts — โหลดไม่ได้จะใช้ Noto Sans Thai ที่ฝังมากับ API แทน -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=block">
 <style>
@@ -309,15 +192,149 @@ ${doc.signs.map((sign) => `    <div class="sign"><div class="line"></div><b>${e(
   .signs { display: flex; justify-content: center; gap: 140px; }
   .sign { width: 180px; text-align: center; display: flex; flex-direction: column; gap: 6px; }
   .sign .line { height: 26px; border-bottom: 1px dashed #9a9a9a; }
-${doc.checks ? CHECKLIST_CSS : ""}</style>
+${css}</style>
 </head>
 <body>
 <template id="q-header">${header}</template>
+<template id="q-intro">${intro}</template>
 <template id="q-table">${table}</template>
-<template id="q-rows"><table><tbody>${itemRows}</tbody></table></template>
+<template id="q-rows"><table><tbody>${rows}</tbody></table></template>
 <template id="q-terms">${terms}</template>
 <template id="q-footer">${footer}</template>
 <script>${PAGINATE}</script>
 </body>
 </html>`;
+
+/** Company on the left, title and document details on the right. Every document starts with it. */
+export const documentHead = (
+  { company, logo, title }: Pick<RentalQuotationDocument, "company" | "logo" | "title">, details: string,
+) => `  <div class="head">
+    <div class="company">
+      ${logo ? `<img src="${e(logo)}" alt="${e(company.name)}">` : ""}
+      <div>
+        <h2>${e(company.name)}</h2>
+        <div class="info">
+          <p>${e(company.address)}</p>
+          <p><b>โทร</b> ${e(company.phone)} &nbsp;·&nbsp; <b>เว็บไซต์</b> ${e(company.website)}</p>
+          <p><b>เลขประจำตัวผู้เสียภาษี</b> ${e(company.taxId)}</p>
+        </div>
+      </div>
+    </div>
+    <div class="doc">
+      <h1>${e(title)}</h1>
+      <table>
+${details}
+      </table>
+    </div>
+  </div>`;
+
+export const documentSigns = (signs: readonly string[]) => `<div class="signs">
+${signs.map((sign) => `    <div class="sign"><div class="line"></div><b>${e(sign)}</b><div>วันที่ ....................</div></div>`).join("\n")}
+  </div>`;
+
+export const rentalQuotationHtml = (doc: RentalQuotationDocument, fontFace = ""): string => {
+  const itemRows = doc.items
+    .map(
+      (item, index) => `<tr>
+        <td class="c">${index + 1}</td>
+        <td><div class="name">${e(item.name)}</div>${item.variant ? `<div class="variant">สภาพสินค้า: ${e(item.variant)}</div>` : ""}${item.detail ? `<div class="muted detail">${e(item.detail)}</div>` : ""}</td>
+        <td class="c">${e(item.quantity)}</td>
+        ${
+          doc.checks
+            ? `${doc.checks.map(() => '<td class="c"><span class="box"></span></td>').join("")}<td></td>`
+            : `<td class="r">${e(item.unitPrice)}</td>
+        <td class="c">${e(item.discount)}</td>
+        <td class="r">${e(item.total)}</td>`
+        }
+      </tr>`,
+    )
+    .join("");
+  const summaryRows = doc.summary
+    .map(
+      (row) =>
+        `<tr><th>${e(row.label)}${row.note ? `<div class="muted note">${e(row.note)}</div>` : ""}</th><td>${e(row.value)}</td></tr>`,
+    )
+    .join("");
+  const banks = doc.banks
+    .map(
+      (bank) => `<div class="bank">${bank.logo ? `<img src="${e(bank.logo)}" alt="">` : ""}<div>
+        <b>${e(bank.name)}</b><div>${e(bank.account)}</div><div class="muted">${e(doc.company.name)}</div>
+      </div></div>`,
+    )
+    .join("");
+  const customer = doc.customer;
+  const header = `${documentHead(doc, `        <tr><td>เลขที่เอกสาร</td><td>${e(doc.number)}</td></tr>
+        <tr><td>วันที่เอกสาร</td><td>${e(doc.issuedAt)}</td></tr>
+        ${doc.orderNumber ? `<tr><td>อ้างอิงคำสั่งเช่า</td><td>#${e(doc.orderNumber)}</td></tr>` : ""}
+        <tr><td>ช่วงเวลาเช่า</td><td>${e(doc.period)}</td></tr>
+        <tr><td>การจัดส่ง</td><td>${e(doc.shippingMethod)}</td></tr>
+        ${doc.validity ? `<tr class="sep"><td>ยืนราคาภายใน</td><td>${doc.validity.days} วัน</td></tr><tr><td>วันที่หมดอายุ</td><td>${e(doc.validity.expiresAt)}</td></tr>` : ""}`)}
+
+  <div class="customer">
+    <table>
+      <tr><td>ลูกค้า</td><td>${e(customer.name)}</td></tr>
+      ${customer.billingName ? `<tr><td>ออกในนาม</td><td>${e(customer.billingName)}</td></tr>` : ""}
+      <tr><td>ที่อยู่</td><td>${e(customer.address)}</td></tr>
+    </table>
+    <table>
+      <tr><td>เบอร์โทรศัพท์</td><td>${e(customer.phone)}</td></tr>
+      <tr><td>อีเมล</td><td>${e(customer.email)}</td></tr>
+      ${customer.taxId === null ? "" : `<tr><td>เลขประจำตัวผู้เสียภาษี</td><td>${e(customer.taxId || "-")}</td></tr>`}
+    </table>
+  </div>
+
+`;
+  const table = `  <table class="items">
+    <thead>
+      <tr>
+        <th style="width: 6%">ลำดับ</th>
+        <th style="width: ${doc.checks ? 42 : 44}%; text-align: left">รายการ</th>
+        <th style="width: 8%">จำนวน</th>
+        ${
+          doc.checks
+            ? `${doc.checks.map((check) => `<th style="width: 10%">${e(check)}</th>`).join("")}
+        <th style="width: 14%; text-align: left">หมายเหตุ</th>`
+            : `<th style="width: 15%; text-align: right">ราคา / หน่วย</th>
+        <th style="width: 10%">ส่วนลด</th>
+        <th style="width: 17%; text-align: right">มูลค่ารวม</th>`
+        }
+      </tr>
+    </thead>
+    <tbody></tbody>
+  </table>
+
+`;
+  const terms = doc.terms
+    ? `<p class="term term-title"><b>${e(doc.terms.title)}</b></p>${doc.terms.paragraphs.map((line) => `<p class="term">${e(line)}</p>`).join("")}`
+    : "";
+  const bottom = doc.checks
+    ? `<div><b>หมายเหตุเพิ่มเติม</b><div class="remark"></div></div>`
+    : `<div class="bottom">
+    <div class="left">
+      ${doc.notes.length ? `<div><b>หมายเหตุ</b><ul>${doc.notes.map((note) => `<li>${e(note)}</li>`).join("")}</ul></div>` : ""}
+      ${
+        doc.payment
+          ? `<div><b>การชำระเงิน</b><p>ชำระแล้วผ่าน ${e(doc.payment.method)}</p>${doc.payment.reference ? `<p>เลขอ้างอิง ${e(doc.payment.reference)}</p>` : ""}</div>`
+          : banks
+            ? `<div><b>ชำระเงิน (โอนเงินเข้าบัญชีในนามบริษัทเท่านั้น)</b><div class="banks">${banks}</div></div>`
+            : ""
+      }
+    </div>
+    <div class="totals">
+      <table>
+        ${summaryRows}
+        <tr class="net"><th>ยอดสุทธิ</th><td>${e(doc.netAmount)}</td></tr>
+      </table>
+      <p class="text">( ${e(doc.netText)} )</p>
+    </div>
+  </div>`;
+  const footer = `  <div class="footer">
+  ${bottom}
+
+  ${documentSigns(doc.signs)}
+  </div>
+`;
+  return documentPage({
+    title: `${doc.title} ${doc.number}`, header, table, rows: itemRows, terms, footer, css: doc.checks ? CHECKLIST_CSS : "", fontFace,
+  });
 };

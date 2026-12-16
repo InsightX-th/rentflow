@@ -571,22 +571,14 @@ const recordAcceptance = async () => {
 const detailPending = ref(false);
 const transitioning = ref(false);
 
-const downloadPdf = (id: string) => {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/contracts/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-};
-
+const { view } = useDocument();
 /** Secondary actions for the "more" menu (view is the number link itself). */
 const moreMenuItems = (c: RentalContract): DropdownMenuItem[][] => {
   const items: DropdownMenuItem[] = [
     {
-      label: t("common.downloadPdf"),
-      icon: "solar:download-linear",
-      onSelect: () => downloadPdf(c.id),
+      label: t("common.viewDocument"),
+      icon: "solar:eye-linear",
+      onSelect: () => view(`rentals/contracts/${c.id}/pdf`, `สัญญาเช่า ${c.number}`),
     },
   ];
   if (canWrite.value && c.status === "DRAFT") {

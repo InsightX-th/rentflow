@@ -728,22 +728,14 @@ const detail = ref<Quotation | null>(null);
 const detailPending = ref(false);
 const transitioning = ref(false);
 
-const downloadPdf = (id: string) => {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/quotations/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-};
-
+const { view } = useDocument();
 /** Secondary actions for the "more" menu (view is the number link itself). */
 const moreMenuItems = (q: Quotation): DropdownMenuItem[][] => {
   const items: DropdownMenuItem[] = [
     {
-      label: t("common.downloadPdf"),
-      icon: "solar:download-linear",
-      onSelect: () => downloadPdf(q.id),
+      label: t("common.viewDocument"),
+      icon: "solar:eye-linear",
+      onSelect: () => view(`rentals/quotations/${q.id}/pdf`, `ใบเสนอราคา ${q.number}`),
     },
   ];
   if (canWrite.value && q.status === "DRAFT") {

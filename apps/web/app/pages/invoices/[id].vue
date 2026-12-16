@@ -3,7 +3,7 @@
     <PageHeader :title="invoice?.number || t('common.loading')" :subtitle="invoice?.customer?.name">
       <template #actions>
         <StatusBadge v-if="invoice" :status="invoice.status" kind="invoice" />
-        <UButton v-if="invoice" :href="`/api/proxy/invoices/${invoice.id}/pdf`" external download variant="outline" color="neutral" icon="solar:download-minimalistic-linear">ใบแจ้งหนี้ PDF</UButton>
+        <UButton v-if="invoice" variant="outline" color="neutral" icon="solar:eye-linear" @click="view(`invoices/${invoice.id}/pdf`, `ใบแจ้งหนี้ ${invoice.number}`)">ดูใบแจ้งหนี้</UButton>
         <UButton
           v-if="canWrite && invoice?.status === 'DRAFT'"
           color="primary"
@@ -119,7 +119,7 @@
                 <td class="px-3 py-2.5 text-toned">{{ t(`invoices.${pay.method}`) }}</td>
                 <td class="px-3 py-2.5 text-xs text-muted">{{ pay.reference || "—" }}</td>
                 <td class="px-3 py-2.5 text-xs text-muted tabular-nums sm:whitespace-nowrap">{{ formatDateTime(pay.paidAt) }}</td>
-                <td class="px-3 py-1.5"><UButton :href="`/api/proxy/invoices/payments/${pay.id}/pdf`" external download size="sm" variant="soft" icon="solar:download-minimalistic-linear">PDF</UButton></td>
+                <td class="px-3 py-1.5"><UButton size="sm" variant="soft" icon="solar:eye-linear" @click="view(`invoices/payments/${pay.id}/pdf`, `ใบเสร็จรับเงิน ${invoice.number}`)">ดูใบเสร็จ</UButton></td>
               </tr>
             </tbody>
           </table>
@@ -175,6 +175,7 @@ import type { InvoiceDetail } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
+const { view } = useDocument();
 const { formatMoney, formatDate, formatDateTime } = useFormat();
 const api = useApi();
 const toast = useToast();

@@ -19,11 +19,12 @@
       <p v-else-if="status === 'pending'" role="status">กำลังโหลด…</p>
       <p v-else-if="!data.items.length" class="text-muted">ไม่พบรายการรับชำระ</p>
       <ul v-else class="divide-y divide-default rounded-lg border border-default">
-        <li v-for="payment in data.items" :key="payment.id" class="grid gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-4">
+        <li v-for="payment in data.items" :key="payment.id" class="grid gap-x-3 gap-y-1 px-4 py-3 sm:grid-cols-[1fr_1.5fr_1.5fr_1fr_auto] sm:items-center">
           <NuxtLink :to="`/invoices/${payment.invoice.id}`" class="text-primary">{{ payment.invoice.number }}</NuxtLink>
           <span>{{ payment.invoice.customer.name }}</span>
           <span class="text-sm text-muted">{{ formatDate(payment.paidAt) }} · {{ methods.find(item => item.value === payment.method)?.label }}</span>
           <span class="font-medium">{{ formatMoney(payment.amount) }}</span>
+          <UButton size="sm" variant="soft" icon="solar:eye-linear" class="justify-self-start" @click="view(`invoices/payments/${payment.id}/pdf`, `ใบเสร็จรับเงิน ${payment.invoice.number}`)">ดูใบเสร็จ</UButton>
         </li>
       </ul>
       <PaginationBar v-model:page="page" :page-size="data.pageSize" :total="data.total" />
@@ -40,6 +41,7 @@ interface Payment {
 }
 useHead({ title: "รายการรับชำระ" });
 const { can } = useCan();
+const { view } = useDocument();
 const { formatDate, formatMoney } = useFormat();
 const request = useRequestFetch();
 const page = ref(1);

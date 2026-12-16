@@ -140,9 +140,9 @@
                         variant="ghost"
                         color="neutral"
                         size="sm"
-                        icon="solar:download-linear"
-                        :aria-label="t('common.downloadPdf')"
-                        @click="downloadPdf('quotations', q.id)"
+                        icon="solar:eye-linear"
+                        :aria-label="t('common.viewDocument')"
+                        @click="view(`rentals/quotations/${q.id}/pdf`, `ใบเสนอราคา ${q.number}`)"
                       />
                       <UButton
                         :to="manageLink"
@@ -185,9 +185,9 @@
                 variant="ghost"
                 color="neutral"
                 size="xs"
-                icon="solar:download-linear"
-                :aria-label="t('common.downloadPdf')"
-                @click="downloadPdf('quotations', q.id)"
+                icon="solar:eye-linear"
+                :aria-label="t('common.viewDocument')"
+                @click="view(`rentals/quotations/${q.id}/pdf`, `ใบเสนอราคา ${q.number}`)"
               />
             </div>
           </div>
@@ -274,9 +274,9 @@
                         variant="ghost"
                         color="neutral"
                         size="sm"
-                        icon="solar:download-linear"
-                        :aria-label="t('common.downloadPdf')"
-                        @click="downloadPdf('contracts', c.id)"
+                        icon="solar:eye-linear"
+                        :aria-label="t('common.viewDocument')"
+                        @click="view(`rentals/contracts/${c.id}/pdf`, `สัญญาเช่า ${c.number}`)"
                       />
                       <UButton
                         :to="manageLink"
@@ -319,9 +319,9 @@
                 variant="ghost"
                 color="neutral"
                 size="xs"
-                icon="solar:download-linear"
-                :aria-label="t('common.downloadPdf')"
-                @click="downloadPdf('contracts', c.id)"
+                icon="solar:eye-linear"
+                :aria-label="t('common.viewDocument')"
+                @click="view(`rentals/contracts/${c.id}/pdf`, `สัญญาเช่า ${c.number}`)"
               />
             </div>
           </div>
@@ -575,14 +575,7 @@ const refreshActive = () => {
   else refreshInvoices();
 };
 
-const downloadPdf = (kind: "quotations" | "contracts", id: string) => {
-  const link = document.createElement("a");
-  link.href = `/api/proxy/rentals/${kind}/${id}/pdf`;
-  link.download = "";
-  document.body.append(link);
-  link.click();
-  link.remove();
-};
+const { view } = useDocument();
 
 const manageLink = computed(() => {
   if (tab.value === "quotations") return "/quotations";

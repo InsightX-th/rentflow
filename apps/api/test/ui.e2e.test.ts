@@ -33,6 +33,17 @@ const pdf = async (path: string) => {
   expect(Buffer.from(await response.arrayBuffer()).subarray(0, 5).toString(), path).toBe("%PDF-");
 };
 
+/** The document viewer is open and holds a PDF with this name, ready to save. */
+const viewer = async (name: RegExp) => {
+  await ui.page.waitForSelector("[role=dialog] a[download]", { timeout: 20_000 });
+  const file = await ui.page.$eval("[role=dialog] a[download]", async (link) => {
+    const { href, download } = link as HTMLAnchorElement;
+    return { download, head: (await (await fetch(href)).text()).slice(0, 5), framed: document.querySelector("[role=dialog] iframe")?.getAttribute("src")?.startsWith(href) };
+  });
+  expect(file).toMatchObject({ head: "%PDF-", framed: true });
+  expect(file.download).toMatch(name);
+};
+
 test("sign-in explains what is missing and refuses a wrong password", async () => {
   const guest = await Screen.open(browser, app);
   await guest.go("/projects");
@@ -285,14 +296,8 @@ test("quotations: edit a draft, then reject it; download from the button", async
     await expect.poll(async () => (await now()).status).toBe(status);
   }
   await ui.go("/documents");
-  await ui.page.evaluate(() => {
-    // Records the link the button opens instead of saving a file.
-    HTMLAnchorElement.prototype.click = function (this: HTMLAnchorElement) { document.body.dataset.link = this.getAttribute("href") ?? ""; };
-  });
-  await ui.press("ดาวน์โหลด PDF");
-  const link = await ui.page.evaluate(() => document.body.dataset.link ?? "");
-  expect(link).toMatch(/^\/api\/proxy\/rentals\/quotations\/.+\/pdf$/);
-  await pdf(link.replace("/api/proxy/", ""));
+  await ui.press("ดูเอกสาร");
+  await viewer(/^quotation-/);
 });
 
 test("contracts: activate and record the customer's acceptance", async () => {
@@ -608,7 +613,7 @@ test("crew and vehicles: drop a job on a row, then move it", async () => {
   expect((await app.db.transportTrip.findFirstOrThrow({ where: { projectId: project.id } })).scheduledAt.toISOString()).toBe(`${day(9)}T02:00:00.000Z`);
 });
 
-test("reports: every report opens, exports and prints", async () => {
+test("reports: every report opens, exports and becomes a document", async () => {
   await ui.go("/reports");
   const names = await ui.page.$$eval("nav[aria-label=รายงาน] a", (links) => links.map((link) => link.textContent?.trim() ?? ""));
   expect(names).toHaveLength(12);
@@ -616,7 +621,11 @@ test("reports: every report opens, exports and prints", async () => {
     await ui.press(name);
     await ui.until((name) => document.querySelector("main h1")?.parentElement?.innerText.includes(name) && !document.querySelector("main .space-y-4.opacity-60"), name, name);
     expect(await ui.page.$$("main [role=alert]"), name).toHaveLength(0);
+    const report = new URL(ui.page.url()).searchParams.get("report") ?? "revenue";
+    await pdf(`reports/${report}/pdf?from=${day(-30)}&to=${day(0)}`);
   }
+  await ui.press("ดูเอกสาร");
+  await viewer(/^report-stock/);
   await ui.go("/reports?report=customers");
   await ui.sees(id("ลูกค้า"));
   await ui.page.evaluate(() => {

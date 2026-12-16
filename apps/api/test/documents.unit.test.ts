@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { canAccess, resolvePermissions } from "../src/auth/permissions";
 import { bahtText } from "../src/documents/baht-text";
+import { reportHtml } from "../src/documents/report.html";
 import { rentalQuotationHtml, toParagraphs } from "../src/documents/rental-quotation.html";
 import { assetCode, SCANNABLE, unitCode } from "../src/operations/unit-code";
 
@@ -35,6 +36,22 @@ describe("PDF template", () => {
     });
     expect(html).not.toContain("<img");
   });
+});
+
+describe("report document", () => {
+  const evil = `<img src=x onerror="alert('1')">`;
+  const base = {
+    company: { name: evil, address: evil, phone: evil, taxId: evil, website: evil }, logo: null, banks: [], title: evil, period: evil, issuedAt: evil, issuedBy: evil, note: evil,
+    kpis: [{ label: evil, value: 1, format: "money" as const }],
+    chart: { format: "money" as const, time: false, series: [evil], points: [{ label: evil, values: [5] }] },
+    columns: [{ key: "a", label: evil, format: "text" as const }, { key: "b", label: "ยอด", format: "money" as const }, { key: "c", label: "สัดส่วน", format: "percent" as const }],
+  };
+  test("escapes every field and adds up the money, not the percentages", () => {
+    const html = reportHtml({ ...base, rows: [{ a: evil, b: 1200.5, c: 60 }, { a: "x", b: 800, c: 40 }] });
+    expect(html).not.toContain("<img");
+    expect(html).toMatch(/<tr class="total"><td class="l">รวม<\/td><td class="r">2,000\.50<\/td><td class="r"><\/td><\/tr>/);
+  });
+  test("says so when there is nothing to show", () => expect(reportHtml({ ...base, rows: [] })).toContain("ไม่มีข้อมูลในช่วงนี้"));
 });
 
 describe("unit codes", () => {
