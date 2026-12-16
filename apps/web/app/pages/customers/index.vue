@@ -65,7 +65,7 @@
           </thead>
           <tbody class="divide-y divide-default">
             <tr v-for="item in data.items" :key="item.id" class="transition-colors hover:bg-muted/50">
-              <td class="px-4 py-3 font-medium text-default">{{ item.name }}</td>
+              <td class="px-4 py-3"><NuxtLink :to="`/customers/${item.id}`" class="font-medium text-primary hover:underline">{{ item.name }}</NuxtLink></td>
               <td class="px-4 py-3 text-toned">{{ t(`customers.${item.type}`) }}</td>
               <td class="px-4 py-3 text-toned">{{ item.contact || "—" }}</td>
               <td class="px-4 py-3 text-toned tabular-nums">{{ item.phone || "—" }}</td>
@@ -99,63 +99,7 @@
       </div>
     </div>
 
-    <!-- ── Create / edit modal ───────────────────────────── -->
-    <UModal v-model:open="modalOpen" :title="editingId ? t('customers.edit') : t('customers.create')">
-      <template #body>
-        <UForm :state="form" :schema="schema" class="space-y-4" @submit="onSubmit">
-          <UAlert v-if="formError" :title="formError" color="error" variant="subtle" icon="solar:danger-triangle-linear" />
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UFormField :label="t('customers.name')" name="name" required>
-              <UInput v-model="form.name" class="w-full" />
-            </UFormField>
-            <UFormField :label="t('customers.type')" name="type">
-              <USelect v-model="form.type" :items="typeOptions" class="w-full" />
-            </UFormField>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UFormField :label="t('customers.taxId')" name="taxId">
-              <UInput v-model="form.taxId" class="w-full" />
-            </UFormField>
-            <UFormField :label="t('customers.contact')" name="contact">
-              <UInput v-model="form.contact" class="w-full" />
-            </UFormField>
-          </div>
-
-          <div class="grid gap-4 sm:grid-cols-2">
-            <UFormField :label="t('customers.email')" name="email">
-              <UInput v-model="form.email" type="email" class="w-full" />
-            </UFormField>
-            <UFormField :label="t('customers.phone')" name="phone">
-              <UInput v-model="form.phone" class="w-full" />
-            </UFormField>
-          </div>
-
-          <UFormField label="กลุ่มลูกค้า" name="group"><UInput v-model="form.group" maxlength="100" class="w-full" /></UFormField>
-          <UFormField :label="t('customers.address')" name="address">
-            <UTextarea v-model="form.address" :rows="2" class="w-full" />
-          </UFormField>
-
-          <UFormField :label="t('customers.province')" name="province">
-            <UInput v-model="form.province" class="w-full" />
-          </UFormField>
-
-          <UFormField :label="t('customers.notes')" name="notes">
-            <UTextarea v-model="form.notes" :rows="2" class="w-full" />
-          </UFormField>
-
-          <div class="flex justify-end gap-2">
-            <UButton variant="outline" color="neutral" @click="modalOpen = false">
-              {{ t("common.cancel") }}
-            </UButton>
-            <UButton type="submit" color="primary" :loading="saving">
-              {{ t("common.save") }}
-            </UButton>
-          </div>
-        </UForm>
-      </template>
-    </UModal>
+    <CustomerFormModal v-model:open="modalOpen" :customer="editing" @saved="refresh()" />
 
     <!-- ── Delete confirm ────────────────────────────────── -->
     <ConfirmDialog
@@ -170,8 +114,6 @@
 </template>
 
 <script setup lang="ts">
-import { isCleanText } from "@rentflow/shared";
-import { z } from "zod";
 import type { Customer, Paginated } from "~/types/api";
 
 const { t } = useI18n();
@@ -217,95 +159,24 @@ const { data, pending, error, refresh } = await useFetch<Paginated<Customer>>(
 
 // ── Create / edit modal ──────────────────────────────────────
 const modalOpen = ref(false);
-const editingId = ref<string | null>(null);
-
-const emptyForm = () => ({
-  name: "",
-  type: "COMPANY",
-  taxId: "",
-  contact: "",
-  email: "",
-  phone: "",
-  address: "",
-  province: "",
-  group: "",
-  notes: "",
-});
-const form = reactive(emptyForm());
-
-const schema = z.object({
-  name: z.string().min(1, t("validation.name")).refine(isCleanText, t("validation.badWords")),
-});
-
+const editing = ref<Customer>();
+const openCreate = () => {
+  editing.value = undefined;
+  modalOpen.value = true;
+};
+const openEdit = (item: Customer) => {
+  editing.value = item;
+  modalOpen.value = true;
+};
 const typeOptions = [
   { label: t("customers.COMPANY"), value: "COMPANY" },
   { label: t("customers.PERSON"), value: "PERSON" },
 ];
 
-const openCreate = () => {
-  editingId.value = null;
-  Object.assign(form, emptyForm());
-  formError.value = "";
-  modalOpen.value = true;
-};
-
-const openEdit = (item: Customer) => {
-  editingId.value = item.id;
-  Object.assign(form, {
-    name: item.name,
-    type: item.type,
-    taxId: item.taxId ?? "",
-    contact: item.contact ?? "",
-    email: item.email ?? "",
-    phone: item.phone ?? "",
-    address: item.address ?? "",
-    province: item.province ?? "",
-    group: item.group ?? "",
-    notes: item.notes ?? "",
-  });
-  formError.value = "";
-  modalOpen.value = true;
-};
-
-const saving = ref(false);
-const formError = ref("");
-
 const errorMessage = (err: unknown): string => {
   const d = (err as { data?: { message?: string | string[] } })?.data;
   const message = Array.isArray(d?.message) ? d.message[0] : d?.message;
   return message || t("common.error");
-};
-
-const onSubmit = async () => {
-  formError.value = "";
-  saving.value = true;
-  try {
-    const body: Record<string, unknown> = {
-      name: form.name.trim(),
-      type: form.type,
-    };
-    body.taxId = form.taxId.trim() || null;
-    body.contact = form.contact.trim() || null;
-    body.email = form.email.trim() || null;
-    body.phone = form.phone.trim() || null;
-    body.address = form.address.trim() || null;
-    body.province = form.province.trim() || null;
-    body.group = form.group.trim() || null;
-    body.notes = form.notes.trim() || null;
-
-    if (editingId.value) {
-      await api.updateCustomer(editingId.value, body);
-    } else {
-      await api.createCustomer(body);
-    }
-    toast.add({ title: t("customers.saved"), color: "success", icon: "solar:check-circle-linear" });
-    modalOpen.value = false;
-    await refresh();
-  } catch (err) {
-    formError.value = errorMessage(err);
-  } finally {
-    saving.value = false;
-  }
 };
 
 // ── Delete ───────────────────────────────────────────────────

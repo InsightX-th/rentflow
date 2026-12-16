@@ -3,6 +3,7 @@ import {
   Param, Patch, Post, Query, Req, UseFilters,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { dayWindow, lockRow, overlapping, paging, WorkflowErrors } from "../rentals/workflow";
@@ -16,18 +17,22 @@ const managesTasks = (req: SessionRequest) => {
   return ["OWNER", "PROJECT_MANAGER"].includes(req.user.role);
 };
 
+const seesCosts = (req: SessionRequest, resource: "team" | "transport") =>
+  canAccess(req.user, `/api/${resource}`, "POST") || canAccess(req.user, "/api/invoices", "GET");
+
 @Controller("tasks")
 @UseFilters(WorkflowErrors)
 export class TasksController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
-    const { take, skip } = paging(page, "50");
+  list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string,
+    @Query("projectId") projectId?: string, @Query("pageSize") pageSize = "50") {
+    const { take, skip } = paging(page, pageSize);
     const where = managesTasks(req) ? {} : { OR: [{ createdById: req.user.id }, { assigneeId: req.user.id }] };
     return this.db.task.findMany({
-      where: { ...where, dueAt: dayWindow(from, to) }, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      include: { assignee: { select: personSummary }, createdBy: { select: personSummary } },
+      where: { ...where, projectId, dueAt: dayWindow(from, to) }, take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      include: { assignee: { select: personSummary }, createdBy: { select: personSummary }, project: { select: projectSummary } },
     });
   }
 
@@ -37,8 +42,13 @@ export class TasksController {
     return this.db.user.findMany({ where: { isActive: true }, select: personSummary, orderBy: { name: "asc" } });
   }
 
+  private async checkProject(id: string | null | undefined) {
+    if (id) await this.db.project.findUniqueOrThrow({ where: { id }, select: { id: true } });
+  }
+
   @Post()
   async create(@Body() body: TaskInput, @Req() req: SessionRequest) {
+    await this.checkProject(body.projectId);
     if (body.assigneeId && body.assigneeId !== req.user.id && !managesTasks(req)) throw new ForbiddenException();
     if (body.assigneeId) await this.db.user.findFirstOrThrow({ where: { id: body.assigneeId, isActive: true }, select: { id: true } });
     return this.db.task.create({
@@ -48,6 +58,7 @@ export class TasksController {
 
   @Patch(":id")
   async update(@Param("id") id: string, @Body() body: TaskInput, @Req() req: SessionRequest) {
+    await this.checkProject(body.projectId);
     if (!managesTasks(req)) {
       const current = await this.db.task.findFirstOrThrow({
         where: { id, OR: [{ createdById: req.user.id }, { assigneeId: req.user.id }] },
@@ -111,10 +122,11 @@ export class SubrentalsController {
   constructor(private readonly db: PrismaService) {}
 
   @Get()
-  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
-    const { take, skip } = paging(page, "50");
+  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string,
+    @Query("projectId") projectId?: string, @Query("pageSize") pageSize = "50") {
+    const { take, skip } = paging(page, pageSize);
     return this.db.subrental.findMany({
-      where: { ...overlapping(dayWindow(from, to)) },
+      where: { projectId, ...overlapping(dayWindow(from, to)) },
       take, skip, orderBy: [{ startDate: "desc" }, { id: "asc" }],
       include: { supplier: { select: { id: true, name: true } } },
     });
@@ -192,18 +204,21 @@ export class CrewController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
-    const { take, skip } = paging(page, "50");
-    return this.db.assignment.findMany({
-      where: { ...overlapping(dayWindow(from, to)) },
+  async list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string,
+    @Query("projectId") projectId?: string, @Query("pageSize") pageSize = "50") {
+    const { take, skip } = paging(page, pageSize);
+    const rows = await this.db.assignment.findMany({
+      where: { projectId, ...overlapping(dayWindow(from, to)) },
       take, skip, orderBy: [{ startDate: "desc" }, { id: "asc" }],
       include: { user: { select: personSummary }, project: { select: projectSummary } },
     });
+    // Everyone sees the schedule; pay is only for whoever plans the crew or handles the money.
+    return seesCosts(req, "team") ? rows : rows.map((row) => ({ ...row, dailyRate: undefined }));
   }
 
   @Get("members")
   members(@Req() req: SessionRequest) {
-    if (!managesTasks(req)) throw new ForbiddenException();
+    if (!canAccess(req.user, "/api/team", "POST")) throw new ForbiddenException();
     return this.db.user.findMany({ where: { isActive: true }, select: personSummary, orderBy: { name: "asc" } });
   }
 
@@ -229,13 +244,19 @@ export class TransportController {
   constructor(private readonly db: PrismaService, private readonly operations: OperationsService) {}
 
   @Get()
-  list(@Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string) {
-    const { take, skip } = paging(page, "50");
-    return this.db.transportTrip.findMany({
-      where: { scheduledAt: dayWindow(from, to) },
+  async list(@Req() req: SessionRequest, @Query("page") page?: string, @Query("from") from?: string, @Query("to") to?: string,
+    @Query("projectId") projectId?: string, @Query("pageSize") pageSize = "50") {
+    const { take, skip } = paging(page, pageSize);
+    const trips = await this.db.transportTrip.findMany({
+      where: { projectId, scheduledAt: dayWindow(from, to) },
       take, skip, orderBy: [{ scheduledAt: "desc" }, { id: "asc" }],
       include: { vehicle: { select: { id: true, plate: true, name: true } } },
     });
+    const projects = await this.db.project.findMany({
+      where: { id: { in: trips.flatMap((trip) => trip.projectId ?? []) } }, select: projectSummary,
+    });
+    const named = trips.map((trip) => ({ ...trip, project: projects.find((row) => row.id === trip.projectId) ?? null }));
+    return seesCosts(req, "transport") ? named : named.map((trip) => ({ ...trip, cost: undefined }));
   }
 
   @Get("vehicles")

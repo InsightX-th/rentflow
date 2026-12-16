@@ -8,8 +8,9 @@ import { quotationAmounts } from "@rentflow/shared";
 import { contractDocument, pricedLines, quotationDocument } from "../documents/document-data";
 import { PdfService } from "./pdf.service";
 import { sendPdf } from "./send-pdf";
+import { projectPricing } from "../projects/pricing";
 import {
-  DateInput, dates, IfProvided, JsonInput, lockRow, Money, paging, prismaJson,
+  advanceProject, DateInput, dates, documentSeries, IfProvided, JsonInput, lockRow, Money, nextNumber, paging, prismaJson,
   projectCustomer, required, Text, WorkflowErrors, dayWindow, overlapping,
 } from "./workflow";
 
@@ -127,12 +128,32 @@ export class QuotationsController {
     return this.prisma.$transaction(async (tx) => {
       const customerId = required(data.customerId, "customerId");
       await projectCustomer(tx, data.projectId, customerId);
+      if (data.status === "SENT") await advanceProject(tx, data.projectId, "QUOTED");
       return tx.quotation.create({
         data: {
           ...data, customerId, number: required(data.number, "number"),
           title: required(data.title, "title"), total: required(quotationTotal(body) ?? data.total, "total"),
         },
       });
+    });
+  }
+
+  /** Drafts a quotation with everything booked for the project, priced by the multi-day rules and the customer's discount. */
+  @Post("from-project/:projectId")
+  fromProject(@Param("projectId") projectId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      await lockRow(tx, "projects", projectId);
+      const project = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
+      const { lines, total } = await projectPricing(tx, projectId);
+      if (!lines.length) throw new ConflictException("โปรเจกต์นี้ยังไม่มีอุปกรณ์ที่จอง");
+      const used = await tx.quotation.findMany({ where: { number: { startsWith: documentSeries("QT") } }, select: { number: true } });
+      return tx.quotation.create({ data: {
+        number: nextNumber("QT", used), projectId, customerId: project.customerId, title: project.name, total,
+        validUntil: new Date(Date.now() + 15 * 86_400_000),
+        items: lines.map(({ name, sku, days, quantity, unitPrice, discountPercent }) => ({
+          description: `${name} (${days} วัน)`, detail: sku, quantity, unitPrice, discountPercent,
+        })),
+      } });
     });
   }
 
@@ -156,6 +177,8 @@ export class QuotationsController {
         items: body.items === undefined ? current.items : body.items, discount: body.discount ?? current.discount,
         shippingFee: body.shippingFee ?? current.shippingFee,
       }) ?? data.total : undefined;
+      if (data.status === "SENT") await advanceProject(tx, current.projectId, "QUOTED");
+      if (data.status === "ACCEPTED") await advanceProject(tx, current.projectId, "CONFIRMED");
       return tx.quotation.update({ where: { id }, data: { ...data, total } });
     });
   }

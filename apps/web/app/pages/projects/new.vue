@@ -93,7 +93,7 @@
 </template>
 
 <script setup lang="ts">
-import { isCleanText } from "@rentflow/shared";
+import { isCleanText, PROJECT_STAGES } from "@rentflow/shared";
 import { z } from "zod";
 import type { Customer, Paginated, Project, User } from "~/types/api";
 
@@ -129,6 +129,7 @@ const state = reactive({
 });
 
 const route = useRoute();
+if (typeof route.query.customerId === "string") state.customerId = route.query.customerId;
 const fromTemplate = typeof route.query.template === "string" ? route.query.template : undefined;
 if (fromTemplate && canWrite.value) {
   const request = useRequestFetch();
@@ -159,9 +160,9 @@ const managerOptions = computed(() =>
   (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
 );
 
-const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS"].map((s) => ({
+const statusOptions = PROJECT_STAGES.slice(0, 4).map((s) => ({
   label: t(`projectStatus.${s}`),
-  value: s,
+  value: s as string,
 }));
 
 const submitting = ref(false);

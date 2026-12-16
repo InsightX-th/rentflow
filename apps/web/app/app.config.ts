@@ -20,6 +20,13 @@ export default defineAppConfig({
     // Solid yellow or coral alerts are unreadable with inverted text.
     alert: { defaultVariants: { variant: "subtle" } },
     calendar: { slots: { cellTrigger: "data-today:font-bold data-today:not-data-[selected]:text-(--ink-primary)" } },
+    tabs: {
+      compoundVariants: [{
+        // Labels keep their width and the strip scrolls; the plain brand blue is too dark on navy.
+        color: "primary" as const, variant: "link" as const,
+        class: { list: "overflow-x-auto overflow-y-hidden", trigger: "shrink-0 data-[state=active]:text-(--ink-primary)" },
+      }],
+    },
     modal: { slots: { content: "rounded-2xl", footer: "justify-end" } },
   },
 });

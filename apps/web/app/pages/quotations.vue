@@ -756,7 +756,7 @@ const moreMenuItems = (q: Quotation): DropdownMenuItem[][] => {
   return [items];
 };
 
-const openDetail = async (q: Quotation) => {
+const openDetail = async (q: Pick<Quotation, "id">) => {
   detailOpen.value = true;
   detail.value = null;
   detailPending.value = true;
@@ -845,4 +845,15 @@ const editFromDetail = () => {
   detailOpen.value = false;
   openEdit(q);
 };
+
+// Links from customer and project pages: ?open=<id> shows one, ?create=1&customerId=<id> starts a new one.
+const route = useRoute();
+onMounted(() => {
+  const { open, create, customerId } = route.query;
+  if (typeof open === "string") void openDetail({ id: open });
+  else if (create && canWrite.value) {
+    openCreate();
+    if (typeof customerId === "string") form.customerId = customerId;
+  }
+});
 </script>

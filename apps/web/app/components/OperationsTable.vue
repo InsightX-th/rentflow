@@ -94,9 +94,15 @@
 import type { DataColumn } from "~/types/table";
 import { operationLabels, type OperationConfig, type OperationField, type OperationOption, type OperationRecord, type OperationValue } from "~/config/operations";
 
-const props = defineProps<{ config: OperationConfig; revision?: number; embedded?: boolean }>();
+const props = defineProps<{
+  config: OperationConfig; revision?: number; embedded?: boolean;
+  /** Shows and adds only this project's records. */
+  projectId?: string;
+}>();
+const emit = defineEmits<{ saved: [] }>();
 const { can } = useCan();
 const { user } = useAuth();
+const { formatMoney } = useFormat();
 const request = useRequestFetch();
 const canRead = computed(() => can(props.config.resource));
 const canWrite = computed(() => can(props.config.resource, "write") && Boolean(props.config.fields?.length));
@@ -114,10 +120,13 @@ const availableOptions = reactive<Record<string, OperationOption[]>>({});
 const optionError = ref(false);
 const fault = ref("");
 
+/** Opens the form from outside, with fields already filled in, or for an existing record. */
+defineExpose({ create: (defaults: Record<string, string>) => show(undefined, defaults), edit: (row: OperationRecord) => show(row), refresh: () => refresh() });
+
 const { data: rows, status, error, refresh } = await useAsyncData(
-  `operation-${props.config.endpoint}`,
+  `operation-${props.config.endpoint}-${props.projectId ?? "all"}`,
   () => canRead.value
-    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { page: page.value, from: from.value || undefined, to: to.value || undefined } })
+    ? request<OperationRecord[]>(`/api/proxy/${props.config.endpoint}`, { query: { projectId: props.projectId, page: page.value, from: from.value || undefined, to: to.value || undefined } })
     : Promise.resolve([]),
   { default: () => [], watch: [page, from, to, canRead, () => props.revision] },
 );
@@ -136,14 +145,15 @@ const display = (value: unknown, type?: string) => {
     }).format(date);
   }
   if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") return "—";
+  if (type === "money") return formatMoney(Number(value));
   return type === "status" ? operationLabels[String(value)] ?? String(value) : String(value);
 };
 
 const statusTone: Record<string, "success" | "warning" | "error" | "info" | "neutral" | "primary"> = {
   OPEN: "warning", IN_PROGRESS: "primary", DONE: "success", ACTIVE: "primary", RETURNED: "success", CANCELLED: "neutral",
-  SCHEDULED: "warning", PASS: "success", FAIL: "error", NOTE: "warning", CREATE: "success", UPDATE: "primary", DELETE: "error",
+  SCHEDULED: "warning", PENDING: "warning", ACCEPTED: "success", DECLINED: "error", HIGH: "error", NORMAL: "neutral", LOW: "neutral", PASS: "success", FAIL: "error", NOTE: "warning", CREATE: "success", UPDATE: "primary", DELETE: "error",
 };
-const columns = computed<DataColumn<OperationRecord>[]>(() => props.config.columns.map((column) => ({
+const columns = computed<DataColumn<OperationRecord>[]>(() => props.config.columns.filter((column) => !(props.projectId && column.key.startsWith("project."))).map((column) => ({
   key: column.key, label: column.label, value: (row) => display(getValue(row, column.key), column.type),
 })));
 
@@ -164,7 +174,7 @@ watch(rows, () => { void kpis.value?.refresh(); });
 const managesTasks = computed(() => ["OWNER", "PROJECT_MANAGER"].includes(user.value?.role ?? ""));
 const assignedOnly = computed(() => props.config.resource === "tasks" && Boolean(editing.value) &&
   !managesTasks.value && editing.value?.createdById !== user.value?.id);
-const formFields = computed(() => (props.config.fields ?? []).filter(field => !field.privileged || managesTasks.value));
+const formFields = computed(() => (props.config.fields ?? []).filter(field => (!field.privileged || managesTasks.value) && !(props.projectId && field.key === "projectId")));
 
 const loadOptions = async (field: OperationField) => {
   if (!field.source) return;
@@ -212,14 +222,14 @@ const localDate = (value: string) => {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
 };
 
-const show = async (row?: OperationRecord) => {
+const show = async (row?: OperationRecord, defaults: Record<string, string> = {}) => {
   editing.value = row;
   fault.value = "";
   optionError.value = false;
   for (const field of formFields.value) {
     const value = row?.[field.key];
     form[field.key] = typeof value === "string" && field.type === "datetime-local" ? localDate(value)
-      : value != null ? String(value) : field.options?.[0]?.value ?? "";
+      : value != null ? String(value) : defaults[field.key] ?? field.options?.[0]?.value ?? "";
   }
   open.value = true;
   await Promise.all(formFields.value.map(loadOptions));
@@ -245,12 +255,14 @@ const save = async () => {
       body[field.key] = !value ? null : field.type === "number" ? Number(value)
         : field.type === "datetime-local" ? new Date(value).toISOString() : value;
     }
+    if (props.projectId && props.config.fields?.some((field) => field.key === "projectId")) body.projectId = props.projectId;
     const id = editing.value?.id;
     await request(`/api/proxy/${props.config.endpoint}${id ? `/${encodeURIComponent(id)}` : ""}`, {
       method: id ? "PATCH" : "POST", body,
     });
     open.value = false;
     await refresh();
+    emit("saved");
   } catch (cause) {
     fault.value = message(cause);
   } finally {
@@ -267,6 +279,7 @@ const remove = async () => {
     await request(`/api/proxy/${props.config.endpoint}/${encodeURIComponent(removing.value.id)}`, { method: "DELETE" });
     removing.value = undefined;
     await refresh();
+    emit("saved");
   } catch (cause) {
     fault.value = message(cause);
   } finally {

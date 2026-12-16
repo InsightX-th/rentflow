@@ -29,9 +29,15 @@ const { t } = useI18n();
 
 const colorByKind: Record<Kind, Record<string, BadgeColor>> = {
   project: {
+    INQUIRY: "neutral",
     DRAFT: "neutral",
+    QUOTED: "warning",
     CONFIRMED: "info",
-    IN_PROGRESS: "primary",
+    PREPARING: "info",
+    DISPATCHED: "primary",
+    ON_SITE: "primary",
+    RETURNED: "success",
+    INVOICED: "success",
     COMPLETED: "success",
     CANCELLED: "error",
   },

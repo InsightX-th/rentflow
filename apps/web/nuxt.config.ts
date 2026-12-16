@@ -19,6 +19,8 @@ export default defineNuxtConfig({
   // Set NUXT_PUBLIC_TURNSTILE_SITE_KEY in production. In development, Cloudflare's published
   // test key shows a widget that always passes.
   turnstile: { siteKey },
+  // Read once at start, so a changed key needs a restart. Without it the page and the API use keys that do not match.
+  watch: [envFile],
   $development: { turnstile: { siteKey: siteKey || "1x00000000000000000000AA" } },
 
   css: ["~/assets/css/main.css"],

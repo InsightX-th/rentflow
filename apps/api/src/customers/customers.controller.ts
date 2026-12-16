@@ -1,10 +1,10 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { IfProvided, paging, required, Text, WorkflowErrors } from "../rentals/workflow";
+import { IfProvided, Money, paging, required, Text, WorkflowErrors } from "../rentals/workflow";
 
 class CustomerDto {
   @IfProvided() @Text() name?: string;
@@ -17,6 +17,9 @@ class CustomerDto {
   @IsOptional() @IsString() @MaxLength(200) province?: string | null;
   @IsOptional() @IsString() @MaxLength(100) group?: string | null;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string | null;
+  @IfProvided() @IsInt() @Min(0) @Max(365) creditDays?: number;
+  @IsOptional() @Money() creditLimit?: number | string | null;
+  @IfProvided() @IsNumber({ maxDecimalPlaces: 2 }) @Min(0) @Max(100) discountPercent?: number;
 }
 
 @Controller("customers")
@@ -48,6 +51,39 @@ export class CustomersController {
   @Get(":id")
   findOne(@Param("id") id: string) {
     return this.prisma.customer.findUniqueOrThrow({ where: { id } });
+  }
+
+  /** Everything on the customer page. Each part follows the viewer's own permissions. */
+  @Get(":id/summary")
+  async summary(@Param("id") id: string, @Req() req: SessionRequest) {
+    const may = (resource: string) => canAccess(req.user, `/api/${resource}`, "GET");
+    const customer = await this.prisma.customer.findUniqueOrThrow({ where: { id } });
+    const [projects, quotations, invoices] = await Promise.all([
+      may("projects") ? this.prisma.project.findMany({
+        where: { customerId: id }, orderBy: { startDate: "desc" }, take: 100,
+        select: { id: true, code: true, name: true, status: true, venue: true, startDate: true, endDate: true },
+      }) : null,
+      may("rentals") ? this.prisma.quotation.findMany({
+        where: { customerId: id }, orderBy: { createdAt: "desc" }, take: 100,
+        select: { id: true, number: true, title: true, status: true, total: true, createdAt: true, validUntil: true },
+      }) : null,
+      may("invoices") ? this.prisma.invoice.findMany({
+        where: { customerId: id }, orderBy: { issueDate: "desc" },
+        select: { id: true, number: true, status: true, total: true, paid: true, issueDate: true, dueDate: true },
+      }) : null,
+    ]);
+    const billed = (invoices ?? []).filter((row) => !["DRAFT", "CANCELLED"].includes(row.status));
+    const balance = (rows: typeof billed) => rows.reduce((sum, row) => sum + Number(row.total) - Number(row.paid), 0);
+    const invoiced = billed.reduce((sum, row) => sum + Number(row.total), 0);
+    const outstanding = balance(billed);
+    const limit = Number(customer.creditLimit ?? 0);
+    return {
+      customer, projects, quotations, invoices: invoices && invoices.slice(0, 100),
+      finance: invoices && {
+        invoiced, outstanding, paid: invoiced - outstanding, overdue: balance(billed.filter((row) => row.dueDate < new Date())),
+        creditUsed: limit ? Math.round(outstanding / limit * 100) : null,
+      },
+    };
   }
 
   @Post()

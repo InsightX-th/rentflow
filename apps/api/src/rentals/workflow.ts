@@ -3,6 +3,7 @@ import {
   ExceptionFilter, NotFoundException,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
+import { PROJECT_STAGES, type ProjectStatus } from "@rentflow/shared";
 import { IsDefined, IsISO8601, IsObject, IsString, Matches, MaxLength, ValidateBy, ValidateIf, ValidateNested } from "class-validator";
 import { Type } from "class-transformer";
 import type { Response } from "express";
@@ -85,6 +86,27 @@ export const projectCustomer = async (tx: Prisma.TransactionClient, projectId: s
   const project = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
   if (project.customerId !== customerId) throw new BadRequestException("ลูกค้าต้องตรงกับโปรเจกต์");
 };
+
+/** Moves a project forward when the work itself shows it got there. Never moves it back, and leaves closed projects alone. */
+export const advanceProject = async (
+  tx: Prisma.TransactionClient, id: string | null | undefined, to: ProjectStatus, only?: readonly ProjectStatus[],
+) => {
+  if (!id) return;
+  const stages: readonly string[] = PROJECT_STAGES;
+  const earlier = only ?? PROJECT_STAGES.slice(0, stages.indexOf(to));
+  await tx.project.updateMany({ where: { id, status: { in: [...earlier] } }, data: { status: to } });
+};
+
+/** "QT-2026-0007": one more than the highest number this year. */
+export const nextNumber = (prefix: string, used: readonly { number: string }[]) => {
+  const head = documentSeries(prefix);
+  const highest = used.reduce((max, { number }) => {
+    const tail = number.slice(head.length);
+    return number.startsWith(head) && /^\d{1,9}$/.test(tail) ? Math.max(max, Number(tail)) : max;
+  }, 0);
+  return head + String(highest + 1).padStart(4, "0");
+};
+export const documentSeries = (prefix: string) => `${prefix}-${new Date().getFullYear()}-`;
 
 @Catch(Prisma.PrismaClientKnownRequestError)
 export class WorkflowErrors implements ExceptionFilter {

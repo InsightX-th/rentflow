@@ -2,9 +2,9 @@ import { BadRequestException, Body, ConflictException, Controller, Get, Param, P
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
-import { StockMoveDto, WarehouseStageDto, warehouseStages } from "./inventory.dto";
+import { StockMoveDto, WarehouseDto, WarehouseStageDto, warehouseStages } from "./inventory.dto";
 import { activeWarehouse, reservationMovePrefix, setTotalStock } from "../rentals/stock";
-import { lockRow, paging, referenceId, required, WorkflowErrors } from "../rentals/workflow";
+import { advanceProject, lockRow, paging, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 import type { SessionRequest } from "../auth/session.guard";
 
 const catalogFields = { id: true, name: true, sku: true, category: true } satisfies Prisma.EquipmentSelect;
@@ -114,7 +114,7 @@ export class InventoryController {
     const now = Date.now();
     const projects = await this.prisma.project.findMany({
       where: {
-        status: { notIn: ["DRAFT", "CANCELLED"] }, reservations: { some: { status: { not: "CANCELLED" } } },
+        status: { notIn: ["INQUIRY", "DRAFT", "QUOTED", "CANCELLED"] }, reservations: { some: { status: { not: "CANCELLED" } } },
         OR: [
           { startDate: { lte: new Date(now + 14 * 86_400_000) }, endDate: { gte: new Date(now - 7 * 86_400_000) } },
           { reservations: { some: { status: "OUT" } } },
@@ -153,6 +153,7 @@ export class InventoryController {
       if (position < warehouseStages.indexOf("OUT") && reservations.some((row) => row.status !== "RESERVED")) {
         throw new ConflictException("งานนี้เบิกอุปกรณ์ออกแล้ว ย้อนกลับขั้นเตรียมของไม่ได้");
       }
+      if (position > 0 && position < warehouseStages.indexOf("OUT")) await advanceProject(tx, id, "PREPARING");
       return tx.project.update({ where: { id }, data: { warehouseStage: stage }, select: { id: true, warehouseStage: true } });
     });
   }
@@ -163,5 +164,18 @@ export class InventoryController {
       include: { _count: { select: { units: true } } },
       orderBy: { name: "asc" },
     });
+  }
+
+  @Post("warehouses")
+  addWarehouse(@Body() body: WarehouseDto) {
+    return this.prisma.warehouse.create({ data: body });
+  }
+
+  @Patch("warehouses/:id")
+  async updateWarehouse(@Param("id") id: string, @Body() body: WarehouseDto) {
+    if (!body.isActive && await this.prisma.equipmentUnit.count({ where: { warehouseId: id, status: { not: "RETIRED" } } })) {
+      throw new ConflictException("คลังนี้ยังมีอุปกรณ์อยู่ ย้ายออกก่อนปิดใช้งาน");
+    }
+    return this.prisma.warehouse.update({ where: { id }, data: body });
   }
 }

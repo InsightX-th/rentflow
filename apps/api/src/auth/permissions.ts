@@ -42,6 +42,8 @@ const defaults: Readonly<Record<string, ResourcePermissions>> = {
   reports: { read: ["FINANCE", "PROJECT_MANAGER"], write: [], readOnly: true },
   documents: { read: [...projectStaff, "FINANCE"], write: [...projectStaff, "FINANCE"] },
   activity: { read: [], write: [], readOnly: true },
+  // Asking is a POST, so using the assistant means WRITE. Its answers follow the person's other permissions.
+  assistant: { read: roles, write: roles },
 };
 
 export const configurableResources = Object.entries(defaults).map(([resource, rule]) => ({

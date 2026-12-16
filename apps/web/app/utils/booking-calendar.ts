@@ -20,22 +20,26 @@ export const bookingPeriod = ({ startDate, endDate }: Pick<CalendarBooking, "sta
     : `${day.format(start)} – ${day.format(end)}`;
 };
 
-export const bookingStatus: Record<string, { label: string; tone: string }> = {
-  DRAFT: { label: "ร่าง / รอยืนยัน", tone: "bg-warning text-[#2b2800]" },
-  CONFIRMED: { label: "ยืนยันแล้ว", tone: "bg-primary text-white" },
-  IN_PROGRESS: { label: "ออกงานอยู่", tone: "bg-[#7a24a3] text-white" },
-  COMPLETED: { label: "เสร็จสิ้น", tone: "bg-[#00793f] text-white" },
-  CANCELLED: { label: "ยกเลิก", tone: "bg-accented text-toned" },
-};
+/** Calendar colours: the ten stages fall into five groups people can tell apart. */
+export const bookingGroups = [
+  { label: "รอยืนยัน", tone: "bg-warning text-[#2b2800]", statuses: ["INQUIRY", "DRAFT", "QUOTED"] },
+  { label: "ยืนยันแล้ว / เตรียมของ", tone: "bg-primary text-white", statuses: ["CONFIRMED", "PREPARING"] },
+  { label: "ออกงานอยู่", tone: "bg-[#7a24a3] text-white", statuses: ["DISPATCHED", "ON_SITE"] },
+  { label: "คืนแล้ว / เสร็จสิ้น", tone: "bg-[#00793f] text-white", statuses: ["RETURNED", "INVOICED", "COMPLETED"] },
+  { label: "ยกเลิก", tone: "bg-accented text-toned", statuses: ["CANCELLED"] },
+];
+export const bookingStatus: Record<string, { label: string; tone: string }> = Object.fromEntries(
+  bookingGroups.flatMap(({ label, tone, statuses }) => statuses.map((status) => [status, { label, tone }])));
 
 export const bookingsOn = (bookings: CalendarBooking[], key: string): CalendarBooking[] =>
   bookings.filter((booking) => dayKey(booking.startDate) <= key && dayKey(booking.endDate) >= key);
 
-export interface WeekBar { booking: CalendarBooking; from: number; span: number; lane: number; starts: boolean; ends: boolean }
-export interface WeekLayout { days: string[]; bars: WeekBar[]; more: { key: string; column: number; count: number }[] }
+type Period = Pick<CalendarBooking, "startDate" | "endDate">;
+export interface WeekBar<T = CalendarBooking> { booking: T; from: number; span: number; lane: number; starts: boolean; ends: boolean }
+export interface WeekLayout<T = CalendarBooking> { days: string[]; bars: WeekBar<T>[]; more: { key: string; column: number; count: number }[] }
 
 /** Stacks the jobs of one week so none overlap; whatever does not fit becomes "+n" on its days. */
-export const layoutWeek = (days: string[], bookings: CalendarBooking[], maxLanes: number): WeekLayout => {
+export const layoutWeek = <T extends Period>(days: string[], bookings: T[], maxLanes: number): WeekLayout<T> => {
   const [first = "", last = ""] = [days[0], days.at(-1)];
   const lanes: number[] = [];
   const overflow = new Map<number, number>();
@@ -43,7 +47,7 @@ export const layoutWeek = (days: string[], bookings: CalendarBooking[], maxLanes
     .map((booking) => ({ booking, start: dayKey(booking.startDate), end: dayKey(booking.endDate) }))
     .filter(({ start, end }) => start <= last && end >= first)
     .sort((a, b) => a.start.localeCompare(b.start) || b.end.localeCompare(a.end))
-    .flatMap(({ booking, start, end }): WeekBar[] => {
+    .flatMap(({ booking, start, end }): WeekBar<T>[] => {
       const from = Math.max(0, daySpan(first, start));
       const to = Math.min(days.length - 1, daySpan(first, end));
       const free = lanes.findIndex((busyUntil) => busyUntil < from);

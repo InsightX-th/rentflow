@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { canAccess, type Subject } from "../auth/permissions";
+import { rentalRules } from "../projects/pricing";
 import { PrismaService } from "../prisma/prisma.service";
 
 /** KPI page → the section whose read permission it needs. */
@@ -183,10 +184,11 @@ export class KpiService {
       where: { clockIn: { gte: new Date(Date.now() - 30 * DAY) }, ...(everyone ? {} : { userId: user.id }) },
       select: { clockIn: true, clockOut: true, userId: true },
     });
+    const { overtimeHours } = await rentalRules(this.db);
     const hours = logs.map((log) => log.clockOut ? (log.clockOut.getTime() - log.clockIn.getTime()) / 3_600_000 : 0);
     return {
       hours: Math.round(hours.reduce((sum, value) => sum + value, 0) * 10) / 10,
-      overtime: Math.round(hours.reduce((sum, value) => sum + Math.max(0, value - 8), 0) * 10) / 10,
+      overtime: Math.round(hours.reduce((sum, value) => sum + Math.max(0, value - overtimeHours), 0) * 10) / 10,
       entries: logs.length, working: logs.filter((log) => !log.clockOut).length,
     };
   }
@@ -203,7 +205,7 @@ export class KpiService {
   private async warehouse() {
     const now = new Date();
     const [preparing, out, overdue, broken] = await Promise.all([
-      this.db.project.count({ where: { status: "CONFIRMED", startDate: { gte: now, lte: new Date(now.getTime() + 3 * DAY) } } }),
+      this.db.project.count({ where: { status: { in: ["CONFIRMED", "PREPARING"] }, startDate: { gte: now, lte: new Date(now.getTime() + 3 * DAY) } } }),
       this.db.reservation.aggregate({ where: { status: "OUT" }, _sum: { qty: true } }),
       this.db.reservation.aggregate({ where: { status: "OUT", endDate: { lt: now } }, _sum: { qty: true } }),
       this.db.equipmentUnit.count({ where: { status: "MAINTENANCE" } }),

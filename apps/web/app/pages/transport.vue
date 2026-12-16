@@ -1,12 +1,90 @@
 <template>
-  <div class="space-y-8">
-    <OperationsTable :config="operations.transport!" />
-    <OperationsTable :config="operations.vehicles!" embedded />
+  <div class="space-y-5">
+    <PageHeader :title="config.title" :subtitle="config.subtitle">
+      <template v-if="canWrite && tab === 'schedule'" #actions><UButton icon="solar:add-circle-linear" @click="table?.create({})">{{ config.createLabel }}</UButton></template>
+    </PageHeader>
+    <PageKpis page="transport" />
+    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
+    <template v-if="tab === 'schedule'">
+      <ErrorState v-if="error" message="โหลดตารางรถไม่สำเร็จ" @retry="refresh()" />
+      <ResourceGrid
+        v-else
+        v-model:from="from" v-model:length="length" title="ตารางรถ" :rows="rows" :bars="bars" :legend="legend" :sources="sources" :editable="canWrite" :loading="status === 'pending'"
+        empty-text="ยังไม่มีรถ เพิ่มรถที่แท็บ “รถ”" @create="create" @move="move" @open="open"
+      />
+    </template>
+    <OperationsTable v-show="tab === 'trips'" ref="table" :config="trips" embedded :revision="revision" @saved="refresh()" />
+    <OperationsTable v-if="tab === 'vehicles'" :config="operations.vehicles!" embedded @saved="refresh(); revision++" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { operations } from "~/config/operations";
+import { operations, type OperationRecord } from "~/config/operations";
+import type { GridBar, GridMove } from "~/types/grid";
+import type { Paginated, Project } from "~/types/api";
 
-useHead({ title: "วางแผนขนส่ง" });
+interface Trip extends OperationRecord {
+  vehicleId: string; projectId: string | null; type: string; scheduledAt: string; from: string; to: string; status: string; notes: string | null;
+  distanceKm: number | null; cost?: string; project: { id: string; name: string } | null;
+}
+
+const config = operations.transport!;
+const trips = { ...config, title: "เที่ยวรถ", kpis: undefined };
+useHead({ title: config.title });
+const { can } = useCan();
+const { formatDateTime } = useFormat();
+const { run } = useAction();
+const request = useRequestFetch();
+const canWrite = computed(() => can("transport", "write"));
+const { tab, tabs } = useTabs([
+  { label: "ตารางรถ", value: "schedule", icon: "solar:calendar-linear" }, { label: "เที่ยวรถ", value: "trips", icon: "solar:route-linear" },
+  { label: "รถ", value: "vehicles", icon: "solar:delivery-linear" },
+]);
+const table = useTemplateRef<{ create: (defaults: Record<string, string>) => void; edit: (row: OperationRecord) => void }>("table");
+const revision = ref(0);
+
+const from = ref(dayKey(new Date()));
+const length = ref(14);
+const legend = [{ label: "ส่งของ", tone: "bg-primary" }, { label: "รับคืน", tone: "bg-[#7a24a3]" }, { label: "ยกเลิก", tone: "bg-accented" }];
+
+const { data, status, error, refresh } = await useAsyncData("transport-schedule", async () => {
+  const [found, vehicles, projects] = await Promise.all([
+    fetchWindow(request, "transport", from.value, addDays(from.value, length.value - 1)) as Promise<Trip[]>,
+    request<{ id: string; plate: string; name: string }[]>("/api/proxy/transport/vehicles"),
+    canWrite.value && can("projects") ? request<Paginated<Project>>("/api/proxy/projects", { query: { from: dayKey(new Date()), to: addDays(dayKey(new Date()), 60), pageSize: 100 } }) : null,
+  ]);
+  return { found, vehicles, projects: (projects?.items ?? []).filter((item) => !["CANCELLED", "COMPLETED"].includes(item.status)) };
+}, { watch: [from, length], default: () => ({ found: [], vehicles: [], projects: [] }) });
+
+const rows = computed(() => data.value.vehicles.map(({ id, plate, name }) => ({ id, label: plate, sub: name })));
+const bars = computed<GridBar[]>(() => {
+  const spans = data.value.found.map((row) => ({ id: row.id, rowId: row.vehicleId, startDate: row.scheduledAt, endDate: row.scheduledAt }));
+  // Trips have no length, so two on the same vehicle within two hours count as a clash.
+  const conflicts = clashes(spans.filter((_, index) => data.value.found[index]?.status !== "CANCELLED"), 2);
+  return data.value.found.map((row, index) => ({
+    ...spans[index]!, label: `${thaiField(row.scheduledAt).slice(11)} ${row.project?.name ?? row.to}`, conflict: conflicts.has(row.id),
+    tone: row.status === "CANCELLED" ? "bg-accented text-toned line-through" : row.type === "DELIVERY" ? "bg-primary text-white" : "bg-[#7a24a3] text-white",
+    hint: `${row.type === "DELIVERY" ? "ส่งของ" : "รับคืน"} · ${formatDateTime(row.scheduledAt)} · ${row.from} → ${row.to}`,
+  }));
+});
+const sources = computed(() => data.value.projects.map((item) => ({ id: item.id, label: item.name, sub: bookingPeriod(item) })));
+
+const create = ({ rowId, day, sourceId }: { rowId: string; day: string; sourceId?: string }) => {
+  const project = data.value.projects.find((item) => item.id === sourceId);
+  table.value?.create({ vehicleId: rowId, scheduledAt: `${day}T09:00`, ...(project ? { projectId: project.id, to: project.venue ?? "" } : {}) });
+};
+const open = (id: string) => {
+  const row = data.value.found.find((item) => item.id === id);
+  if (row && canWrite.value) table.value?.edit(row);
+};
+const move = async ({ id, rowId, days }: GridMove) => {
+  const row = data.value.found.find((item) => item.id === id);
+  if (!row || (!days && rowId === row.vehicleId)) return;
+  const { projectId, type, from: origin, to, status: state, notes, distanceKm, cost } = row;
+  const body = { projectId, type, from: origin, to, status: state, notes, distanceKm, cost, vehicleId: rowId, scheduledAt: shiftDays(row.scheduledAt, days) };
+  if (await run("move", () => $fetch(`/api/proxy/transport/${id}`, { method: "PATCH", body }), "ย้ายเที่ยวรถแล้ว")) {
+    revision.value++;
+    await refresh();
+  }
+};
 </script>

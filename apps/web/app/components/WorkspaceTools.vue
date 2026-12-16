@@ -12,6 +12,7 @@
     <UButton icon="solar:magnifier-linear" variant="ghost" color="neutral" size="lg" class="ml-auto sm:hidden" aria-label="ค้นหาทั่วระบบ" @click="dialog = 'search'" />
     <UButton icon="solar:book-2-linear" variant="ghost" color="neutral" size="lg" class="hidden sm:inline-flex" aria-label="คู่มือเริ่มต้น" @click="dialog = 'help'" />
     <UButton icon="solar:bell-linear" variant="ghost" color="neutral" size="lg" aria-label="การแจ้งเตือน" @click="showAlerts" />
+    <UButton v-if="can('assistant', 'write')" icon="solar:magic-stick-3-linear" variant="soft" size="lg" class="shrink-0 whitespace-nowrap" aria-label="ผู้ช่วย AI" :aria-expanded="assistantOpen" @click="assistantOpen = !assistantOpen"><span class="hidden md:inline">ผู้ช่วย AI</span></UButton>
     <UModal :open="Boolean(dialog)" :title="dialog === 'search' ? 'ค้นหาทั่วระบบ' : dialog === 'alerts' ? 'งานใกล้ถึงกำหนด' : 'คู่มือเริ่มต้น'" @update:open="close">
       <template #body>
         <div class="space-y-3">
@@ -61,6 +62,8 @@ type SearchKind = "projects" | "equipment" | "customers" | "invoices";
 interface SearchHit { id: string; type: SearchKind; label: string; detail?: string }
 interface TaskAlert { id: string; title: string; dueAt: string }
 
+const { can } = useCan();
+const { open: assistantOpen } = useAssistant();
 const dialog = ref<"search" | "alerts" | "help">();
 const query = ref("");
 const results = ref<SearchHit[]>([]);

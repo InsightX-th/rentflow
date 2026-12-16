@@ -5,7 +5,7 @@
       <WallCalendar :weeks="weeks" :bookings="bookings" class="hidden md:block" />
       <!-- Phones: a list reads better than seven narrow columns. -->
       <ul class="panel divide-y divide-default md:hidden"><li v-for="booking in bookings" :key="booking.id"><BookingLine :booking="booking" /></li></ul>
-      <BookingLegend :statuses="['CONFIRMED', 'DRAFT', 'IN_PROGRESS']" />
+      <BookingLegend active />
     </template>
   </div>
 </template>

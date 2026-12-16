@@ -1,5 +1,5 @@
 import { IsEmail, IsIn, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from "class-validator";
-import { DateInput, Money } from "../rentals/workflow";
+import { DateInput, IfProvided, Money } from "../rentals/workflow";
 
 export class SupplierInput {
   @IsString() @MinLength(1) @MaxLength(160) name!: string;
@@ -14,6 +14,8 @@ export class TaskInput {
   @IsString() @MinLength(1) @MaxLength(160) title!: string;
   @IsOptional() @IsString() @MaxLength(2000) description?: string | null;
   @IsIn(["OPEN", "IN_PROGRESS", "DONE"]) status!: string;
+  @IfProvided() @IsIn(["LOW", "NORMAL", "HIGH"]) priority?: string;
+  @IsOptional() @IsString() @MaxLength(80) projectId?: string | null;
   @IsOptional() @DateInput() dueAt?: string | null;
   @IsOptional() @IsString() @MaxLength(80) assigneeId?: string | null;
 }
@@ -52,6 +54,8 @@ export class CrewInput {
   @IsString() @MinLength(1) @MaxLength(80) projectId!: string;
   @IsString() @MinLength(1) @MaxLength(80) userId!: string;
   @IsIn(["CREW", "DRIVER", "TECHNICIAN"]) role!: string;
+  @IfProvided() @IsIn(["PENDING", "ACCEPTED", "DECLINED"]) status?: string;
+  @IsOptional() @Money(8) dailyRate?: number | string | null;
   @DateInput() startDate!: string;
   @DateInput() endDate!: string;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string | null;
@@ -72,6 +76,8 @@ export class TripInput {
   @IsString() @MinLength(1) @MaxLength(400) from!: string;
   @IsString() @MinLength(1) @MaxLength(400) to!: string;
   @IsIn(["SCHEDULED", "IN_PROGRESS", "DONE", "CANCELLED"]) status!: string;
+  @IsOptional() @IsInt() @Min(0) @Max(100000) distanceKm?: number | null;
+  @IsOptional() @Money(8) cost?: number | string | null;
   @IsOptional() @IsString() @MaxLength(2000) notes?: string | null;
 }
 

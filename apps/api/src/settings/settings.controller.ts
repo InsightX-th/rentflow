@@ -2,7 +2,7 @@ import { BadRequestException, Body, Controller, Get, Param, Put, Req } from "@ne
 import { configurableResources, isRole, resolvePermissions, roles } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { CompanyDto, RolePermissionsDto } from "./settings.dto";
+import { CompanyDto, RentalRulesDto, RolePermissionsDto } from "./settings.dto";
 
 /** OWNER-only: "roles" is not in the permission map, so no other role can reach or be granted it. */
 @Controller("roles")
@@ -53,6 +53,16 @@ export class CompanyController {
     const [company] = await this.db.$transaction([
       this.db.companyProfile.upsert({ where: { id: "default" }, create: data, update: data }),
       this.db.activityLog.create({ data: { userId: req.user.id, action: "UPDATE", entity: "company" } }),
+    ]);
+    return company;
+  }
+
+  /** Multi-day prices and the overtime threshold. */
+  @Put("rules")
+  async saveRules(@Body() data: RentalRulesDto, @Req() req: SessionRequest) {
+    const [company] = await this.db.$transaction([
+      this.db.companyProfile.upsert({ where: { id: "default" }, create: { ...data }, update: { ...data } }),
+      this.db.activityLog.create({ data: { userId: req.user.id, action: "UPDATE", entity: "rental_rules" } }),
     ]);
     return company;
   }

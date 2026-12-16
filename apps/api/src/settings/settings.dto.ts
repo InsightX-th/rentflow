@@ -1,6 +1,6 @@
 import { applyDecorators } from "@nestjs/common";
 import { Type } from "class-transformer";
-import { ArrayMaxSize, IsArray, IsEmail, IsIn, IsOptional, IsString, Matches, MaxLength, ValidateIf, ValidateNested } from "class-validator";
+import { ArrayMaxSize, ArrayMinSize, IsArray, IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Matches, Max, MaxLength, Min, ValidateIf, ValidateNested } from "class-validator";
 import { configurableResources, permissionLevels } from "../auth/permissions";
 
 const filled = (_object: object, value: unknown) => value !== "";
@@ -39,4 +39,11 @@ export class CompanyDto {
   @IsString() @MaxLength(200) website!: string;
   @LogoImage(500_000) logo?: string | null;
   @IsArray() @ArrayMaxSize(3) @ValidateNested({ each: true }) @Type(() => BankDto) banks!: BankDto[];
+}
+
+const range = { maxDecimalPlaces: 2 };
+export class RentalRulesDto {
+  @IsArray() @ArrayMinSize(1) @ArrayMaxSize(31) @IsNumber(range, { each: true }) @Min(0.01, { each: true }) @Max(1000, { each: true }) dayRates!: number[];
+  @IsNumber(range) @Min(0) @Max(1000) extraDayRate!: number;
+  @IsInt() @Min(1) @Max(24) overtimeHours!: number;
 }

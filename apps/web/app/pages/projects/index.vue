@@ -161,6 +161,7 @@
 </template>
 
 <script setup lang="ts">
+import { PROJECT_STATUSES } from "@rentflow/shared";
 import type { Paginated, Project, Warehouse } from "~/types/api";
 
 const { t } = useI18n();
@@ -181,7 +182,7 @@ const view = computed({
   get: () => viewOptions.find((option) => option.value === route.query.view)?.value ?? "list",
   set: (value: string | number) => { void navigateTo({ query: value === "list" ? {} : { view: value } }, { replace: true }); },
 });
-const projectStates = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"];
+const projectStates = PROJECT_STATUSES;
 const { data: managers } = await useFetch<{ id: string; name: string }[]>("/api/proxy/projects/managers");
 const { data: warehouses } = await useAsyncData("project-list-warehouses", () =>
   can("inventory") ? useRequestFetch()<Warehouse[]>("/api/proxy/inventory/warehouses") : Promise.resolve([]),

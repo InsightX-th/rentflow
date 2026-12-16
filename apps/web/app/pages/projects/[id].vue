@@ -1,189 +1,40 @@
 <template>
-  <div class="space-y-6">
-    <PageHeader
-      :title="project?.name || t('common.loading')"
-      :subtitle="project?.code"
-    >
-      <template #actions>
-        <UButton v-if="can('projects', 'write') && project" :to="{ path: '/projects/new', query: { template: project.id } }" variant="soft">สร้างจากโปรเจกต์นี้</UButton>
-        <StatusBadge v-if="project" :status="project.status" kind="project" />
-        <UButton v-if="can('rentals') && project?.reservations.length" :href="`/api/proxy/projects/${project.id}/checklist/pdf`" external download variant="outline" color="neutral" icon="solar:clipboard-check-linear">ใบเช็กอุปกรณ์</UButton>
-        <UButton
-          v-if="canWrite && project"
-          variant="outline"
-          color="neutral"
-          icon="solar:pen-linear"
-          @click="openEdit"
-        >
-          {{ t("common.edit") }}
-        </UButton>
-        <UButton
-          v-if="canWrite && project"
-          variant="outline"
-          color="error"
-          icon="solar:trash-bin-minimalistic-linear"
-          @click="deleteOpen = true"
-        >
-          {{ t("common.delete") }}
-        </UButton>
+  <div class="space-y-5">
+    <UButton to="/projects" variant="soft" color="neutral" icon="solar:alt-arrow-left-linear" size="sm">{{ t("projects.title") }}</UButton>
+    <PageHeader :title="project?.name || t('common.loading')" :subtitle="project && `${project.code} · ${project.customer.name} · ${formatDate(project.startDate)} – ${formatDate(project.endDate)}`">
+      <template v-if="project" #actions>
+        <StatusBadge :status="project.status" kind="project" />
+        <UButton v-if="scan" :to="scan.to" :icon="scan.icon">{{ scan.label }}</UButton>
+        <UButton v-if="canWrite" variant="outline" color="neutral" icon="solar:pen-linear" @click="openEdit">{{ t("common.edit") }}</UButton>
+        <UDropdownMenu v-if="actions.length" :items="actions" :content="{ align: 'end' }">
+          <UButton variant="outline" color="neutral" trailing-icon="solar:alt-arrow-down-linear">การดำเนินการ</UButton>
+        </UDropdownMenu>
       </template>
     </PageHeader>
-
-    <UButton variant="soft" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/projects')">
-      {{ t("common.back") }}
-    </UButton>
 
     <ErrorState v-if="error" :message="String(error)" @retry="refresh" />
 
     <div v-else-if="pending && !project" class="space-y-4">
-      <USkeleton class="h-40 w-full rounded-2xl" />
+      <USkeleton class="h-24 w-full rounded-2xl" />
       <USkeleton class="h-64 w-full rounded-2xl" />
     </div>
 
     <template v-else-if="project">
-      <!-- ── Info ─────────────────────────────────────────── -->
-      <section class="panel p-5">
-        <h2 class="mb-4 text-sm font-semibold text-default">{{ t("common.details") }}</h2>
-        <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.customer") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default">{{ project.customer?.name ?? "—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.manager") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default">{{ project.manager?.name ?? "—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("common.status") }}</dt>
-            <dd class="mt-0.5"><StatusBadge :status="project.status" kind="project" /></dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.startDate") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatDate(project.startDate) }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.endDate") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatDate(project.endDate) }}</dd>
-          </div>
-          <div v-if="project.budget !== undefined">
-            <dt class="text-xs text-muted">{{ t("projects.budget") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatMoney(project.budget) }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.venue") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default">{{ project.venue || "—" }}</dd>
-          </div>
-          <div>
-            <dt class="text-xs text-muted">{{ t("projects.province") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default">{{ project.province || "—" }}</dd>
-          </div>
-        </dl>
-        <div v-if="project.notes" class="mt-4 border-t border-default pt-4">
-          <p class="text-xs text-muted">{{ t("projects.notes") }}</p>
-          <p class="mt-1 whitespace-pre-line text-sm text-toned">{{ project.notes }}</p>
-        </div>
-      </section>
-
-      <!-- ── Reservations ─────────────────────────────────── -->
-      <section class="panel p-5">
-        <h2 class="mb-4 text-sm font-semibold text-default">
-          {{ t("projects.reservations") }}
-          <span class="ml-1 text-muted">({{ project.reservations?.length ?? 0 }})</span>
-        </h2>
-        <EmptyState v-if="!project.reservations?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
-        <div v-else class="overflow-x-auto">
-          <table v-stack class="stack-table w-full text-sm">
-            <thead>
-              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
-                <th class="px-3 py-2 font-medium">{{ t("catalog.name") }}</th>
-                <th class="px-3 py-2 font-medium">{{ t("catalog.sku") }}</th>
-                <th class="px-3 py-2 text-right font-medium">{{ t("common.qty") }}</th>
-                <th class="px-3 py-2 font-medium">{{ t("projects.startDate") }}</th>
-                <th class="px-3 py-2 font-medium">{{ t("projects.endDate") }}</th>
-                <th class="px-3 py-2 font-medium">{{ t("common.status") }}</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-default">
-              <tr v-for="res in project.reservations" :key="res.id">
-                <td class="px-3 py-2.5 font-medium text-default">{{ res.equipment?.name ?? "—" }}</td>
-                <td class="px-3 py-2.5 font-mono text-xs text-toned sm:whitespace-nowrap">{{ res.equipment?.sku ?? "—" }}</td>
-                <td class="px-3 py-2.5 text-right text-toned tabular-nums">{{ res.qty }}</td>
-                <td class="px-3 py-2.5 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(res.startDate) }}</td>
-                <td class="px-3 py-2.5 text-toned tabular-nums sm:whitespace-nowrap">{{ formatDate(res.endDate) }}</td>
-                <td class="px-3 py-2.5">
-                  <UBadge variant="subtle" size="sm" class="rounded-full">{{ res.status }}</UBadge>
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- ── Invoices (finance only) ─────────────────────── -->
-      <section v-if="project.invoices" class="panel p-5">
-        <h2 class="mb-4 text-sm font-semibold text-default">
-          {{ t("projects.invoices") }}
-          <span class="ml-1 text-muted">({{ project.invoices.length }})</span>
-        </h2>
-        <EmptyState v-if="!project.invoices.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
-        <div v-else class="space-y-2">
-          <NuxtLink
-            v-for="inv in project.invoices"
-            :key="inv.id"
-            :to="`/invoices/${inv.id}`"
-            class="flex items-center justify-between gap-3 rounded-xl border border-default px-4 py-3 transition-colors hover:bg-muted/50"
-          >
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-default">{{ inv.number }}</p>
-              <p class="text-xs text-muted tabular-nums">{{ t("invoices.dueDate") }} {{ formatDate(inv.dueDate) }}</p>
-            </div>
-            <div class="flex items-center gap-3">
-              <span class="text-sm font-semibold text-default tabular-nums">{{ formatMoney(inv.total) }}</span>
-              <StatusBadge :status="inv.status" kind="invoice" />
-            </div>
-          </NuxtLink>
-        </div>
-      </section>
-
-      <!-- ── Team ────────────────────────────────────────── -->
-      <section class="panel p-5">
-        <h2 class="mb-4 text-sm font-semibold text-default">
-          {{ t("projects.assignments") }}
-          <span class="ml-1 text-muted">({{ project.assignments?.length ?? 0 }})</span>
-        </h2>
-        <EmptyState v-if="!project.assignments?.length" :title="t('common.empty')" :description="t('common.emptyHint')" />
-        <ul v-else class="grid gap-2 sm:grid-cols-2">
-          <li
-            v-for="asg in project.assignments"
-            :key="asg.id"
-            class="flex items-center justify-between gap-3 rounded-xl border border-default px-4 py-2.5"
-          >
-            <span class="text-sm font-medium text-default">{{ asg.user?.name ?? "—" }}</span>
-            <span class="text-xs text-muted">{{ asg.role || "—" }}</span>
-          </li>
-        </ul>
-      </section>
-
-      <!-- ── Contracts ───────────────────────────────────── -->
-      <section v-if="project.contracts?.length" class="panel p-5">
-        <h2 class="mb-4 text-sm font-semibold text-default">
-          {{ t("projects.contracts") }}
-          <span class="ml-1 text-muted">({{ project.contracts.length }})</span>
-        </h2>
-        <div class="space-y-2">
-          <div
-            v-for="ct in project.contracts"
-            :key="ct.id"
-            class="flex items-center justify-between gap-3 rounded-xl border border-default px-4 py-3"
-          >
-            <div class="min-w-0">
-              <p class="truncate text-sm font-medium text-default">{{ ct.title }}</p>
-              <p class="text-xs text-muted font-mono">{{ ct.number }}</p>
-            </div>
-            <span class="text-sm font-semibold text-default tabular-nums">{{ formatMoney(ct.total) }}</span>
-          </div>
-        </div>
-      </section>
+      <UAlert v-if="project.status === 'CANCELLED'" color="error" variant="subtle" icon="solar:close-circle-linear" title="โปรเจกต์นี้ถูกยกเลิกแล้ว" />
+      <ProjectStepper v-else :status="project.status" />
+      <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
+      <ProjectOverview v-if="tab === 'overview'" :project="project" @tab="tab = $event" />
+      <ProjectSchedule v-else-if="tab === 'schedule'" :project="project" @saved="refresh" />
+      <ProjectEquipment v-else-if="tab === 'equipment'" :project="project" @changed="refresh" @quoted="refresh().then(() => { tab = can('invoices') ? 'finance' : 'documents'; })" />
+      <OperationsTable v-else-if="tab === 'team'" :config="operations.crew!" :project-id="project.id" embedded @saved="refresh" />
+      <div v-else-if="tab === 'transport'" class="space-y-5">
+        <OperationsTable :config="operations.transport!" :project-id="project.id" embedded @saved="refresh" />
+        <OperationsTable v-if="can('subrentals')" :config="operations.subrentals!" :project-id="project.id" embedded />
+      </div>
+      <ProjectFinance v-else-if="tab === 'finance'" :project-id="project.id" @changed="refresh" />
+      <ProjectDocuments v-else-if="tab === 'documents'" :project="project" />
+      <OperationsTable v-else-if="tab === 'tasks'" :config="operations.tasks!" :project-id="project.id" embedded />
+      <ProjectActivity v-else :project-id="project.id" />
     </template>
 
     <!-- ── Edit modal ────────────────────────────────────── -->
@@ -265,13 +116,15 @@
 </template>
 
 <script setup lang="ts">
-import { isCleanText } from "@rentflow/shared";
+import type { DropdownMenuItem } from "@nuxt/ui";
+import { isCleanText, PROJECT_STAGES, PROJECT_STATUSES } from "@rentflow/shared";
 import { z } from "zod";
+import { operations } from "~/config/operations";
 import type { Customer, Paginated, ProjectDetail, User } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
-const { formatDate, formatMoney } = useFormat();
+const { formatDate } = useFormat();
 const api = useApi();
 const toast = useToast();
 const router = useRouter();
@@ -292,6 +145,58 @@ const {
 // Detail components are reused when navigating between projects, so re-fetch
 // explicitly when the id changes.
 watch(id, () => refresh());
+
+// ── Tabs ──────────────────────────────────────────────────────
+const tabs = computed(() => [
+  { label: "ทั่วไป", value: "overview", icon: "solar:info-circle-linear" },
+  { label: "ตารางเวลา", value: "schedule", icon: "solar:calendar-linear" },
+  ...(can("rentals") ? [{ label: "อุปกรณ์", value: "equipment", icon: "solar:box-minimalistic-linear" }] : []),
+  ...(can("team") ? [{ label: "ทีมงาน", value: "team", icon: "solar:users-group-two-rounded-linear" }] : []),
+  ...(can("transport") ? [{ label: "ขนส่ง", value: "transport", icon: "solar:delivery-linear" }] : []),
+  ...(can("invoices") ? [{ label: "การเงิน", value: "finance", icon: "solar:wallet-linear" }] : []),
+  ...(can("rentals") ? [{ label: "เอกสาร", value: "documents", icon: "solar:folder-open-linear" }] : []),
+  ...(can("tasks") ? [{ label: "งาน", value: "tasks", icon: "solar:checklist-minimalistic-linear" }] : []),
+  { label: "กิจกรรม", value: "activity", icon: "solar:history-linear" },
+]);
+const tab = computed({
+  get: () => tabs.value.find((item) => item.value === route.query.tab)?.value ?? "overview",
+  set: (value: string | number) => { void router.replace({ query: { tab: value } }); },
+});
+
+// ── Actions ───────────────────────────────────────────────────
+const { run } = useAction();
+const closed = computed(() => ["COMPLETED", "CANCELLED"].includes(project.value?.status ?? ""));
+const scan = computed(() => {
+  if (!project.value || !can("rentals", "write") || !can("inventory")) return undefined;
+  const has = (status: string) => project.value?.reservations.some((row) => row.status === status);
+  if (has("RESERVED") && !closed.value) return { label: "สแกนเบิกของ", icon: "solar:upload-linear", to: `/scanner?mode=out&project=${project.value.id}` };
+  if (has("OUT")) return { label: "สแกนรับคืน", icon: "solar:download-linear", to: `/scanner?mode=in&project=${project.value.id}` };
+  return undefined;
+});
+const setStatus = async (status: string) => {
+  if (await run("status", () => api.updateProject(id.value, { status }), `เปลี่ยนสถานะเป็น "${t(`projectStatus.${status}`)}" แล้ว`)) await refresh();
+};
+const actions = computed<DropdownMenuItem[][]>(() => {
+  const current = project.value;
+  if (!current) return [];
+  const next = PROJECT_STAGES[PROJECT_STAGES.findIndex((stage) => stage === current.status) + 1];
+  const groups: DropdownMenuItem[][] = canWrite.value ? [[
+    ...(next && !closed.value ? [{ label: `ขั้นถัดไป: ${t(`projectStatus.${next}`)}`, icon: "solar:arrow-right-linear", onSelect: () => setStatus(next) }] : []),
+    {
+      label: "เปลี่ยนสถานะ", icon: "solar:refresh-linear",
+      children: PROJECT_STAGES.filter((stage) => stage !== current.status).map((stage) => ({ label: t(`projectStatus.${stage}`), onSelect: () => setStatus(stage) })),
+    },
+    { label: "สร้างจากโปรเจกต์นี้", icon: "solar:copy-linear", to: { path: "/projects/new", query: { template: current.id } } },
+  ]] : [];
+  if (can("rentals") && current.reservations.length) {
+    groups.push([{ label: "ใบเช็กอุปกรณ์ (PDF)", icon: "solar:clipboard-check-linear", href: `/api/proxy/projects/${current.id}/checklist/pdf`, external: true, target: "_blank" }]);
+  }
+  if (canWrite.value) groups.push([
+    ...(closed.value ? [] : [{ label: "ยกเลิกโปรเจกต์", icon: "solar:close-circle-linear", color: "error" as const, onSelect: () => setStatus("CANCELLED") }]),
+    { label: t("common.delete"), icon: "solar:trash-bin-minimalistic-linear", color: "error" as const, onSelect: () => { deleteOpen.value = true; } },
+  ]);
+  return groups;
+});
 
 // ── Edit modal ────────────────────────────────────────────────
 const editOpen = ref(false);
@@ -323,8 +228,8 @@ const managerOptions = computed(() =>
   (userData.value ?? []).map((u) => ({ label: u.name, value: u.id })),
 );
 
-const statusOptions = ["DRAFT", "CONFIRMED", "IN_PROGRESS", "COMPLETED", "CANCELLED"].map(
-  (s) => ({ label: t(`projectStatus.${s}`), value: s }),
+const statusOptions = PROJECT_STATUSES.map(
+  (s) => ({ label: t(`projectStatus.${s}`), value: s as string }),
 );
 
 const editSchema = z.object({

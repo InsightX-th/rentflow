@@ -91,6 +91,7 @@ const columnItems = computed<DropdownMenuItem[]>(() => props.columns.map((column
 })));
 
 const text = (column: DataColumn<T>, row: T) => {
+  if (column.text) return column.text(row);
   const value = column.value?.(row);
   return value === null || value === undefined || value === "" ? "—" : value;
 };

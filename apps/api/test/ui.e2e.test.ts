@@ -1,4 +1,9 @@
 import type { Browser, ElementHandle } from "puppeteer-core";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { afterAll, beforeAll, expect, test } from "vitest";
 import { day, launch, Screen } from "./browser";
 import { startHarness, type Harness } from "./harness";
@@ -458,7 +463,7 @@ test("operations: every form saves", async () => {
     { path: "/maintenance", open: "แจ้งซ่อม / บำรุงรักษา", fields: [["อุปกรณ์", id("ไมค์")], ["หมายเลขประจำเครื่อง", id("SN")], ["รายละเอียด", id("ซ่อม")]], count: () => app.db.maintenanceLog.count({ where: { description: id("ซ่อม"), unitId: { not: null } } }) },
     { path: "/inspections", open: "ตรวจสภาพใหม่", fields: [["อุปกรณ์", id("ไมค์")], ["ผลตรวจ", "ไม่ผ่าน"], ["หมายเหตุ", id("ตรวจ")]], count: () => app.db.inspection.count({ where: { notes: id("ตรวจ"), result: "FAIL" } }) },
     { path: "/crew", open: "มอบหมายทีมงาน", fields: [["โปรเจกต์", id("งาน")], ["สมาชิก", `CREW ${app.key}`], ["เริ่ม", day(2)], ["สิ้นสุด", day(3)]], count: () => app.db.assignment.count({ where: { project: { code: id("PRJ") } } }) },
-    { path: "/transport", open: "เพิ่มรถ", fields: [["ทะเบียนรถ", id("รถ")], ["ชื่อรถ", "รถตู้"]], count: () => app.db.vehicle.count({ where: { plate: id("รถ") } }) },
+    { path: "/transport?tab=vehicles", open: "เพิ่มรถ", fields: [["ทะเบียนรถ", id("รถ")], ["ชื่อรถ", "รถตู้"]], count: () => app.db.vehicle.count({ where: { plate: id("รถ") } }) },
   ];
   for (const form of forms) {
     await ui.go(form.path);
@@ -478,6 +483,216 @@ test("operations: every form saves", async () => {
   await ui.save();
   // 09:00 is the default hour, in Thai time.
   expect((await app.db.transportTrip.findFirstOrThrow({ where: { from: id("ต้นทาง") } })).scheduledAt.toISOString()).toBe(`${day(2)}T02:00:00.000Z`);
+});
+
+test("project page: equipment, quotation, invoice, expense, schedule, stages", async () => {
+  const start = day(10);
+  const project = await app.db.project.create({ data: {
+    code: id("P9"), name: id("คอนเสิร์ต"), customerId: (await app.db.customer.findFirstOrThrow({ where: { name: id("ลูกค้า") } })).id,
+    startDate: new Date(`${start}T02:00:00Z`), endDate: new Date(`${day(12)}T01:00:00Z`), status: "DRAFT",
+  } });
+  const now = () => app.db.project.findUniqueOrThrow({ where: { id: project.id } });
+  const tab = (name: string) => ui.go(`/projects/${project.id}?tab=${name}`);
+
+  await tab("equipment");
+  await ui.page.type('input[aria-label="ค้นหาอุปกรณ์"]', id("SKU"));
+  await ui.until(() => document.querySelectorAll("main [aria-label^='เพิ่ม ']").length === 1, "one match in the catalogue");
+  await ui.press(`เพิ่ม ${id("ไมค์")}`);
+  await ui.sees("อุปกรณ์ในโปรเจกต์ (1 รายการ)");
+  await ui.press(`เพิ่ม ${id("ไมค์")}`);
+  const bookings = () => app.db.reservation.findMany({ where: { projectId: project.id, status: "RESERVED" } });
+  await expect.poll(async () => (await bookings()).map((row) => row.qty)).toEqual([2]);
+  const quantity = await ui.page.waitForSelector(`input[aria-label="จำนวน ${id("ไมค์")} ที่จอง"]`);
+  await quantity?.click({ count: 3 });
+  await quantity?.type("3");
+  await ui.page.keyboard.press("Tab");
+  await expect.poll(async () => (await bookings())[0].qty).toBe(3);
+  await ui.sees("× 1.5");
+  await ui.press("สร้างใบเสนอราคา");
+  await ui.sees("กำไรขาดทุน");
+  const quotation = await app.db.quotation.findFirstOrThrow({ where: { projectId: project.id } });
+  expect(Number(quotation.total)).toBe(2250); // 3 pieces × 500 × 1.5
+
+  await ui.go(`/quotations?open=${quotation.id}`);
+  await ui.press("ส่งใบเสนอราคา");
+  await expect.poll(async () => (await now()).status).toBe("QUOTED");
+  await ui.go(`/quotations?open=${quotation.id}`);
+  await ui.press("ยอมรับ");
+  await expect.poll(async () => (await now()).status).toBe("CONFIRMED");
+
+  await tab("finance");
+  await ui.press("ออกใบแจ้งหนี้มัดจำ");
+  await ui.fill("มัดจำกี่เปอร์เซ็นต์ของใบเสนอราคา", "40");
+  await ui.save("สร้างใบแจ้งหนี้");
+  expect(Number((await app.db.invoice.findFirstOrThrow({ where: { projectId: project.id } })).total)).toBe(900);
+  await ui.press("เพิ่มค่าใช้จ่าย");
+  await ui.fill("รายการ", id("น้ำมัน"));
+  await ui.fill("จำนวนเงิน (บาท)", "120");
+  await ui.save("บันทึก");
+  await ui.sees(id("น้ำมัน"));
+
+  await tab("schedule");
+  await ui.fill("เริ่มเตรียมของ", start);
+  await ui.fill("จบงาน", day(11));
+  await ui.press("บันทึกกำหนดการ");
+  await ui.sees("บันทึกกำหนดการแล้ว");
+  expect((await now()).milestones).toEqual({ prepareAt: `${start}T02:00:00.000Z`, endAt: `${day(11)}T02:00:00.000Z` });
+
+  await tab("tasks");
+  await ui.press("งานใหม่");
+  await ui.fill("ชื่องาน", id("งานในโปรเจกต์"));
+  await ui.save();
+  expect((await app.db.task.findFirstOrThrow({ where: { title: id("งานในโปรเจกต์") } })).projectId).toBe(project.id);
+
+  await ui.go(`/projects/${project.id}`);
+  await ui.press("การดำเนินการ");
+  await ui.press("ขั้นถัดไป: เตรียมของ");
+  await expect.poll(async () => (await now()).status).toBe("PREPARING");
+  await tab("activity");
+  await ui.sees("แก้ไขโปรเจกต์");
+  await tab("documents");
+  await ui.sees(quotation.number);
+  await ui.go(`/customers/${project.customerId}`);
+  await ui.press("โปรเจกต์ (");
+  await ui.sees(id("คอนเสิร์ต"));
+});
+
+test("crew and vehicles: drop a job on a row, then move it", async () => {
+  /** Real drag events, the way a mouse makes them. */
+  const drag = (from: string, row: string, column: number) => ui.page.evaluate((from, row, column) => {
+    const source = [...document.querySelectorAll<HTMLElement>("main [draggable=true]")].find((el) => el.textContent?.includes(from));
+    const track = document.querySelector<HTMLElement>(`[data-row="${row}"]`);
+    if (!source || !track) throw new Error(`cannot drag "${from}" to ${row}`);
+    const rect = track.getBoundingClientRect();
+    const at = source.getBoundingClientRect();
+    const dataTransfer = new DataTransfer();
+    const fire = (el: HTMLElement, type: string, clientX: number) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX, clientY: rect.top + 5, dataTransfer }));
+    fire(source, "dragstart", at.left + 5);
+    fire(track, "dragover", rect.left + (Number(column) + 0.5) * rect.width / 14);
+    fire(track, "drop", rect.left + (Number(column) + 0.5) * rect.width / 14);
+  }, from, row, column);
+  const project = await app.db.project.findUniqueOrThrow({ where: { code: id("P9") } });
+  const person = app.ids.get("TECHNICIAN") ?? "";
+
+  await ui.go("/crew");
+  await drag(id("คอนเสิร์ต"), person, 10);
+  await ui.fill("ค่าแรงต่อวัน (บาท)", "900");
+  await ui.save();
+  const shift = () => app.db.assignment.findFirstOrThrow({ where: { projectId: project.id } });
+  expect(await shift()).toMatchObject({ userId: person, startDate: project.startDate, status: "PENDING" });
+  await ui.sees("รอตอบรับ");
+  await drag(id("คอนเสิร์ต"), app.ids.get("SALES") ?? "", 10);
+  await ui.press("ยกเลิก");
+  // The first match is the list on the side, so the bar itself is picked by its row.
+  await ui.page.evaluate((row) => document.querySelector(`[data-row="${row}"] button`)?.setAttribute("data-bar", ""), person);
+  await ui.page.evaluate((from, to) => {
+    const bar = document.querySelector<HTMLElement>(`[data-row="${from}"] button`);
+    const track = document.querySelector<HTMLElement>(`[data-row="${to}"]`);
+    if (!bar || !track) throw new Error("no bar");
+    const dataTransfer = new DataTransfer();
+    const x = bar.getBoundingClientRect().left + 5;
+    const step = track.getBoundingClientRect().width / 14;
+    for (const [el, type, clientX] of [[bar, "dragstart", x], [track, "dragover", x - step], [track, "drop", x - step]] as const) {
+      el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX, dataTransfer }));
+    }
+  }, person, app.ids.get("SALES") ?? "");
+  await expect.poll(async () => (await shift()).userId).toBe(app.ids.get("SALES"));
+  expect((await shift()).startDate.getTime()).toBe(project.startDate.getTime() - 86_400_000);
+
+  const vehicle = await app.db.vehicle.findUniqueOrThrow({ where: { plate: id("รถ") } });
+  await ui.go("/transport");
+  await drag(id("คอนเสิร์ต"), vehicle.id, 9);
+  await ui.fill("ต้นทาง", "คลัง");
+  await ui.fill("ปลายทาง", "เวที");
+  await ui.save();
+  expect((await app.db.transportTrip.findFirstOrThrow({ where: { projectId: project.id } })).scheduledAt.toISOString()).toBe(`${day(9)}T02:00:00.000Z`);
+});
+
+test("reports: every report opens, exports and prints", async () => {
+  await ui.go("/reports");
+  const names = await ui.page.$$eval("nav[aria-label=รายงาน] a", (links) => links.map((link) => link.textContent?.trim() ?? ""));
+  expect(names).toHaveLength(12);
+  for (const name of names) {
+    await ui.press(name);
+    await ui.until((name) => document.querySelector("main h1")?.parentElement?.innerText.includes(name) && !document.querySelector("main .space-y-4.opacity-60"), name, name);
+    expect(await ui.page.$$("main [role=alert]"), name).toHaveLength(0);
+  }
+  await ui.go("/reports?report=customers");
+  await ui.sees(id("ลูกค้า"));
+  await ui.page.evaluate(() => {
+    const original = URL.createObjectURL.bind(URL);
+    URL.createObjectURL = (blob: Blob) => { void blob.text().then((text) => document.body.setAttribute("data-csv", text)); return original(blob); };
+  });
+  await ui.press("ส่งออก CSV");
+  await ui.until(() => (document.body.dataset.csv ?? "").split("\r\n").length > 1, "the report as CSV");
+  expect(await ui.page.evaluate(() => document.body.dataset.csv)).toContain(id("ลูกค้า"));
+});
+
+test("settings: warehouses, price rules and a local AI that answers", async () => {
+  await ui.go("/settings?tab=warehouses");
+  await ui.press("เพิ่มคลัง");
+  await ui.fill("ชื่อคลัง", id("คลังใหม่"));
+  await ui.fill("รหัสคลัง", id("N"));
+  await ui.fill("จังหวัด", "ระยอง");
+  await ui.save();
+  expect(await app.db.warehouse.findUniqueOrThrow({ where: { code: id("N") } })).toMatchObject({ province: "ระยอง", isActive: true });
+
+  await ui.go("/settings?tab=rules");
+  await ui.fill("2 วัน", "1.8");
+  await ui.press("บันทึกกฎการเช่า");
+  await ui.sees("บันทึกกฎการเช่าแล้ว");
+  expect((await app.db.companyProfile.findFirstOrThrow()).dayRates).toEqual([1, 1.8, 2, 2.5, 3, 3.25, 3.5]);
+
+  const prompts: string[] = [];
+  const server = createServer((request, response) => {
+    let body = "";
+    request.on("data", (chunk) => { body += String(chunk); }).on("end", () => { if (body) prompts.push(body); });
+    response.writeHead(200, { "content-type": "application/json" });
+    response.end(JSON.stringify(request.url === "/v1/models" ? { data: [{ id: "local/qwen" }] } : { choices: [{ message: { content: "ว่าง 5 ตัว" } }] }));
+  });
+  await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+  try {
+    await ui.go("/dashboard");
+    await ui.press("ผู้ช่วย AI");
+    await ui.sees("ยังไม่ได้เชื่อมต่อ AI");
+    await ui.press("ตั้งค่าผู้ช่วย AI");
+    await ui.sees("ผู้ให้บริการ AI");
+    await ui.fill("ชื่อที่แสดง", "AI ในบ้าน");
+    await ui.fill("URL ฐาน", `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`);
+    await ui.fill("คีย์ API", "local-key");
+    await ui.press("ค้นหาโมเดล");
+    await ui.press("local/qwen");
+    await ui.press("บันทึกการตั้งค่า AI");
+    await ui.sees("บันทึกคีย์ไว้แล้ว");
+    expect(await app.db.aiProvider.findFirstOrThrow()).toMatchObject({ name: "AI ในบ้าน", apiKey: "local-key" });
+    // The panel is still open beside the settings page, and now it has a model.
+    const question = await ui.page.waitForSelector("textarea[aria-label=คำถาม]");
+    await question?.type("ไมค์ว่างกี่ตัว");
+    await ui.page.keyboard.press("Enter");
+    await ui.sees("ว่าง 5 ตัว");
+    await ui.page.click('aside nav a[href="/projects"]');
+    await ui.until(() => location.pathname === "/projects", "another page");
+    await ui.sees("ว่าง 5 ตัว");
+    await ui.go("/settings?tab=assistant");
+    const input = await ui.page.$('input[aria-label="ไฟล์ SKILL.md"]');
+    const path = join(await mkdtemp(join(tmpdir(), "skill-")), "SKILL.md");
+    await writeFile(path, `---\nname: ${id("ทวงเงิน")}\ndescription: เมื่อต้องทวงยอดค้าง\n---\nพูดสุภาพ`);
+    await (input as ElementHandle<HTMLInputElement>).uploadFile(path);
+    await ui.until((name) => [...document.querySelectorAll("[role=dialog] input")].some((el) => (el as HTMLInputElement).value === name), "the form filled from the file", id("ทวงเงิน"));
+    await ui.save();
+    expect(await app.db.aiSkill.findUniqueOrThrow({ where: { name: id("ทวงเงิน") } })).toMatchObject({ description: "เมื่อต้องทวงยอดค้าง", content: "พูดสุภาพ", isActive: true });
+    if (!await ui.page.$("textarea[aria-label=คำถาม]")) await ui.press("ผู้ช่วย AI");
+    await ui.page.waitForSelector("textarea[aria-label=คำถาม]");
+    await ui.press("ใช้ skill");
+    await ui.press(id("ทวงเงิน"));
+    await ui.page.type("textarea[aria-label=คำถาม]", "ร่างให้หน่อย");
+    await ui.page.keyboard.press("Enter");
+    await expect.poll(() => prompts.at(-1) ?? "").toContain("พูดสุภาพ");
+    await ui.press("ปิดผู้ช่วย AI");
+    await ui.until(() => !document.querySelector("textarea[aria-label=คำถาม]"), "the panel closed");
+  } finally {
+    server.close();
+  }
 });
 
 test("operations: edit, finish a repair, delete, filter by date", async () => {
@@ -651,7 +866,7 @@ test("every button with text stands out from its background, light and dark", as
   const invoice = await app.db.invoice.findUniqueOrThrow({ where: { number: id("INV") } });
   const pages = ["/dashboard", "/tasks", "/projects", "/projects?view=calendar", `/projects/${project.id}`, "/projects/new", "/planning", "/timeline", "/quotations", "/contracts", "/rentals", "/rentals/kits",
     "/booking-requests", "/catalog", `/catalog/${item.id}`, "/catalog/collections", "/inventory", "/warehouse", "/scanner", "/scanner?mode=out", "/scanner/labels", "/scanner/loadout", "/rfid", "/subrentals", "/maintenance",
-    "/inspections", "/crew", "/transport", "/time", "/customers", "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/book"];
+    "/inspections", "/crew", "/crew?tab=list", "/transport", "/transport?tab=trips", "/time", "/customers", `/customers/${project.customerId}`, ...["schedule", "equipment", "team", "transport", "finance", "documents", "tasks", "activity"].map((tab) => `/projects/${project.id}?tab=${tab}`), "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/reports?report=utilization", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/settings?tab=warehouses", "/settings?tab=rules", "/settings?tab=assistant", "/book"];
   const faint: string[] = [];
   for (const theme of ["light", "dark"]) {
     await ui.page.evaluate((value) => localStorage.setItem("nuxt-color-mode", value), theme);

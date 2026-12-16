@@ -15,6 +15,8 @@ import { DashboardModule } from "./dashboard/dashboard.module";
 import { CustomersModule } from "./customers/customers.module";
 import { RentalsModule } from "./rentals/rentals.module";
 import { SettingsModule } from "./settings/settings.module";
+import { AssistantModule } from "./assistant/assistant.module";
+import { ReportsModule } from "./reports/reports.module";
 import { OperationsModule } from "./operations/operations.module";
 
 @Module({
@@ -33,6 +35,8 @@ import { OperationsModule } from "./operations/operations.module";
     RentalsModule,
     OperationsModule,
     SettingsModule,
+    ReportsModule,
+    AssistantModule,
   ],
   providers: [
     {

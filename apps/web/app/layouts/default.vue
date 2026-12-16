@@ -55,6 +55,12 @@
         </button>
       </nav>
     </div>
+
+    <!-- Beside the page where there is room for both, over it where there is not. -->
+    <template v-if="can('assistant', 'write')">
+      <aside v-if="wide && assistantOpen" class="my-2 mr-2 flex w-96 shrink-0 overflow-hidden rounded-2xl border border-default bg-default print:hidden"><AssistantPanel /></aside>
+      <USlideover v-else-if="!wide" v-model:open="assistantOpen" side="right" title="ผู้ช่วย AI" :close="false" :ui="{ content: 'max-w-md', header: 'sr-only', body: 'flex p-0 sm:p-0' }"><template #body><AssistantPanel /></template></USlideover>
+    </template>
   </div>
 </template>
 
@@ -68,6 +74,15 @@ const request = useRequestFetch();
 
 const collapsed = useCookie<boolean>("rentflow_sidebar", { default: () => false, sameSite: "lax" });
 const mobileOpen = ref(false);
+const { open: assistantOpen } = useAssistant();
+const wide = ref(true);
+onMounted(() => {
+  const query = window.matchMedia("(min-width: 1280px)");
+  const update = () => { wide.value = query.matches; };
+  update();
+  query.addEventListener("change", update);
+  onScopeDispose(() => query.removeEventListener("change", update));
+});
 const main = ref<HTMLElement>();
 
 await useAsyncData("brand", () => request<{ name: string; logo: string | null }>("/api/proxy/workspace/brand").catch(() => null));

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   ConflictException,
   Controller,
@@ -8,6 +9,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
   Req,
   Res,
@@ -20,9 +22,10 @@ import { sendPdf } from "../rentals/send-pdf";
 import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
-import { ProjectDto } from "./project.dto";
-import { activeReservations } from "../rentals/stock";
-import { dates, lockRow, referenceId, required, WorkflowErrors, dayWindow, overlapping } from "../rentals/workflow";
+import { milestoneKeys, MilestonesDto, ProjectDto } from "./project.dto";
+import { projectPricing } from "./pricing";
+import { activeReservations, equipmentStock, peakBooked } from "../rentals/stock";
+import { dates, lockRow, paging, referenceId, required, WorkflowErrors, dayWindow, overlapping } from "../rentals/workflow";
 import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 
@@ -34,7 +37,7 @@ const projectFields = ({ customer, manager, customerId, managerId, startDate, en
   };
 };
 
-const mayRead = (req: SessionRequest, resource: "customers" | "invoices" | "rentals" | "team") => {
+const mayRead = (req: SessionRequest, resource: "customers" | "invoices" | "rentals" | "team" | "transport" | "tasks" | "equipment") => {
   return canAccess(req.user, `/api/${resource}`, "GET");
 };
 
@@ -135,19 +138,91 @@ export class ProjectsController {
       include: {
         customer: mayRead(req, "customers") ? true : customerSummary,
         manager: { select: { id: true, name: true } },
-        reservations: { include: { equipment: true } },
+        reservations: { include: { equipment: true }, orderBy: [{ startDate: "asc" }, { id: "asc" }] },
         contracts: true,
         invoices: finance,
         quotations: true,
-        assignments: { include: { user: { select: { id: true, name: true } } } },
+        // No daily rate: pay is only shown to roles that manage the crew or the finances.
+        assignments: { select: { id: true, role: true, status: true, startDate: true, endDate: true, user: { select: { id: true, name: true } } }, orderBy: { startDate: "asc" } },
       },
     });
+    const trips = mayRead(req, "transport") ? await this.prisma.transportTrip.findMany({
+      where: { projectId: id }, orderBy: { scheduledAt: "asc" },
+      select: { id: true, type: true, scheduledAt: true, from: true, to: true, status: true, vehicle: { select: { plate: true, name: true } } },
+    }) : [];
     const visible = {
-      ...project,
+      ...project, trips,
       ...(mayRead(req, "rentals") ? {} : { reservations: [], contracts: [], quotations: [] }),
       ...(mayRead(req, "team") ? {} : { assignments: [] }),
     };
     return finance ? { ...visible, budget } : visible;
+  }
+
+  /** List prices of everything booked for the project, by the company's multi-day rules. */
+  @Get(":id/pricing")
+  pricing(@Param("id") id: string, @Req() req: SessionRequest) {
+    if (!mayRead(req, "rentals")) throw new ForbiddenException();
+    return projectPricing(this.prisma, id);
+  }
+
+  /** Equipment to pick from, with what is free for this project's dates. */
+  @Get(":id/equipment")
+  async equipment(
+    @Param("id") id: string, @Req() req: SessionRequest, @Query("search") search?: string, @Query("category") category?: string, @Query("page") page?: string,
+  ) {
+    if (!mayRead(req, "rentals") || !mayRead(req, "equipment")) throw new ForbiddenException();
+    const project = await this.prisma.project.findUniqueOrThrow({ where: { id }, select: { startDate: true, endDate: true } });
+    const { skip, take, ...pagination } = paging(page, "10");
+    const contains = { contains: search, mode: Prisma.QueryMode.insensitive };
+    const where: Prisma.EquipmentWhereInput = {
+      status: { notIn: ["MAINTENANCE", "RETIRED"] }, category: category || undefined,
+      ...(search ? { OR: [{ name: contains }, { sku: contains }, { brand: contains }] } : {}),
+    };
+    const [found, total] = await Promise.all([
+      this.prisma.equipment.findMany({ where, skip, take, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, sku: true, name: true, dailyRate: true } }),
+      this.prisma.equipment.count({ where }),
+    ]);
+    const items = await Promise.all(found.map(async (item) => {
+      const { equipment, unavailableUnits, active } = await equipmentStock(this.prisma, item.id);
+      return {
+        ...item, total: equipment.totalQty,
+        free: Math.max(0, equipment.totalQty - unavailableUnits - peakBooked(active, project.startDate, project.endDate)),
+      };
+    }));
+    return { items, total, ...pagination };
+  }
+
+  @Get(":id/activity")
+  async activity(@Param("id") id: string, @Req() req: SessionRequest) {
+    const linked = { where: { projectId: id }, select: { id: true } };
+    await this.prisma.project.findUniqueOrThrow({ where: { id }, select: { id: true } });
+    const related = await Promise.all([
+      [{ id }],
+      mayRead(req, "rentals") ? this.prisma.reservation.findMany(linked) : [],
+      mayRead(req, "rentals") ? this.prisma.quotation.findMany(linked) : [],
+      mayRead(req, "rentals") ? this.prisma.contract.findMany(linked) : [],
+      mayRead(req, "invoices") ? this.prisma.invoice.findMany(linked) : [],
+      mayRead(req, "invoices") ? this.prisma.expense.findMany(linked) : [],
+      mayRead(req, "team") ? this.prisma.assignment.findMany(linked) : [],
+      mayRead(req, "transport") ? this.prisma.transportTrip.findMany(linked) : [],
+      mayRead(req, "tasks") ? this.prisma.task.findMany(linked) : [],
+    ]);
+    return this.prisma.activityLog.findMany({
+      where: { entityId: { in: related.flat().map((row) => row.id) } }, take: 100, orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+      select: { id: true, action: true, entity: true, createdAt: true, user: { select: { id: true, name: true } } },
+    });
+  }
+
+  @Put(":id/milestones")
+  async milestones(@Param("id") id: string, @Body() body: MilestonesDto) {
+    const planned = milestoneKeys.flatMap((key) => body[key] ? [{ key, at: new Date(body[key]) }] : []);
+    if (planned.some(({ at }, index) => index > 0 && at < planned[index - 1].at)) {
+      throw new BadRequestException("ลำดับเวลาไม่ถูกต้อง แต่ละขั้นต้องไม่อยู่ก่อนขั้นก่อนหน้า");
+    }
+    return this.prisma.project.update({
+      where: { id }, data: { milestones: Object.fromEntries(planned.map(({ key, at }) => [key, at.toISOString()])) },
+      select: { id: true, milestones: true },
+    });
   }
 
   @Post()

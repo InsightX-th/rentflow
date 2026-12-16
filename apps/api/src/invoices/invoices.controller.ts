@@ -19,7 +19,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
 import { InvoiceDto, PaymentDto } from "./invoice.dto";
-import { dayWindow, lockRow, paging, prismaJson, projectCustomer, referenceId, required, WorkflowErrors } from "../rentals/workflow";
+import { advanceProject, dayWindow, lockRow, paging, prismaJson, projectCustomer, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 
 const transitions: Readonly<Record<string, readonly string[]>> = {
   DRAFT: ["SENT", "CANCELLED"],
@@ -176,6 +176,7 @@ export class InvoicesController {
     const total = invoiceTotal(base, vat, expected);
     return this.prisma.$transaction(async (tx) => {
       await projectCustomer(tx, data.projectId, customerId);
+      if (data.status === "SENT") await advanceProject(tx, data.projectId, "INVOICED", ["RETURNED"]);
       return tx.invoice.create({
         data: {
           ...data, ...invoiceDates(issueDate ?? new Date(), required(dueDate, "dueDate")),
@@ -209,6 +210,8 @@ export class InvoicesController {
       };
       const period = issueDate === undefined && dueDate === undefined ? {} :
         invoiceDates(issueDate ?? current.issueDate, dueDate ?? current.dueDate);
+      // A deposit is billed long before the event, so only a project whose equipment is back counts as invoiced.
+      if (data.status === "SENT") await advanceProject(tx, current.projectId, "INVOICED", ["RETURNED"]);
       return tx.invoice.update({ where: { id }, data: { ...data, ...period, ...amounts } });
     });
   }

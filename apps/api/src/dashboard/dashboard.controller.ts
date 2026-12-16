@@ -1,4 +1,5 @@
 import { Controller, Get, Req } from "@nestjs/common";
+import { PROJECT_STAGES } from "@rentflow/shared";
 import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { activeReservations, peakBooked } from "../rentals/stock";
@@ -52,7 +53,7 @@ export class DashboardController {
       this.prisma.equipmentUnit.count({ where: { status: "AVAILABLE" } }),
       this.prisma.equipmentUnit.count({ where: { status: "MAINTENANCE" } }),
       this.prisma.project.count({
-        where: { status: { in: ["CONFIRMED", "IN_PROGRESS"] } },
+        where: { status: { in: PROJECT_STAGES.slice(PROJECT_STAGES.indexOf("CONFIRMED"), PROJECT_STAGES.indexOf("INVOICED")) } },
       }),
       this.prisma.project.count({
         where: { startDate: { gte: now, lte: in14Days } },
@@ -165,7 +166,7 @@ export class DashboardController {
         select: { id: true, type: true, scheduledAt: true, from: true, to: true, vehicleId: true, projectId: true, vehicle: { select: { plate: true } } },
       }) : [],
       may("team") ? this.prisma.assignment.findMany({
-        where: { endDate: { gte: today }, startDate: { lt: horizon } },
+        where: { endDate: { gte: today }, startDate: { lt: horizon }, status: { not: "DECLINED" } },
         orderBy: { startDate: "asc" }, select: { userId: true, startDate: true, endDate: true },
       }) : [],
     ]);

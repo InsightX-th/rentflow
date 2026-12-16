@@ -1,24 +1,24 @@
 <template>
   <div class="space-y-5">
-    <PageHeader title="ตั้งค่าและสิทธิ์" subtitle="ข้อมูลบริษัท ผู้ใช้ และสิทธิ์การมองเห็นของแต่ละบทบาท" />
-    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" :ui="{ list: 'overflow-x-auto overflow-y-hidden' }" />
+    <PageHeader title="ตั้งค่าและสิทธิ์" subtitle="ข้อมูลบริษัท คลัง กฎราคา ผู้ใช้ สิทธิ์ และผู้ช่วย AI" />
+    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
     <SettingsCompany v-if="tab === 'company'" />
+    <SettingsWarehouses v-else-if="tab === 'warehouses'" />
+    <SettingsRules v-else-if="tab === 'rules'" />
     <SettingsUsers v-else-if="tab === 'users'" />
-    <SettingsRoles v-else />
+    <SettingsRoles v-else-if="tab === 'roles'" />
+    <div v-else class="space-y-5"><SettingsAssistant /><SettingsSkills /></div>
   </div>
 </template>
 
 <script setup lang="ts">
 useHead({ title: "ตั้งค่าและสิทธิ์" });
-const route = useRoute();
-const router = useRouter();
-const tabs = [
+const { tab, tabs } = useTabs([
   { label: "บริษัท", value: "company", icon: "solar:buildings-linear" },
+  { label: "คลังสินค้า", value: "warehouses", icon: "solar:garage-linear" },
+  { label: "กฎการเช่า", value: "rules", icon: "solar:calculator-linear" },
   { label: "ผู้ใช้", value: "users", icon: "solar:users-group-two-rounded-linear" },
   { label: "บทบาทและสิทธิ์", value: "roles", icon: "solar:shield-keyhole-linear" },
-];
-const tab = computed({
-  get: () => tabs.find((item) => item.value === route.query.tab)?.value ?? "company",
-  set: (value: string | number) => { void router.replace({ query: { tab: value } }); },
-});
+  { label: "ผู้ช่วย AI", value: "assistant", icon: "solar:magic-stick-3-linear" },
+]);
 </script>

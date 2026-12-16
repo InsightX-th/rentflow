@@ -14,14 +14,14 @@ interface Job {
 }
 
 const jobs: Job[] = [
-  { name: "eSports Arena Championship", customer: 1, venue: "อารีน่า ฮอลล์ 2", province: "นนทบุรี", start: -10, end: -7, status: "IN_PROGRESS", stage: "OUT", rental: "OUT", items: [["SHURE-ULXD", 4], ["YAMAHA-QL1", 1]], quote: "ACCEPTED", invoice: "OVERDUE" },
+  { name: "eSports Arena Championship", customer: 1, venue: "อารีน่า ฮอลล์ 2", province: "นนทบุรี", start: -10, end: -7, status: "DISPATCHED", stage: "OUT", rental: "OUT", items: [["SHURE-ULXD", 4], ["YAMAHA-QL1", 1]], quote: "ACCEPTED", invoice: "OVERDUE" },
   { name: "Live Streaming — FinTech Webinar", customer: 1, venue: "สตูดิโอ ทองหล่อ", province: "กรุงเทพมหานคร", start: -4, end: -3, status: "COMPLETED", stage: "RETURNED", rental: "RETURNED", items: [["SHURE-ULXD", 4]], quote: "ACCEPTED", invoice: "PAID" },
-  { name: "Outdoor Concert — Beach Weekend", customer: 5, venue: "ลานชายหาด", province: "ประจวบคีรีขันธ์", start: -1, end: 1, status: "IN_PROGRESS", stage: "OUT", rental: "OUT", items: [["JBL-VTXA12", 16], ["JBL-VTXB28", 6], ["SHURE-ULXD", 8]], quote: "ACCEPTED", invoice: "PARTIAL" },
-  { name: "Product Launch — Beauty Next Serum", customer: 0, venue: "ลานกิจกรรม ชั้น 1", province: "กรุงเทพมหานคร", start: 1, end: 2, status: "CONFIRMED", stage: "PACKED", rental: "RESERVED", items: [["RCF-HDL30A", 8], ["LED-P39", 20], ["BEAM-230W7R", 8]], quote: "ACCEPTED", invoice: "SENT" },
+  { name: "Outdoor Concert — Beach Weekend", customer: 5, venue: "ลานชายหาด", province: "ประจวบคีรีขันธ์", start: -1, end: 1, status: "ON_SITE", stage: "OUT", rental: "OUT", items: [["JBL-VTXA12", 16], ["JBL-VTXB28", 6], ["SHURE-ULXD", 8]], quote: "ACCEPTED", invoice: "PARTIAL" },
+  { name: "Product Launch — Beauty Next Serum", customer: 0, venue: "ลานกิจกรรม ชั้น 1", province: "กรุงเทพมหานคร", start: 1, end: 2, status: "PREPARING", stage: "PACKED", rental: "RESERVED", items: [["RCF-HDL30A", 8], ["LED-P39", 20], ["BEAM-230W7R", 8]], quote: "ACCEPTED", invoice: "SENT" },
   { name: "ThaiTech Annual Meeting", customer: 1, venue: "ศูนย์ประชุม ฮอลล์ A", province: "กรุงเทพมหานคร", start: 2, end: 4, status: "CONFIRMED", stage: "PICKING", rental: "RESERVED", items: [["RCF-HDL30A", 12], ["YAMAHA-QL1", 2], ["ROBE-SPOT", 6]], quote: "ACCEPTED", invoice: "PAID" },
   { name: "งานแต่งงาน คุณศิริพร & คุณณัฐวุฒิ", customer: 3, venue: "โรงแรมริมน้ำ แกรนด์บอลรูม", province: "ชลบุรี", start: 5, end: 6, status: "CONFIRMED", stage: "BOOKED", rental: "RESERVED", items: [["RCF-HDL30A", 4], ["SHURE-ULXD", 2]], quote: "ACCEPTED" },
   { name: "พิธีพระราชทานปริญญาบัตร", customer: 4, venue: "หอประชุมมหาวิทยาลัย", province: "นนทบุรี", start: 9, end: 11, status: "CONFIRMED", stage: "BOOKED", rental: "RESERVED", items: [["JBL-VTXA12", 24], ["LED-P39", 24]], quote: "ACCEPTED" },
-  { name: "Health Summit 2027", customer: 2, venue: "ห้องประชุมใหญ่", province: "กรุงเทพมหานคร", start: 12, end: 13, status: "DRAFT", stage: "BOOKED", rental: "RESERVED", items: [["SHURE-ULXD", 6]], quote: "SENT" },
+  { name: "Health Summit 2027", customer: 2, venue: "ห้องประชุมใหญ่", province: "กรุงเทพมหานคร", start: 12, end: 13, status: "QUOTED", stage: "BOOKED", rental: "RESERVED", items: [["SHURE-ULXD", 6]], quote: "SENT" },
 ];
 
 /** Jobs, documents, crew and deliveries around today, so every screen has something to show. */
@@ -43,6 +43,10 @@ export const seedDemoJobs = async (db: PrismaClient) => {
     const project = await db.project.create({ data: {
       code: `PRJ-${no}`, name: job.name, customerId, managerId: person("PROJECT_MANAGER"), venue: job.venue, province: job.province,
       startDate, endDate, status: job.status, warehouseStage: job.stage,
+      milestones: {
+        prepareAt: at(job.start - 1), deliverAt: at(job.start, 7), setupAt: at(job.start, 9), startAt: at(job.start, 13),
+        endAt: at(job.end, 18), teardownAt: at(job.end, 19), returnAt: at(job.end, 23),
+      },
     } });
     const days = Math.max(1, job.end - job.start);
     const lines: { description: string; quantity: number; unitPrice: number }[] = [];
@@ -87,14 +91,16 @@ export const seedDemoJobs = async (db: PrismaClient) => {
     }
     if (job.end >= 0) {
       const crew = { projectId: project.id, startDate, endDate };
-      await db.assignment.create({ data: { ...crew, userId: person("CREW"), role: "CREW" } });
-      await db.assignment.create({ data: { ...crew, userId: person("TECHNICIAN"), role: "TECHNICIAN" } });
+      await db.assignment.create({ data: { ...crew, userId: person("CREW"), role: "CREW", status: "ACCEPTED", dailyRate: 1200 } });
+      await db.assignment.create({ data: { ...crew, userId: person("TECHNICIAN"), role: "TECHNICIAN", status: index % 2 ? "PENDING" : "ACCEPTED", dailyRate: 2000 } });
       const trip = { projectId: project.id, vehicleId: index % 2 ? van.id : truck.id };
-      if (job.start > 0) await db.transportTrip.create({ data: { ...trip, type: "DELIVERY", scheduledAt: at(job.start, 7), from: "คลังกลางบางนา", to: job.venue } });
-      await db.transportTrip.create({ data: { ...trip, type: "RETURN", scheduledAt: at(job.end, 23), from: job.venue, to: "คลังกลางบางนา" } });
+      if (job.start > 0) await db.transportTrip.create({ data: { ...trip, type: "DELIVERY", scheduledAt: at(job.start, 7), from: "คลังกลางบางนา", to: job.venue, distanceKm: 35, cost: 1800 } });
+      await db.transportTrip.create({ data: { ...trip, type: "RETURN", scheduledAt: at(job.end, 23), from: job.venue, to: "คลังกลางบางนา", distanceKm: 35, cost: 1800 } });
+      await db.expense.create({ data: { projectId: project.id, category: "FOOD", description: "อาหารทีมงานติดตั้ง", amount: 850, spentAt: at(Math.min(0, job.start)) } });
     }
   }
 
+  await db.customer.update({ where: { id: customers[0].id }, data: { creditDays: 30, creditLimit: 500000, discountPercent: 5 } });
   const supplier = await db.supplier.create({ data: { name: "บริษัท ออดิโอ พาร์ทเนอร์ส จำกัด", contact: "คุณสุชาติ", phone: "02-000-4716", email: "partner@supplier.example" } });
   await db.subrental.create({ data: { supplierId: supplier.id, equipmentName: "Shure Axient Digital AD2", qty: 8, rate: 750, startDate: at(2), endDate: at(5) } });
   const mixer = await db.equipment.findUniqueOrThrow({ where: { sku: "ROBE-SPOT" } });
@@ -103,7 +109,7 @@ export const seedDemoJobs = async (db: PrismaClient) => {
   const owner = users.find((user) => user.role === "OWNER");
   if (owner) await db.task.createMany({ data: [
     { title: "ต่อประกันภัยอุปกรณ์ประจำปี", dueAt: at(20, 17), createdById: owner.id, assigneeId: owner.id },
-    { title: "ยืนยันรถขนส่งงาน Product Launch", dueAt: at(0, 17), createdById: owner.id, assigneeId: owner.id },
+    { title: "ยืนยันรถขนส่งงาน Product Launch", priority: "HIGH", projectId: (await db.project.findUniqueOrThrow({ where: { code: `PRJ-${year}-0904` } })).id, dueAt: at(0, 17), createdById: owner.id, assigneeId: owner.id },
   ] });
   const crew = person("CREW");
   await db.timeLog.createMany({ data: [3, 4, 10].map((days) => ({ userId: crew, clockIn: at(-days, 9), clockOut: new Date(at(-days, 9).getTime() + 11 * DAY / 24) })) });

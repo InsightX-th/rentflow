@@ -22,6 +22,9 @@ export interface Customer {
   createdAt: string;
   updatedAt: string;
   group?: string | null;
+  creditDays: number;
+  creditLimit: Money | null;
+  discountPercent: Money;
 }
 
 export interface Supplier {
@@ -50,6 +53,9 @@ export interface Warehouse {
   name: string;
   code: string;
   location: string | null;
+  province: string | null;
+  manager: string | null;
+  phone: string | null;
   isActive: boolean;
   _count?: { units: number };
 }
@@ -163,6 +169,7 @@ export interface Contract {
 export interface ProjectAssignment {
   id: string;
   role: string | null;
+  status: "PENDING" | "ACCEPTED" | "DECLINED";
   startDate: string;
   endDate: string;
   user: { id: string; name: string };
@@ -182,8 +189,48 @@ export interface ProjectDetail extends Project {
   contracts: Contract[];
   /** Only present for finance roles. */
   invoices?: ProjectInvoice[];
-  quotations: unknown[];
+  quotations: ProjectQuotation[];
   assignments: ProjectAssignment[];
+  trips: ProjectTrip[];
+  milestones: Partial<Record<MilestoneKey, string>> | null;
+  warehouseStage: string;
+}
+
+export type MilestoneKey = "prepareAt" | "deliverAt" | "setupAt" | "startAt" | "endAt" | "teardownAt" | "returnAt";
+
+export interface ProjectQuotation {
+  id: string;
+  number: string;
+  title: string;
+  status: string;
+  total: Money;
+}
+
+export interface ProjectTrip {
+  id: string;
+  type: "DELIVERY" | "RETURN";
+  scheduledAt: string;
+  from: string;
+  to: string;
+  status: string;
+  vehicle: { plate: string; name: string };
+}
+
+export interface ProjectPricing {
+  lines: { equipmentId: string; days: number; multiplier: number; dailyRate: number; unitPrice: number; discountPercent: number; quantity: number; total: number }[];
+  regular: number;
+  total: number;
+  discountPercent: number;
+}
+
+export interface ProjectFinanceSummary {
+  estimate: number; quoted: number; invoiced: number; paid: number; outstanding: number;
+  revenue: number; beforeVat: number; profit: number; margin: number;
+  costs: { labour: number; transport: number; subrental: number; other: number; total: number };
+  quotations: ProjectQuotation[];
+  invoices: ProjectInvoice[];
+  payments: { id: string; amount: Money; method: string; reference: string | null; paidAt: string; invoice: { id: string; number: string } }[];
+  expenses: { id: string; category: string; description: string; amount: Money; spentAt: string }[];
 }
 
 export interface StockItem {

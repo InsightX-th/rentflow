@@ -1,5 +1,5 @@
 import {
-  BadRequestException, Body, ConflictException, Controller, Get, Param, Post, Query, Req, UseFilters,
+  BadRequestException, Body, ConflictException, Controller, Get, Param, Patch, Post, Query, Req, UseFilters,
 } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { Type } from "class-transformer";
@@ -9,7 +9,7 @@ import {
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { activeWarehouse, equipmentStock, peakBooked, reservationMovePrefix } from "./stock";
-import { checkCapacity, DateInput, dates, lockRow, paging, Text, WorkflowErrors, dayWindow, overlapping } from "./workflow";
+import { advanceProject, checkCapacity, DateInput, dates, lockRow, paging, Text, WorkflowErrors, dayWindow, overlapping } from "./workflow";
 
 class PeriodDto {
   @Text() equipmentId: string;
@@ -30,6 +30,10 @@ class KitBookingDto {
   @DateInput() endDate: string;
   @IsInt() @Min(1) @Max(10000) qty: number;
   @IsOptional() @IsString() @MaxLength(4000) notes?: string;
+}
+
+class QuantityDto {
+  @IsInt() @Min(1) @Max(2147483647) qty: number;
 }
 
 class CheckoutDto {
@@ -175,6 +179,18 @@ export class RentalsController {
     });
   }
 
+  @Patch(":id")
+  changeQuantity(@Param("id") id: string, @Body() { qty }: QuantityDto) {
+    return this.withBooking(id, async (tx, booking) => {
+      if (booking.status !== "RESERVED") throw new ConflictException("แก้จำนวนได้เฉพาะรายการที่ยังไม่เบิกออก");
+      const stock = await equipmentStock(tx, booking.equipmentId);
+      const others = stock.active.filter((row) => row.id !== id);
+      if (qty < (stock.active.find((row) => row.id === id)?.units.length ?? 0)) throw new ConflictException("จำนวนน้อยกว่าเครื่องที่จัดไว้ให้งานนี้แล้ว");
+      if (qty > booking.qty) checkCapacity(peakBooked(others, booking.startDate, booking.endDate) + qty, stock.equipment.totalQty - stock.unavailableUnits);
+      return tx.reservation.update({ where: { id }, data: { qty }, include });
+    });
+  }
+
   @Post(":id/checkout")
   checkout(@Param("id") id: string, @Body() data: CheckoutDto, @Req() req: SessionRequest) {
     return this.withBooking(id, (tx, booking) => this.moveOut(tx, booking, data, req.user.id));
@@ -217,9 +233,13 @@ export class RentalsController {
   /** Moves the warehouse board along once nothing in the project is left behind. */
   private async syncStage(tx: Prisma.TransactionClient, projectId: string) {
     const rows = await tx.reservation.findMany({ where: { projectId, status: { not: "CANCELLED" } }, select: { status: true } });
-    if (rows.some((row) => row.status === "RESERVED")) return;
+    if (rows.some((row) => row.status === "RESERVED")) {
+      await advanceProject(tx, projectId, "PREPARING");
+      return;
+    }
     const warehouseStage = rows.some((row) => row.status === "OUT") ? "OUT" : "RETURNED";
     await tx.project.update({ where: { id: projectId }, data: { warehouseStage } });
+    await advanceProject(tx, projectId, warehouseStage === "OUT" ? "DISPATCHED" : "RETURNED");
   }
 
   // Both moves run inside a transaction that already holds the project and equipment locks.

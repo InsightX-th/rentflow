@@ -91,9 +91,9 @@ export class OperationsService {
     return this.db.$transaction(async (tx) => {
       await lockRow(tx, "users", body.userId);
       await tx.user.findFirstOrThrow({ where: { id: body.userId, isActive: true }, select: { id: true } });
-      const data = { ...body, ...dateRange(body.startDate, body.endDate) };
-      const clash = await tx.assignment.findFirst({
-        where: { id: id ? { not: id } : undefined, userId: data.userId, startDate: { lt: data.endDate }, endDate: { gt: data.startDate } },
+      const data = { ...body, dailyRate: body.dailyRate ?? undefined, ...dateRange(body.startDate, body.endDate) };
+      const clash = body.status !== "DECLINED" && await tx.assignment.findFirst({
+        where: { id: id ? { not: id } : undefined, userId: data.userId, status: { not: "DECLINED" }, startDate: { lt: data.endDate }, endDate: { gt: data.startDate } },
         select: { id: true },
       });
       if (clash) throw new ConflictException("สมาชิกทีมมีงานทับช่วงเวลาดังกล่าว");
@@ -105,7 +105,7 @@ export class OperationsService {
     if (body.projectId) {
       await this.db.project.findUniqueOrThrow({ where: { id: body.projectId }, select: { id: true } });
     }
-    return { ...body, scheduledAt: new Date(body.scheduledAt), from: cleanName(body.from), to: cleanName(body.to) };
+    return { ...body, cost: body.cost ?? undefined, scheduledAt: new Date(body.scheduledAt), from: cleanName(body.from), to: cleanName(body.to) };
   }
 
   private async ensureCodeAvailable(

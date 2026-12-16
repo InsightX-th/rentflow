@@ -19,20 +19,12 @@ export const ROLE_LABELS: Record<Role, string> = {
   CREW: "ทีมงาน (Crew)",
 };
 
-export type ProjectStatus =
-  | "DRAFT"
-  | "CONFIRMED"
-  | "IN_PROGRESS"
-  | "COMPLETED"
-  | "CANCELLED";
-
-export const PROJECT_STATUS_LABELS: Record<ProjectStatus, string> = {
-  DRAFT: "ร่าง",
-  CONFIRMED: "ยืนยันแล้ว",
-  IN_PROGRESS: "ออกงานอยู่",
-  COMPLETED: "เสร็จสิ้น",
-  CANCELLED: "ยกเลิก",
-};
+/** In working order; CANCELLED stands outside it. */
+export const PROJECT_STAGES = [
+  "INQUIRY", "DRAFT", "QUOTED", "CONFIRMED", "PREPARING", "DISPATCHED", "ON_SITE", "RETURNED", "INVOICED", "COMPLETED",
+] as const;
+export const PROJECT_STATUSES = [...PROJECT_STAGES, "CANCELLED"] as const;
+export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
 
 export type EquipmentStatus =
   | "AVAILABLE"
@@ -138,3 +130,4 @@ export interface ApiError {
 }
 export * from "./clean-text";
 export * from "./quotation";
+export * from "./pricing";
