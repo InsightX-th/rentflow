@@ -88,13 +88,7 @@
                       </UBadge>
                     </td>
                     <td class="px-4 py-3">
-                      <UBadge
-                        :color="u.isActive ? 'success' : 'neutral'"
-                        variant="subtle"
-                        size="sm"
-                      >
-                        {{ u.isActive ? t("settings.active") : t("settings.inactive") }}
-                      </UBadge>
+                      <USwitch :model-value="u.isActive" :label="u.isActive ? t('settings.active') : t('settings.inactive')" :aria-label="`${t('settings.active')} ${u.name}`" :disabled="u.id === user?.id || togglingId === u.id" :ui="{ label: 'text-xs text-muted' }" class="shrink-0" @update:model-value="toggleActive(u)" />
                     </td>
                     <td class="px-4 py-3 text-right">
                       <div class="flex justify-end gap-1">
@@ -105,16 +99,6 @@
                           icon="solar:pen-linear"
                           :aria-label="t('settings.editUser')"
                           @click="openEdit(u)"
-                        />
-                        <UButton
-                          v-if="u.id !== user?.id"
-                          variant="ghost"
-                          :color="u.isActive ? 'warning' : 'success'"
-                          size="sm"
-                          :icon="u.isActive ? 'solar:toggle-right-linear' : 'solar:toggle-left-linear'"
-                          :aria-label="u.isActive ? t('settings.deactivate') : t('settings.activate')"
-                          :loading="togglingId === u.id"
-                          @click="toggleActive(u)"
                         />
                       </div>
                     </td>
@@ -136,14 +120,7 @@
                   <p class="truncate font-medium text-default">{{ u.name }}</p>
                   <p class="mt-0.5 truncate text-xs text-muted">{{ u.email }}</p>
                 </div>
-                <UBadge
-                  :color="u.isActive ? 'success' : 'neutral'"
-                  variant="subtle"
-                  size="sm"
-                  class="shrink-0"
-                >
-                  {{ u.isActive ? t("settings.active") : t("settings.inactive") }}
-                </UBadge>
+                <USwitch :model-value="u.isActive" :label="u.isActive ? t('settings.active') : t('settings.inactive')" :aria-label="`${t('settings.active')} ${u.name}`" :disabled="u.id === user?.id || togglingId === u.id" :ui="{ label: 'text-xs text-muted' }" class="shrink-0" @update:model-value="toggleActive(u)" />
               </div>
               <div class="mt-3 flex items-center justify-between gap-2">
                 <UBadge
@@ -161,16 +138,6 @@
                     icon="solar:pen-linear"
                     :aria-label="t('settings.editUser')"
                     @click="openEdit(u)"
-                  />
-                  <UButton
-                    v-if="u.id !== user?.id"
-                    variant="ghost"
-                    :color="u.isActive ? 'warning' : 'success'"
-                    size="xs"
-                    :icon="u.isActive ? 'solar:toggle-right-linear' : 'solar:toggle-left-linear'"
-                    :aria-label="u.isActive ? t('settings.deactivate') : t('settings.activate')"
-                    :loading="togglingId === u.id"
-                    @click="toggleActive(u)"
                   />
                 </div>
               </div>
@@ -215,8 +182,8 @@
                 class="w-full"
               />
             </UFormField>
-            <UFormField v-if="editingId" :label="t('settings.active')" name="isActive">
-              <UToggle v-model="form.isActive" :disabled="isSelf" />
+            <UFormField v-if="editingId" :label="t('common.status')" name="isActive">
+              <USwitch v-model="form.isActive" :label="form.isActive ? t('settings.active') : t('settings.inactive')" :disabled="isSelf" class="min-h-9 items-center" />
             </UFormField>
           </div>
 

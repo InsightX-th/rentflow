@@ -861,7 +861,7 @@ test("settings: company details and a new user", async () => {
   await ui.fill("บทบาท", "ช่างเทคนิค");
   await ui.save();
   expect((await now()).role).toBe("TECHNICIAN");
-  await ui.press("ปิดใช้งาน");
+  await ui.page.click(`[role=switch][aria-label="เปิดใช้งาน ${id("ผู้ใช้")}"]`);
   await expect.poll(async () => (await now()).isActive).toBe(false);
 });
 

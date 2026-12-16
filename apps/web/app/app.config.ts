@@ -20,6 +20,17 @@ export default defineAppConfig({
     // Solid yellow or coral alerts are unreadable with inverted text.
     alert: { defaultVariants: { variant: "subtle" } },
     calendar: { slots: { cellTrigger: "data-today:font-bold data-today:not-data-[selected]:text-(--ink-primary)" } },
+    // Slim: a 32×18 track with a flat knob. The stock "off" grey disappears on tinted panels.
+    switch: {
+      slots: {
+        root: "items-center", base: "cursor-pointer border-[3px] data-[state=unchecked]:bg-slate-300 dark:data-[state=unchecked]:bg-slate-600",
+        thumb: "bg-white shadow-none", label: "font-normal", description: "text-xs",
+      },
+      variants: { size: { md: {
+        base: "w-8", container: "h-[18px]", wrapper: "text-sm",
+        thumb: "size-3 group-active/switch:w-3 data-[state=checked]:translate-x-3.5 data-[state=checked]:group-active/switch:translate-x-3.5",
+      } } },
+    },
     tabs: {
       compoundVariants: [{
         // Labels keep their width and the strip scrolls; the plain brand blue is too dark on navy.
