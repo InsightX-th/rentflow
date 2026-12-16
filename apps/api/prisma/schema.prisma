@@ -546,6 +546,7 @@ model Task {
   @@map("tasks")
 }
 
+/// Online booking is switched off: nothing reads or writes this. Kept so old requests survive until it returns.
 model BookingRequest {
   id          String   @id @default(cuid())
   name        String

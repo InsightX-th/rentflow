@@ -117,20 +117,12 @@ test("crew conflict, transport, time entry and activity history", async () => {
   assert.ok((await call<Row[]>("activity")).some(row => row.entityId === trip.id && row.entity === "transport"));
 });
 
-test("workspace alerts, global search and public booking request", async () => {
+test("workspace alerts, global search, and no public booking endpoint", async () => {
   await call("tasks", "CREW", "POST", { title: "งานใกล้ถึงกำหนด", status: "OPEN", dueAt: new Date(Date.now() + 3600000) }, 201);
   assert.ok((await call<Row[]>("workspace/alerts", "CREW")).some(row => row.title === "งานใกล้ถึงกำหนด"));
   assert.ok((await call<Row[]>("workspace/search?q=QA", "OWNER")).some(row => row.type === "customers"));
   assert.ok(!(await call<Row[]>("workspace/search?q=QA", "CREW")).some(row => row.type === "customers"));
-  assert.match(await (await request("/book", undefined)).text(), /ส่งคำขอเช่าอุปกรณ์/);
-  const response = await call("booking-requests/submit", undefined, "POST", {
-    ...period, name: "QA contact", email: "booking@example.test", description: "ขอเช่าอุปกรณ์",
-  }, 201);
-  assert.deepEqual(response, { received: true });
-  await call("booking-requests", "CREW", "GET", undefined, 403);
-  const booking = (await call<Row[]>("booking-requests", "SALES")).find(row => row.name === "QA contact");
-  assert.ok(booking);
-  assert.equal((await call("booking-requests/" + booking.id, "SALES", "PATCH", { status: "CONTACTED" })).status, "CONTACTED");
+  assert.equal((await app.request("/api/proxy/booking-requests/submit", undefined, "POST", {})).status, 404);
 });
 
 test("document PDFs still render through the proxy after renderer hardening", async () => {

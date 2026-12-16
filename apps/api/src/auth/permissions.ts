@@ -27,7 +27,6 @@ const defaults: Readonly<Record<string, ResourcePermissions>> = {
   tasks: { read: roles, write: roles },
   projects: { read: roles, write: projectStaff },
   rentals: { read: roles, write: [...projectStaff, "WAREHOUSE"] },
-  "booking-requests": { read: projectStaff, write: projectStaff },
   equipment: { read: roles, write: warehouseStaff },
   inventory: { read: [...warehouseStaff, "TECHNICIAN"], write: warehouseStaff },
   subrentals: { read: [...warehouseStaff, "SALES", "FINANCE"], write: warehouseStaff },

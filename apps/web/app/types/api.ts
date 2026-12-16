@@ -653,17 +653,4 @@ export interface WorkspaceSearchHit {
   detail?: string;
 }
 
-/** GET /booking-requests (OWNER / PROJECT_MANAGER / SALES). */
-export interface BookingRequest {
-  id: string;
-  name: string;
-  email: string;
-  phone: string | null;
-  description: string;
-  startDate: string;
-  endDate: string;
-  status: "NEW" | "CONTACTED" | "CLOSED";
-  createdAt: string;
-}
-
 export type { EquipmentStatus, InvoiceStatus, ProjectStatus, Role };

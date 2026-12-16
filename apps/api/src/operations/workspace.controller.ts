@@ -1,56 +1,10 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, Patch, Post, Query, Req, UseFilters } from "@nestjs/common";
-import { Throttle } from "@nestjs/throttler";
+import { Controller, ForbiddenException, Get, NotFoundException, Param, Query, Req, UseFilters } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
-import { IsEmail, IsIn, IsOptional, IsString, MaxLength, MinLength } from "class-validator";
 import { canAccess } from "../auth/permissions";
-import { Public } from "../auth/public.decorator";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
-import { DateInput, paging, WorkflowErrors } from "../rentals/workflow";
+import { WorkflowErrors } from "../rentals/workflow";
 import { KpiService, kpiResource } from "./kpi.service";
-import { cleanName, dateRange } from "./operations.service";
-
-class BookingRequestInput {
-  @IsString() @MinLength(1) @MaxLength(160) name!: string;
-  @IsEmail() @MaxLength(254) email!: string;
-  @IsOptional() @IsString() @MaxLength(50) phone?: string | null;
-  @IsString() @MinLength(1) @MaxLength(2500) description!: string;
-  @DateInput() startDate!: string;
-  @DateInput() endDate!: string;
-}
-
-class BookingRequestStatus {
-  @IsIn(["NEW", "CONTACTED", "CLOSED"]) status!: string;
-}
-
-@Controller("booking-requests")
-@UseFilters(WorkflowErrors)
-export class BookingRequestsController {
-  constructor(private readonly db: PrismaService) {}
-
-  @Public()
-  @Throttle({ default: { ttl: 60_000, limit: 8 } })
-  @Post("submit")
-  async submit(@Body() body: BookingRequestInput) {
-    const period = dateRange(body.startDate, body.endDate);
-    if (period.endDate <= new Date()) throw new BadRequestException("กรุณาเลือกช่วงเวลาที่อยู่ในอนาคต");
-    await this.db.bookingRequest.create({ data: {
-      ...body, ...period, name: cleanName(body.name), description: cleanName(body.description),
-    }, select: { id: true } });
-    return { received: true };
-  }
-
-  @Get()
-  list(@Query("page") page?: string) {
-    const { take, skip } = paging(page, "50");
-    return this.db.bookingRequest.findMany({ take, skip, orderBy: [{ createdAt: "desc" }, { id: "asc" }] });
-  }
-
-  @Patch(":id")
-  status(@Param("id") id: string, @Body() body: BookingRequestStatus) {
-    return this.db.bookingRequest.update({ where: { id }, data: body });
-  }
-}
 
 @Controller("workspace")
 @UseFilters(WorkflowErrors)

@@ -49,7 +49,6 @@
               <li>เปิดรายการจองเพื่อเบิกออกงานและรับคืน</li>
               <li>สร้างเอกสารในศูนย์เอกสาร และบันทึกรับชำระจากใบแจ้งหนี้</li>
             </ol>
-            <NuxtLink to="/book" class="text-primary" @click="close(false)">แบบคำขอเช่าสำหรับลูกค้า</NuxtLink>
           </template>
         </div>
       </template>

@@ -31,7 +31,6 @@ export const navigation: NavSection[] = [
       item("timeline", "/timeline", "sort-by-time", "rentals"),
       item("quotations", "/quotations", "document-text", "rentals", "quotations"),
       item("contracts", "/contracts", "document-add", "rentals"),
-      item("bookingRequests", "/booking-requests", "inbox-in", "booking-requests"),
     ],
   },
   {

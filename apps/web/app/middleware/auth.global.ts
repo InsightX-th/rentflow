@@ -8,13 +8,10 @@ import { maySee, navItemFor } from "~/config/navigation";
  * visitors to /login and authenticated visitors away from /login.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
-  const publicRoutes = ["/login", "/book"];
-  const isPublic = publicRoutes.includes(to.path);
-
   const { user, fetchMe } = useAuth();
   await fetchMe();
 
-  if (!user.value && !isPublic) {
+  if (!user.value && to.path !== "/login") {
     return navigateTo(`/login?redirect=${encodeURIComponent(to.fullPath)}`);
   }
 

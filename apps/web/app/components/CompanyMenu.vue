@@ -36,6 +36,5 @@ const items = computed<DropdownMenuItem[][]>(() => [
     ...(warehouses.value?.filter((row) => row.isActive).map((row) => ({ label: row.name, description: `${row.code} · ${row._count?.units ?? 0} เครื่อง`, icon: "solar:garage-linear", to: `/inventory?warehouse=${row.id}` }))
       ?? [{ label: "กำลังโหลด…", disabled: true }]),
   ]] : []),
-  [{ label: "เปิดหน้าให้ลูกค้าจองออนไลน์", icon: "solar:square-top-down-linear", to: "/book", target: "_blank" }],
 ]);
 </script>

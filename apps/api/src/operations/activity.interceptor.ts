@@ -5,7 +5,7 @@ import { PrismaService } from "../prisma/prisma.service";
 
 const auditedResources = new Set([
   "customers", "equipment", "catalog", "projects", "inventory", "invoices", "rentals", "suppliers",
-  "booking-requests", "tasks", "subrentals", "maintenance", "inspections", "team", "transport", "time",
+  "tasks", "subrentals", "maintenance", "inspections", "team", "transport", "time",
 ]);
 
 const actions: Readonly<Record<string, string>> = { POST: "CREATE", PATCH: "UPDATE", PUT: "UPDATE", DELETE: "DELETE" };
