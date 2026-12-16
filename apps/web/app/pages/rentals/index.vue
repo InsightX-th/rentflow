@@ -206,7 +206,7 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('rentals.quantity')" name="qty" required>
-              <UInput v-model="form.qty" type="number" min="1" step="1" class="w-full" />
+              <NumberInput v-model="form.qty" min="1" step="1" class="w-full" />
             </UFormField>
             <UFormField :label="t('rentals.availability')">
               <div class="flex min-h-9 flex-wrap items-center gap-2 text-sm">

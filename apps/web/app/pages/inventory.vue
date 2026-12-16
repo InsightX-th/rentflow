@@ -183,7 +183,7 @@
           </UFormField>
 
           <UFormField v-if="moveForm.type !== 'TRANSFER'" :label="t('common.qty')" name="qty" required>
-            <UInput v-model="moveForm.qty" type="number" min="0" class="w-full" />
+            <NumberInput v-model="moveForm.qty" min="0" class="w-full" />
           </UFormField>
 
           <UFormField :label="t('inventory.reference')" name="reference">

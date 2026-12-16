@@ -17,6 +17,7 @@ export interface Harness {
   key: string;
   origin: string;
   ids: Map<Role, string>;
+  credentials: (role: Role) => { email: string; password: string };
   request: (path: string, role?: Role, method?: string, body?: unknown) => Promise<Response>;
   call: <T = Row>(path: string, role?: Role, method?: string, body?: unknown, status?: number) => Promise<T>;
   stop: () => Promise<void>;
@@ -84,15 +85,16 @@ export const startHarness = async ({ web = false } = {}): Promise<Harness> => {
     const password = randomBytes(24).toString("base64url");
     const passwordHash = await hash(password, 4);
     const ids = new Map<Role, string>();
+    const credentials = (role: Role) => ({ email: `${role.toLowerCase()}-${key}@example.test`, password });
     for (const role of roles) {
-      const email = `${role.toLowerCase()}-${key}@example.test`;
-      ids.set(role, (await db.user.create({ data: { name: role, email, passwordHash, role } })).id);
+      const { email } = credentials(role);
+      ids.set(role, (await db.user.create({ data: { name: `${role} ${key}`, email, passwordHash, role } })).id);
       const response = await request("/api/auth/login", undefined, "POST", { email, password });
       const cookie = response.headers.get("set-cookie") ?? "";
       assert.match(cookie, /rentflow_session=.*HttpOnly.*SameSite=Lax/i);
       cookies.set(role, cookie.split(";")[0]);
     }
-    return { db, key, origin, ids, request, call, stop };
+    return { db, key, origin, ids, credentials, request, call, stop };
   } catch (error) {
     await stop();
     throw error;

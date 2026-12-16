@@ -8,9 +8,9 @@
     "node": ">=22.12"
   },
   "scripts": {
-    "dev": "pnpm run --parallel dev",
+    "dev": "pnpm db:start && pnpm run --parallel dev",
     "dev:web": "pnpm --filter @rentflow/web dev",
-    "dev:api": "pnpm --filter @rentflow/api dev",
+    "dev:api": "pnpm db:start && pnpm --filter @rentflow/api dev",
     "build": "pnpm -r build",
     "build:web": "pnpm --filter @rentflow/web build",
     "build:api": "pnpm --filter @rentflow/shared build && pnpm --filter @rentflow/api build",
@@ -19,7 +19,10 @@
     "db:generate": "pnpm --filter @rentflow/api prisma:generate",
     "db:migrate": "pnpm --filter @rentflow/api prisma:migrate",
     "db:seed": "pnpm --filter @rentflow/api prisma:seed",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "db:start": "[ ! -d .data/postgres ] || pg_ctl -D .data/postgres status > /dev/null || pg_ctl -D .data/postgres -l .data/postgres.log -o '-p 55432' -w start",
+    "db:stop": "pg_ctl -D .data/postgres stop",
+    "test:full": "pnpm db:start && pnpm build && pnpm test && pnpm --filter @rentflow/api exec vitest run --project integration --project e2e"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

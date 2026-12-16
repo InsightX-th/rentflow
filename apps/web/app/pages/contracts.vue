@@ -208,7 +208,7 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('contracts.total')" name="total" required :hint="t('common.thb')">
-              <UInput v-model="form.total" type="number" min="0" step="0.01" class="w-full" />
+              <NumberInput v-model="form.total" min="0" step="0.01" class="w-full" />
             </UFormField>
             <UFormField :label="t('contracts.fileUrl')" name="fileUrl">
               <UInput v-model="form.fileUrl" type="url" class="w-full" placeholder="https://…" />
@@ -216,8 +216,8 @@
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
-            <UFormField label="เงินมัดจำ"><UInput v-model="form.deposit" type="number" min="0" step="0.01" class="w-full" /></UFormField>
-            <UFormField label="เงินประกัน"><UInput v-model="form.securityDeposit" type="number" min="0" step="0.01" class="w-full" /></UFormField>
+            <UFormField label="เงินมัดจำ"><NumberInput v-model="form.deposit" min="0" step="0.01" class="w-full" /></UFormField>
+            <UFormField label="เงินประกัน"><NumberInput v-model="form.securityDeposit" min="0" step="0.01" class="w-full" /></UFormField>
           </div>
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('contracts.startDate')" name="startDate" required>

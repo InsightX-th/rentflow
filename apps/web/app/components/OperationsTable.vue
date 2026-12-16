@@ -62,8 +62,9 @@
             />
             <UTextarea v-else-if="field.type === 'textarea'" v-model="form[field.key]" :disabled="assignedOnly" class="w-full" />
             <DateField v-else-if="field.type === 'datetime-local' && !assignedOnly" v-model="form[field.key]" time />
+            <NumberInput v-else-if="field.type === 'number'" v-model="form[field.key]" step="any" :disabled="assignedOnly" class="w-full" />
             <UInput
-              v-else v-model="form[field.key]" :type="field.type ?? 'text'" :step="field.type === 'number' ? 'any' : undefined"
+              v-else v-model="form[field.key]" :type="field.type ?? 'text'"
               :disabled="assignedOnly" class="w-full"
             />
           </UFormField>

@@ -258,9 +258,9 @@
                     <UInput v-model="row.description" :placeholder="t('quotations.description')" :aria-label="t('quotations.description')" class="w-full" />
                     <UInput v-model="row.detail" placeholder="รายละเอียดเพิ่มเติม (ไม่บังคับ)" aria-label="รายละเอียดเพิ่มเติม" maxlength="300" class="w-full" />
                     <div class="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <UFormField :label="t('common.qty')"><UInput v-model="row.quantity" type="number" inputmode="numeric" min="0" step="1" class="w-full" /></UFormField>
-                      <UFormField :label="t('quotations.unitPrice')"><UInput v-model="row.unitPrice" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
-                      <UFormField label="ส่วนลด %"><UInput v-model="row.discountPercent" type="number" inputmode="decimal" min="0" max="100" step="0.5" class="w-full" /></UFormField>
+                      <UFormField :label="t('common.qty')"><NumberInput v-model="row.quantity" inputmode="numeric" min="0" step="1" class="w-full" /></UFormField>
+                      <UFormField :label="t('quotations.unitPrice')"><NumberInput v-model="row.unitPrice" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                      <UFormField label="ส่วนลด %"><NumberInput v-model="row.discountPercent" inputmode="decimal" min="0" max="100" step="0.5" class="w-full" /></UFormField>
                       <div class="self-end pb-2 text-right text-sm font-semibold tabular-nums">{{ formatMoney((amounts.lines[i] ?? 0) / 100) }}</div>
                     </div>
                   </div>
@@ -271,9 +271,9 @@
 
             <div class="mt-3 grid gap-4 rounded-xl bg-muted p-4 sm:grid-cols-2">
               <div class="grid grid-cols-2 gap-3 self-start">
-                <UFormField label="ส่วนลดเพิ่มเติม (บาท)"><UInput v-model="form.discount" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
-                <UFormField label="ค่าจัดส่ง (บาท)"><UInput v-model="form.shippingFee" type="number" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
-                <UFormField label="มัดจำประกัน (%)"><UInput v-model="form.depositPercent" type="number" inputmode="numeric" min="0" max="100" step="1" class="w-full" /></UFormField>
+                <UFormField label="ส่วนลดเพิ่มเติม (บาท)"><NumberInput v-model="form.discount" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                <UFormField label="ค่าจัดส่ง (บาท)"><NumberInput v-model="form.shippingFee" inputmode="decimal" min="0" step="0.01" class="w-full" /></UFormField>
+                <UFormField label="มัดจำประกัน (%)"><NumberInput v-model="form.depositPercent" inputmode="numeric" min="0" max="100" step="1" class="w-full" /></UFormField>
               </div>
               <dl class="space-y-1 text-sm">
                 <div v-for="line in summary" :key="line.label" class="flex justify-between gap-3"><dt class="text-muted">{{ line.label }}</dt><dd class="tabular-nums">{{ formatMoney(line.value / 100) }}</dd></div>

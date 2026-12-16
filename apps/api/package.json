@@ -12,9 +12,10 @@
     "prisma:generate": "prisma generate",
     "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
     "prisma:seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
-    "test:integration": "nest build && vitest run --project integration",
+    "test:integration": "vitest run --project integration",
     "test": "vitest run --project unit",
-    "prisma:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy"
+    "prisma:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
+    "test:e2e": "vitest run --project e2e"
   },
   "dependencies": {
     "@nestjs/common": "^11.0.0",

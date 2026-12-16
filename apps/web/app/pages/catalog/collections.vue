@@ -56,7 +56,7 @@
           <UFormField label="รายละเอียด"><UTextarea v-model="kit.description" class="w-full" /></UFormField>
           <div v-for="(entry, index) in kit.items" :key="entry.key" class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
             <UFormField label="รุ่นอุปกรณ์" required><USelect v-model="entry.equipmentId" :items="equipmentOptions" class="w-full" /></UFormField>
-            <UFormField label="จำนวน" required><UInput v-model="entry.quantity" type="number" min="1" max="100000" required /></UFormField>
+            <UFormField label="จำนวน" required><NumberInput v-model="entry.quantity" min="1" max="100000" required /></UFormField>
             <UButton variant="ghost" color="error" :disabled="kit.items.length < 2" @click="kit.items.splice(index, 1)">นำออก</UButton>
           </div>
           <UButton variant="soft" :disabled="kit.items.length >= 50" @click="kit.items.push(emptyEntry())">เพิ่มอุปกรณ์</UButton>

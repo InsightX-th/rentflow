@@ -180,10 +180,10 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('invoices.subtotal')" name="subtotal" required :hint="t('common.thb')">
-              <UInput v-model="form.subtotal" type="number" min="0" class="w-full" />
+              <NumberInput v-model="form.subtotal" min="0" class="w-full" />
             </UFormField>
             <UFormField :label="t('invoices.vat')" name="vat" :hint="t('common.thb')">
-              <UInput v-model="form.vat" type="number" min="0" class="w-full" />
+              <NumberInput v-model="form.vat" min="0" class="w-full" />
             </UFormField>
           </div>
 

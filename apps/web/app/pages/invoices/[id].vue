@@ -135,7 +135,7 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('invoices.amount')" name="amount" required :hint="`${t('invoices.remaining')}: ${formatMoney(outstanding)}`">
-              <UInput v-model="payForm.amount" type="number" min="0" class="w-full" />
+              <NumberInput v-model="payForm.amount" min="0" class="w-full" />
             </UFormField>
             <UFormField :label="t('invoices.method')" name="method">
               <USelect v-model="payForm.method" :items="methodOptions" class="w-full" />

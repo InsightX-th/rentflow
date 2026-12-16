@@ -71,7 +71,7 @@
             <USelect v-model="state.status" :items="statusOptions" class="w-full" />
           </UFormField>
           <UFormField v-if="can('invoices')" :label="t('projects.budget')" name="budget" :hint="t('common.thb')">
-            <UInput v-model="state.budget" type="number" min="0" class="w-full" />
+            <NumberInput v-model="state.budget" min="0" class="w-full" />
           </UFormField>
         </div>
 

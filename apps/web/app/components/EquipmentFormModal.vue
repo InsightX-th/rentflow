@@ -27,19 +27,19 @@
             <UInput v-model="form.category" class="w-full" placeholder="speaker, microphone, led-wall" />
           </UFormField>
           <UFormField :label="t('catalog.totalQty')" name="totalQty">
-            <UInput v-model="form.totalQty" type="number" min="0" class="w-full" />
+            <NumberInput v-model="form.totalQty" min="0" class="w-full" />
           </UFormField>
         </div>
 
         <div class="grid gap-4 sm:grid-cols-3">
           <UFormField :label="t('catalog.dailyRate')" name="dailyRate" required :hint="t('common.thb')">
-            <UInput v-model="form.dailyRate" type="number" min="0" class="w-full" />
+            <NumberInput v-model="form.dailyRate" min="0" class="w-full" />
           </UFormField>
           <UFormField :label="t('catalog.weeklyRate')" name="weeklyRate" :hint="t('common.thb')">
-            <UInput v-model="form.weeklyRate" type="number" min="0" class="w-full" />
+            <NumberInput v-model="form.weeklyRate" min="0" class="w-full" />
           </UFormField>
           <UFormField :label="t('catalog.monthlyRate')" name="monthlyRate" :hint="t('common.thb')">
-            <UInput v-model="form.monthlyRate" type="number" min="0" class="w-full" />
+            <NumberInput v-model="form.monthlyRate" min="0" class="w-full" />
           </UFormField>
         </div>
 

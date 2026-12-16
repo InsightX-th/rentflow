@@ -1,9 +1,10 @@
 <template>
   <section class="space-y-4">
-    <h1 class="text-xl font-semibold">คำขอเช่าออนไลน์</h1>
+    <PageHeader title="คำขอเช่าออนไลน์" subtitle="คำขอที่ลูกค้าส่งจากแบบฟอร์มสาธารณะ">
+      <template v-if="allowed" #actions><UButton to="/book" variant="outline" color="neutral" icon="solar:document-text-linear">เปิดแบบคำขอสำหรับลูกค้า</UButton></template>
+    </PageHeader>
     <UAlert v-if="!allowed" color="warning" title="บัญชีนี้ไม่มีสิทธิ์ดูคำขอเช่า" />
     <template v-else>
-      <UButton to="/book" variant="soft">เปิดแบบคำขอสำหรับลูกค้า</UButton>
       <UAlert v-if="fault || error" color="error" :title="fault || 'โหลดคำขอไม่สำเร็จ'" />
       <p v-if="!error && !rows.length" class="text-muted">ยังไม่มีคำขอเช่าในหน้านี้</p>
       <UCard v-for="row in rows" :key="row.id">
@@ -14,7 +15,7 @@
             <p>{{ dates.formatRange(new Date(row.startDate), new Date(row.endDate)) }}</p>
             <p class="whitespace-pre-wrap break-words text-sm">{{ row.description }}</p>
           </div>
-          <USelect :model-value="row.status" :items="options" aria-label="สถานะคำขอ" :disabled="Boolean(saving)" @update:model-value="setStatus(row, $event)" />
+          <USelect :model-value="row.status" :items="options" aria-label="สถานะคำขอ" :disabled="Boolean(saving) || !can('booking-requests', 'write')" @update:model-value="setStatus(row, $event)" />
         </div>
       </UCard>
       <div v-if="page > 1 || rows.length >= 50" class="flex items-center gap-2">
@@ -34,8 +35,8 @@ interface BookingRequest {
 }
 
 useHead({ title: "คำขอเช่าออนไลน์" });
-const { user } = useAuth();
-const allowed = computed(() => ["OWNER", "PROJECT_MANAGER", "SALES"].includes(user.value?.role ?? ""));
+const { can } = useCan();
+const allowed = computed(() => can("booking-requests"));
 const fetchRequest = useRequestFetch();
 const page = ref(1);
 const saving = ref<string>();

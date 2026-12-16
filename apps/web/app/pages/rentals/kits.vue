@@ -17,7 +17,7 @@
           <UFormField label="โปรเจกต์" required><USelect v-model="projectId" :items="options" class="w-full" /></UFormField>
           <UFormField label="เริ่มใช้งาน" required><DateField v-model="startDate" time /></UFormField>
           <UFormField label="คืนอุปกรณ์" required><DateField v-model="endDate" time /></UFormField>
-          <UFormField label="จำนวนชุด" required><UInput v-model="qty" type="number" min="1" max="10000" required /></UFormField>
+          <UFormField label="จำนวนชุด" required><NumberInput v-model="qty" min="1" max="10000" required /></UFormField>
         </div>
         <ul v-if="selected" class="space-y-1 text-sm">
           <li v-for="item in selected.items" :key="item.equipmentId">{{ item.equipment.name }} · {{ item.quantity * Number(qty) }} ชิ้น</li>

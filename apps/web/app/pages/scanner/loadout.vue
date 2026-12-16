@@ -246,7 +246,7 @@
             </p>
           </div>
 
-          <UFormField :label="t('inventory.selectWarehouse')" name="warehouseId" required>
+          <UFormField :label="t('rentals.warehouse')" name="warehouseId" required>
             <USelect
               v-model="checkoutForm.warehouseId"
               :items="warehouseOptions"
