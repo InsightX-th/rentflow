@@ -33,7 +33,7 @@
       </header>
 
       <main id="main" ref="main" tabindex="-1" class="flex-1 overflow-y-auto outline-none print:overflow-visible">
-        <div class="w-full p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-8 print:p-0">
+        <div class="mx-auto w-full max-w-(--ui-container) p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-8 print:p-0">
           <slot />
         </div>
       </main>

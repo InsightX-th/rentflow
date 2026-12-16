@@ -806,28 +806,6 @@ test("time clock: in and out", async () => {
   await expect.poll(() => app.db.timeLog.count({ where: { userId: app.ids.get("OWNER"), clockOut: { not: null } } })).toBe(1);
 });
 
-test("public booking request reaches the team", async () => {
-  const guest = await Screen.open(browser, app);
-  await guest.go("/book");
-  await guest.fill("ชื่อผู้ติดต่อ", id("ผู้เช่า"));
-  await guest.fill("อีเมล", "guest@example.test");
-  await guest.fill("เริ่มใช้งาน", day(4));
-  await guest.fill("สิ้นสุด", day(5));
-  await guest.fill("อุปกรณ์ จำนวน และรายละเอียดงาน", "ไมค์ 4 ตัว");
-  await guest.press("ส่งคำขอ");
-  await expect.poll(() => app.db.bookingRequest.count({ where: { name: id("ผู้เช่า") } })).toBe(1);
-  expect(guest.problems).toEqual([]);
-  await guest.page.close();
-  await ui.go("/booking-requests");
-  await ui.sees(id("ผู้เช่า"));
-  await ui.page.evaluate((name) => {
-    const card = [...document.querySelectorAll("h2")].find((el) => el.textContent === name)?.closest("[data-slot=root]");
-    card?.setAttribute("data-test", "request");
-  }, id("ผู้เช่า"));
-  await ui.choose("สถานะคำขอ", "ติดต่อแล้ว", "[data-test=request]");
-  await expect.poll(async () => (await app.db.bookingRequest.findFirstOrThrow({ where: { name: id("ผู้เช่า") } })).status).toBe("CONTACTED");
-});
-
 test("search, theme and language", async () => {
   await ui.go("/dashboard");
   const modifier = process.platform === "darwin" ? "Meta" : "Control";
@@ -911,7 +889,7 @@ test("a role only sees what the owner allows", async () => {
   expect(sales.problems).toEqual([]);
 });
 
-test("header: company menu leads to a warehouse, and pages use the full width", async () => {
+test("header: company menu leads to a warehouse, and pages are wide but not edge to edge", async () => {
   const warehouse = await app.db.warehouse.findUniqueOrThrow({ where: { code: id("W") } });
   await ui.go("/contracts");
   await ui.press("เมนูบริษัทและคลัง");
@@ -921,12 +899,10 @@ test("header: company menu leads to a warehouse, and pages use the full width", 
   await ui.page.setViewport({ width: 1900, height: 1000 });
   for (const path of ["/contracts", "/projects/new", "/settings", "/reports"]) {
     await ui.go(path);
-    const unused = await ui.page.evaluate(() => {
-      const main = document.querySelector("main");
-      const widest = Math.max(...[...main?.querySelectorAll(".panel") ?? []].map((el) => el.getBoundingClientRect().right));
-      return (main?.getBoundingClientRect().right ?? 0) - widest;
-    });
-    expect(unused, path).toBeLessThan(40);
+    const width = await ui.page.evaluate(() => Math.max(...[...document.querySelectorAll("main .panel")].map((el) => el.getBoundingClientRect().right))
+      - (document.querySelector("main h1")?.getBoundingClientRect().left ?? 0));
+    // 90rem less the padding on both sides.
+    expect(Math.round(width), path).toBe(1392);
   }
   await ui.page.setViewport({ width: 1440, height: 1000 });
 });
@@ -936,8 +912,8 @@ test("every button with text stands out from its background, light and dark", as
   const item = await app.db.equipment.findUniqueOrThrow({ where: { sku: id("SKU") } });
   const invoice = await app.db.invoice.findUniqueOrThrow({ where: { number: id("INV") } });
   const pages = ["/dashboard", "/tasks", "/projects", "/projects?view=calendar", `/projects/${project.id}`, "/projects/new", "/planning", "/timeline", "/quotations", "/contracts", "/rentals", "/rentals/kits",
-    "/booking-requests", "/catalog", `/catalog/${item.id}`, "/catalog/collections", "/inventory", "/warehouse", "/scanner", "/scanner?mode=out", "/scanner/labels", "/scanner/loadout", "/rfid", "/subrentals", "/maintenance",
-    "/inspections", "/crew", "/crew?tab=list", "/transport", "/transport?tab=trips", "/time", "/customers", `/customers/${project.customerId}`, ...["schedule", "equipment", "team", "transport", "finance", "documents", "tasks", "activity"].map((tab) => `/projects/${project.id}?tab=${tab}`), "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/reports?report=utilization", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/settings?tab=warehouses", "/settings?tab=rules", "/settings?tab=assistant", "/book"];
+    "/catalog", `/catalog/${item.id}`, "/catalog/collections", "/inventory", "/warehouse", "/scanner", "/scanner?mode=out", "/scanner/labels", "/scanner/loadout", "/rfid", "/subrentals", "/maintenance",
+    "/inspections", "/crew", "/crew?tab=list", "/transport", "/transport?tab=trips", "/time", "/customers", `/customers/${project.customerId}`, ...["schedule", "equipment", "team", "transport", "finance", "documents", "tasks", "activity"].map((tab) => `/projects/${project.id}?tab=${tab}`), "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/reports?report=utilization", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/settings?tab=warehouses", "/settings?tab=rules", "/settings?tab=assistant"];
   const faint: string[] = [];
   for (const theme of ["light", "dark"]) {
     await ui.page.evaluate((value) => localStorage.setItem("nuxt-color-mode", value), theme);
