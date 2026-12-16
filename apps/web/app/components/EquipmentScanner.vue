@@ -1,14 +1,6 @@
 <template>
   <section class="space-y-4">
-    <PageHeader
-      :title="mode === 'rfid' ? 'RFID Gate' : 'สแกน QR / บาร์โค้ด'"
-      :subtitle="mode === 'rfid' ? 'อ่านแท็ก RFID ที่ประตูคลัง แล้วจับคู่กับอุปกรณ์รายชิ้น' : 'ค้นหาอุปกรณ์ด้วยกล้อง เครื่องสแกน USB หรือพิมพ์รหัส'"
-    >
-      <template v-if="mode === 'qr' && can('inventory')" #actions>
-        <UButton to="/scanner/labels" variant="outline" color="neutral" icon="solar:printer-linear">พิมพ์ฉลาก</UButton>
-        <UButton to="/warehouse" variant="outline" color="neutral" icon="solar:garage-linear">งานคลัง</UButton>
-      </template>
-    </PageHeader>
+    <PageHeader v-if="mode === 'rfid'" title="RFID Gate" subtitle="อ่านแท็ก RFID ที่ประตูคลัง แล้วจับคู่กับอุปกรณ์รายชิ้น" />
     <UAlert v-if="!can('inventory')" color="warning" title="บัญชีนี้ไม่มีสิทธิ์ดูข้อมูลคลัง" />
     <template v-else>
       <UCard>
@@ -16,12 +8,11 @@
           <UFormField class="w-full sm:w-96" :label="mode === 'rfid' ? 'รหัสแท็ก RFID' : 'รหัส QR บาร์โค้ด หรือหมายเลขประจำเครื่อง'">
             <UInput v-model="code" autofocus maxlength="160" autocomplete="off" size="xl" icon="solar:scanner-linear" class="w-full" />
           </UFormField>
-          <UButton type="submit" :loading="scanning" :disabled="!code.trim()">ค้นหา</UButton>
+          <UButton type="submit" :loading="scanning" :disabled="!code.trim()">ค้นหารหัส</UButton>
           <UButton v-if="can('inventory', 'write')" variant="soft" type="button" @click="openRegister">ลงทะเบียนอุปกรณ์รายชิ้น</UButton>
-          <UButton v-if="mode === 'qr' && cameraSupported && !usingCamera" variant="soft" type="button" @click="startCamera">เปิดกล้อง</UButton>
-          <UButton v-if="usingCamera" variant="soft" type="button" @click="stopCamera">ปิดกล้อง</UButton>
+          <UButton v-if="mode === 'qr' && camera.supported.value" variant="soft" type="button" @click="camera.active.value ? camera.stop() : camera.start()">{{ camera.active.value ? "ปิดกล้อง" : "เปิดกล้อง" }}</UButton>
         </form>
-        <video v-if="usingCamera" ref="video" autoplay muted playsinline class="mt-4 max-h-72 rounded-lg" />
+        <video v-if="camera.active.value" :ref="(el) => { camera.video.value = el as HTMLVideoElement }" autoplay muted playsinline class="mt-4 max-h-72 rounded-lg" />
         <p v-if="mode === 'rfid'" class="mt-3 text-sm text-muted">ใช้เครื่องอ่านที่ส่งรหัสเป็นแป้นพิมพ์แล้วกด Enter หรือกรอกรหัสเอง</p>
       </UCard>
       <UModal v-model:open="registering" title="ลงทะเบียนอุปกรณ์รายชิ้น">
@@ -37,7 +28,7 @@
           </form>
         </template>
       </UModal>
-      <UAlert v-if="fault" color="error" :title="fault" />
+      <UAlert v-if="fault || camera.error.value" color="error" :title="fault || camera.error.value" />
       <UAlert v-if="saved" color="success" :title="saved" />
       <p v-if="scanned && !matches.length && !fault" role="status">ไม่พบอุปกรณ์สำหรับรหัสนี้</p>
       <UAlert v-if="matches.length > 1" color="warning" title="รหัสตรงกับอุปกรณ์มากกว่าหนึ่งชิ้น กรุณาตรวจหมายเลขประจำเครื่อง" />
@@ -82,10 +73,6 @@ interface Unit {
   warehouse: { id: string; name: string } | null;
 }
 
-interface CameraDetector {
-  detect(video: HTMLVideoElement): Promise<{ rawValue: string }[]>;
-}
-
 const props = defineProps<{ mode: "qr" | "rfid" }>();
 const { can } = useCan();
 const code = ref("");
@@ -99,25 +86,12 @@ const selected = ref<Unit>();
 const saving = ref(false);
 const qrCode = ref("");
 const rfidTag = ref("");
-const usingCamera = ref(false);
-const video = ref<HTMLVideoElement>();
-const cameraSupported = ref(false);
 const registering = ref(false);
 const registerBusy = ref(false);
 const registerError = ref("");
 const registerForm = reactive({ equipmentId: "", warehouseId: "", serialNumber: "", qrCode: "", rfidTag: "" });
 const equipmentOptions = ref<{ label: string; value: string }[]>([]);
 const warehouseOptions = ref<{ label: string; value: string }[]>([]);
-let stream: MediaStream | undefined;
-let timer: ReturnType<typeof setTimeout> | undefined;
-
-const detectorClass = () => {
-  return (globalThis as { BarcodeDetector?: new (options: { formats: string[] }) => CameraDetector }).BarcodeDetector;
-};
-
-onMounted(() => {
-  cameraSupported.value = Boolean(detectorClass() && navigator.mediaDevices?.getUserMedia);
-});
 
 const lookup = async () => {
   const value = code.value.trim();
@@ -142,55 +116,11 @@ const lookup = async () => {
   }
 };
 
-const stopCamera = () => {
-  usingCamera.value = false;
-  if (timer) clearTimeout(timer);
-  stream?.getTracks().forEach(track => track.stop());
-  stream = undefined;
-};
-
-onBeforeUnmount(stopCamera);
-
-const startCamera = async () => {
-  const Detector = detectorClass();
-  if (!Detector || usingCamera.value) return;
-  usingCamera.value = true;
-  fault.value = "";
-  try {
-    const media = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
-    if (!usingCamera.value) {
-      media.getTracks().forEach(track => track.stop());
-      return;
-    }
-    stream = media;
-    await nextTick();
-    if (!video.value) return stopCamera();
-    video.value.srcObject = media;
-    await video.value.play();
-    const detector = new Detector({ formats: ["qr_code", "code_128", "ean_13", "ean_8", "code_39", "upc_a", "upc_e"] });
-    const read = async () => {
-      if (!usingCamera.value || !video.value) return;
-      try {
-        const [result] = await detector.detect(video.value);
-        if (!usingCamera.value) return;
-        if (result?.rawValue) {
-          code.value = result.rawValue;
-          stopCamera();
-          await lookup();
-        } else {
-          timer = setTimeout(read, 200);
-        }
-      } catch {
-        stopCamera();
-        fault.value = "อ่านกล้องไม่สำเร็จ ใช้เครื่องสแกนหรือกรอกรหัสแทนได้";
-      }
-    };
-    await read();
-  } catch {
-    stopCamera();
-    fault.value = "เปิดกล้องไม่สำเร็จ กรุณาตรวจสิทธิ์กล้องหรือกรอกรหัส";
-  }
-};
+const camera = useCodeCamera((found) => {
+  camera.stop();
+  code.value = found;
+  void lookup();
+});
 
 const edit = (unit: Unit) => {
   selected.value = unit;

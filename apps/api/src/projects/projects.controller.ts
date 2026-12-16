@@ -180,13 +180,13 @@ export class ProjectsController {
           ...(closed ? {} : { OR: [{ startDate: { lt: period.startDate } }, { endDate: { gt: period.endDate } }] }),
         },
       });
-      if (conflicting) throw new ConflictException("Resolve conflicting reservations before changing the project");
+      if (conflicting) throw new ConflictException("มีการจองที่ขัดกับการแก้ไขนี้ กรุณาจัดการการจองก่อน");
       if (data.customerId && data.customerId !== current.customerId) {
         const [quotation, invoice] = await Promise.all([
           tx.quotation.findFirst({ where: { projectId: id }, select: { id: true } }),
           tx.invoice.findFirst({ where: { projectId: id }, select: { id: true } }),
         ]);
-        if (quotation || invoice) throw new ConflictException("Project customer is used by a quotation or invoice");
+        if (quotation || invoice) throw new ConflictException("เปลี่ยนลูกค้าไม่ได้ มีใบเสนอราคาหรือใบแจ้งหนี้อยู่แล้ว");
       }
       const { budget, ...project } = await tx.project.update({ where: { id }, data: { ...data, ...period } });
       return mayRead(req, "invoices") ? { ...project, budget } : project;
@@ -201,7 +201,7 @@ export class ProjectsController {
         tx.quotation.findFirst({ where: { projectId: id }, select: { id: true } }),
         tx.invoice.findFirst({ where: { projectId: id }, select: { id: true } }),
       ]);
-      if (quotation || invoice) throw new ConflictException("Project is linked to a quotation or invoice");
+      if (quotation || invoice) throw new ConflictException("ลบไม่ได้ โปรเจกต์มีใบเสนอราคาหรือใบแจ้งหนี้อยู่");
       const { budget, ...project } = await tx.project.delete({ where: { id } });
       return mayRead(req, "invoices") ? { ...project, budget } : project;
     });

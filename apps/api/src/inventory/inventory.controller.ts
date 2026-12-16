@@ -84,24 +84,24 @@ export class InventoryController {
   async createMove(@Body() body: StockMoveDto, @Req() req: SessionRequest) {
     const { warehouse, warehouseId: submittedId, qty = 1, ...data } = body;
     const warehouseId = required(referenceId(submittedId, warehouse, "warehouseId"), "warehouseId");
-    if (data.reference?.startsWith(reservationMovePrefix)) throw new BadRequestException("Reference prefix is reserved for rental movements");
-    if (qty === 0 || (data.type !== "ADJUST" && qty < 0)) throw new BadRequestException("Invalid movement quantity");
+    if (data.reference?.startsWith(reservationMovePrefix)) throw new BadRequestException("เลขอ้างอิงนี้สงวนไว้ให้ระบบเช่า");
+    if (qty === 0 || (data.type !== "ADJUST" && qty < 0)) throw new BadRequestException("จำนวนที่เคลื่อนไหวไม่ถูกต้อง");
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, "equipment", data.equipmentId);
       await activeWarehouse(tx, warehouseId);
       if (data.type === "TRANSFER") {
-        if (!data.unitId || qty !== 1) throw new BadRequestException("Transfer requires one serialized unit");
+        if (!data.unitId || qty !== 1) throw new BadRequestException("การโอนย้ายต้องเลือกเครื่องที่ลงทะเบียนทีละชิ้น");
         const unit = await tx.equipmentUnit.findFirstOrThrow({ where: { id: data.unitId, equipmentId: data.equipmentId } });
         if (unit.status !== "AVAILABLE" || unit.warehouseId === warehouseId) {
-          throw new ConflictException("Unit must be available and move to a different warehouse");
+          throw new ConflictException("เครื่องต้องพร้อมใช้และย้ายไปคนละคลัง");
         }
         await tx.equipmentUnit.update({ where: { id: unit.id }, data: { warehouseId } });
       } else {
-        if (data.unitId) throw new BadRequestException("Manual IN, OUT and ADJUST apply to bulk stock");
+        if (data.unitId) throw new BadRequestException("รับเข้า จ่ายออก และปรับยอด ใช้กับของที่ไม่ได้ลงทะเบียนรายชิ้น");
         const equipment = await tx.equipment.findUniqueOrThrow({ where: { id: data.equipmentId } });
         const delta = data.type === "OUT" ? -qty : qty;
         const total = equipment.totalQty + delta;
-        if (total > 2147483647) throw new BadRequestException("Stock quantity is too large");
+        if (total > 2147483647) throw new BadRequestException("จำนวนสต็อกมากเกินไป");
         await setTotalStock(tx, data.equipmentId, total);
       }
       return tx.stockMove.create({ data: { ...data, warehouseId, qty, createdBy: req.user.id } });

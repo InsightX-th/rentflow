@@ -6,9 +6,9 @@ import type { Harness, Role } from "./harness";
 const chrome = [process.env.CHROME_PATH, "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"]
   .find((path): path is string => Boolean(path) && existsSync(path ?? ""));
 
-export const launch = () => {
+export const launch = (args: string[] = []) => {
   assert.ok(chrome, "Chrome is required for the UI tests");
-  return puppeteer.launch({ executablePath: chrome, headless: true, defaultViewport: { width: 1440, height: 1000 } });
+  return puppeteer.launch({ executablePath: chrome, headless: true, args, defaultViewport: { width: 1440, height: 1000 } });
 };
 
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));

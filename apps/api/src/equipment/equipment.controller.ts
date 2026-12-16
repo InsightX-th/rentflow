@@ -95,7 +95,7 @@ export class EquipmentController {
   @Post()
   async create(@Body() body: EquipmentDto) {
     const { totalQty = 0, availableQty = totalQty, ...data } = equipmentFields(body);
-    if (availableQty !== totalQty) throw new BadRequestException("Initial availableQty must equal totalQty");
+    if (availableQty !== totalQty) throw new BadRequestException("จำนวนว่างเริ่มต้นต้องเท่ากับจำนวนทั้งหมด");
     return this.prisma.equipment.create({
       data: {
         ...data, totalQty, availableQty,
@@ -119,7 +119,7 @@ export class EquipmentController {
       }
       if (data.status && ["MAINTENANCE", "RETIRED"].includes(data.status) &&
           await tx.reservation.count({ where: { equipmentId: id, status: { in: activeReservations } } })) {
-        throw new ConflictException("Resolve active reservations before changing equipment status");
+        throw new ConflictException("เปลี่ยนสถานะไม่ได้ ยังมีการจองหรือออกงานอยู่");
       }
       return tx.equipment.update({ where: { id }, data });
     });
@@ -130,7 +130,7 @@ export class EquipmentController {
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, "equipment", id);
       if (await tx.stockMove.count({ where: { equipmentId: id } })) {
-        throw new ConflictException("Equipment has stock movement history");
+        throw new ConflictException("ลบไม่ได้ อุปกรณ์นี้มีประวัติการเคลื่อนไหว");
       }
       return tx.equipment.delete({ where: { id } });
     });

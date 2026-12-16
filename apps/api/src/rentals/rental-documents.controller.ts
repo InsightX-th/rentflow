@@ -75,7 +75,7 @@ const checkDocumentStatus = (
   current: string, next: string | undefined, transitions: Readonly<Record<string, readonly string[]>>,
 ) => {
   if (next !== undefined && next !== current && !transitions[current]?.includes(next)) {
-    throw new ConflictException("Invalid document status transition");
+    throw new ConflictException("เปลี่ยนสถานะเอกสารแบบนี้ไม่ได้");
   }
 };
 
@@ -146,7 +146,7 @@ export class QuotationsController {
       const immutable = [data.number, data.title, data.projectId, data.customerId, data.total, data.validUntil, data.items,
         data.discount, data.shippingFee, data.depositPercent, data.shippingMethod];
       if (current.status !== "DRAFT" && immutable.some((value) => value !== undefined)) {
-        throw new ConflictException("Quotation details can only change while DRAFT");
+        throw new ConflictException("แก้รายละเอียดใบเสนอราคาได้เฉพาะฉบับร่าง");
       }
       if (data.customerId !== undefined || data.projectId !== undefined) {
         await projectCustomer(tx, data.projectId === undefined ? current.projectId : data.projectId, data.customerId ?? current.customerId);
@@ -235,7 +235,7 @@ export class ContractsController {
       checkDocumentStatus(current.status, data.status, contractTransitions);
       const immutable = [data.number, data.title, data.projectId, data.total, data.startDate, data.endDate, data.terms, data.deposit, data.securityDeposit];
       if (current.status !== "DRAFT" && immutable.some((value) => value !== undefined)) {
-        throw new ConflictException("Contract details can only change while DRAFT");
+        throw new ConflictException("แก้รายละเอียดสัญญาได้เฉพาะฉบับร่าง");
       }
       const period = dates(data.startDate ?? current.startDate, data.endDate ?? current.endDate);
       return tx.contract.update({ where: { id }, data: { ...data, ...period } });

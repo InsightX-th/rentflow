@@ -57,16 +57,16 @@ export const peakBooked = (active: Pick<Prisma.ReservationGetPayload<object>, "s
 export const setTotalStock = async (tx: Prisma.TransactionClient, id: string, totalQty: number) => {
   const stock = await equipmentStock(tx, id);
   if (totalQty < stock.units.length + stock.bulkOut) {
-    throw new ConflictException("Quantity cannot be lower than registered units and bulk equipment checked out");
+    throw new ConflictException("จำนวนต้องไม่น้อยกว่าเครื่องที่ลงทะเบียนรวมกับของที่ออกงานอยู่");
   }
   checkCapacity(peakBooked(stock.active, new Date()), totalQty - stock.unavailableUnits);
   const availableQty = stock.equipment.availableQty + totalQty - stock.equipment.totalQty;
-  if (availableQty < 0 || availableQty > totalQty) throw new ConflictException("Stock quantities are inconsistent");
+  if (availableQty < 0 || availableQty > totalQty) throw new ConflictException("จำนวนสต็อกไม่ตรงกัน กรุณาติดต่อผู้ดูแลระบบ");
   return tx.equipment.update({ where: { id }, data: { totalQty, availableQty } });
 };
 
 export const activeWarehouse = async (tx: Prisma.TransactionClient, id: string) => {
   const warehouse = await tx.warehouse.findFirst({ where: { id, isActive: true } });
-  if (!warehouse) throw new NotFoundException("Active warehouse not found");
+  if (!warehouse) throw new NotFoundException("ไม่พบคลังที่เปิดใช้งาน");
   return warehouse;
 };

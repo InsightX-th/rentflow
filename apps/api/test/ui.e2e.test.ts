@@ -104,7 +104,7 @@ test("catalog: category, equipment, unit with generated code, labels", async () 
   // The printed code finds exactly that unit again.
   await ui.go("/scanner");
   await ui.fill("รหัส QR บาร์โค้ด หรือหมายเลขประจำเครื่อง", unit.qrCode ?? "");
-  await ui.press("ค้นหา");
+  await ui.press("ค้นหารหัส");
   await ui.sees(id("SN"));
 
   await app.db.equipmentUnit.create({ data: { serialNumber: id("เครื่อง"), equipmentId: item.id, warehouseId: unit.warehouseId } });
@@ -323,10 +323,95 @@ test("loadout: check out a booking; rentals: cancel another", async () => {
   await expect.poll(async () => (await app.db.reservation.findUniqueOrThrow({ where: { id: extra.id } })).status).toBe("CANCELLED");
 });
 
+test("scanner: check out and return exactly what was scanned", async () => {
+  const project = await app.db.project.findUniqueOrThrow({ where: { code: id("PRJ") } });
+  const equipment = await app.db.equipment.findUniqueOrThrow({ where: { sku: id("SKU") }, include: { units: { orderBy: { createdAt: "asc" } } } });
+  const [first, second] = equipment.units;
+  await app.db.reservation.create({ data: { projectId: project.id, equipmentId: equipment.id, qty: 3, startDate: project.startDate, endDate: project.endDate } });
+  const state = async () => (await app.db.reservation.findMany({ where: { projectId: project.id, qty: { lt: 4 }, status: { in: ["RESERVED", "OUT"] } } })).map((row) => `${row.status}:${row.qty}`).sort();
+  const scan = async (code: string) => {
+    await ui.page.focus("main form input");
+    await ui.page.keyboard.type(code);
+    await ui.page.keyboard.press("Enter");
+  };
+
+  await ui.go(`/scanner?mode=out&project=${project.id}`);
+  await ui.fill("เบิกจากคลัง", id("คลัง"));
+  await scan("NOT-A-CODE");
+  await ui.sees("ไม่พบรหัสนี้ในระบบ");
+  // A hand scanner types both codes faster than the server answers the first one.
+  await scan(first.qrCode ?? "");
+  await scan(first.qrCode ?? "");
+  await ui.sees("สแกนชิ้นนี้ไปแล้ว");
+  await scan(second.serialNumber);
+  await ui.sees("2 / 3 ชิ้น");
+  await ui.press("ยืนยันเบิกออก 2 ชิ้น");
+  await ui.sees("เบิกออกแล้ว 2 ชิ้น");
+  expect(await state()).toEqual(["OUT:2", "RESERVED:1"]);
+  expect((await app.db.equipmentUnit.findMany({ where: { id: { in: [first.id, second.id] } } })).map((unit) => unit.status)).toEqual(["OUT", "OUT"]);
+
+  await ui.go(`/scanner?mode=in&project=${project.id}`);
+  await ui.sees(`ยังไม่สแกน:`);
+  await scan(second.qrCode ?? "");
+  await ui.sees("1 / 2 ชิ้น");
+  await ui.press("ยืนยันรับคืน 1 ชิ้น");
+  await ui.sees("รับคืนแล้ว 1 ชิ้น");
+  expect(await state()).toEqual(["OUT:1", "RESERVED:1"]);
+  await ui.go(`/scanner?mode=in&project=${project.id}`);
+  await scan(second.qrCode ?? "");
+  await ui.sees("ชิ้นนี้ไม่ได้เบิกไปกับงานนี้");
+  await scan(first.qrCode ?? "");
+  await ui.press("ยืนยันรับคืน 1 ชิ้น");
+  await ui.sees("รับคืนแล้ว 1 ชิ้น");
+
+  // Pieces without a serial number are counted by hand.
+  await ui.go(`/scanner?mode=out&project=${project.id}`);
+  await ui.fill("เบิกจากคลัง", id("คลัง"));
+  await ui.press(`เพิ่มจำนวน ${id("ไมค์")}`);
+  await ui.press("ยืนยันเบิกออก 1 ชิ้น");
+  await ui.sees("เบิกออกแล้ว 1 ชิ้น");
+  await ui.go(`/scanner?mode=in&project=${project.id}`);
+  await ui.press(`เพิ่มจำนวน ${id("ไมค์")}`);
+  await ui.press("ยืนยันรับคืน 1 ชิ้น");
+  await ui.sees("รับคืนแล้ว 1 ชิ้น");
+  expect(await state()).toEqual([]);
+  expect((await app.db.equipment.findUniqueOrThrow({ where: { id: equipment.id } })).availableQty).toBe(equipment.totalQty);
+});
+
+test("the camera reads a printed label, with and without a native detector", async () => {
+  const unit = await app.db.equipmentUnit.findUniqueOrThrow({ where: { serialNumber: id("SN") } });
+  for (const native of [true, false]) {
+    const phone = await Screen.open(browser, app, "OWNER");
+    // The "camera" films the label this app prints.
+    await phone.page.evaluateOnNewDocument((keepNative) => {
+      if (!keepNative) Reflect.deleteProperty(globalThis, "BarcodeDetector");
+      navigator.mediaDevices.getUserMedia = async () => {
+        const html = await (await fetch(`/scanner/labels?unit=${sessionStorage.getItem("unit")}`)).text();
+        const svg = new DOMParser().parseFromString(html, "text/html").querySelector(".unit-label svg")?.outerHTML ?? "";
+        const image = new Image();
+        image.src = `data:image/svg+xml;utf8,${encodeURIComponent(svg.replace("<svg ", '<svg width="300" height="300" '))}`;
+        await image.decode();
+        const canvas = document.createElement("canvas");
+        [canvas.width, canvas.height] = [640, 480];
+        const context = canvas.getContext("2d");
+        setInterval(() => { if (context) { context.fillStyle = "white"; context.fillRect(0, 0, 640, 480); context.drawImage(image, 170, 90, 300, 300); } }, 50);
+        return canvas.captureStream(20);
+      };
+    }, native);
+    await phone.go("/scanner");
+    await phone.page.evaluate((unitId) => sessionStorage.setItem("unit", unitId), unit.id);
+    await phone.press("เปิดกล้อง");
+    await phone.sees(unit.serialNumber);
+    expect(await phone.page.$eval("main form input", (input) => (input as HTMLInputElement).value)).toBe(unit.qrCode);
+    expect(phone.problems).toEqual([]);
+    await phone.page.close();
+  }
+});
+
 test("RFID: link a tag, then read it at the gate", async () => {
   await ui.go("/scanner");
   await ui.fill("รหัส QR บาร์โค้ด หรือหมายเลขประจำเครื่อง", id("SN"));
-  await ui.press("ค้นหา");
+  await ui.press("ค้นหารหัส");
   await ui.press("ตั้งรหัสอุปกรณ์");
   await ui.fill("RFID", id("TAG"));
   await ui.press("บันทึก");

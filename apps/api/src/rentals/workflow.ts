@@ -76,14 +76,14 @@ export const paging = (page = "1", pageSize = "20") => {
 // PostgreSQL holds this lock until commit, including across API processes.
 export const lockRow = async (tx: Prisma.TransactionClient, table: "equipment" | "projects" | "invoices" | "quotations" | "contracts" | "users", id: string) => {
   const rows = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM ${Prisma.raw(table)} WHERE "id" = ${id} FOR UPDATE`;
-  if (!rows.length) throw new NotFoundException("Record not found");
+  if (!rows.length) throw new NotFoundException("ไม่พบรายการนี้");
 };
 
 export const projectCustomer = async (tx: Prisma.TransactionClient, projectId: string | null | undefined, customerId: string) => {
   if (!projectId) return;
   await lockRow(tx, "projects", projectId);
   const project = await tx.project.findUniqueOrThrow({ where: { id: projectId } });
-  if (project.customerId !== customerId) throw new BadRequestException("Customer must match the project");
+  if (project.customerId !== customerId) throw new BadRequestException("ลูกค้าต้องตรงกับโปรเจกต์");
 };
 
 @Catch(Prisma.PrismaClientKnownRequestError)
@@ -92,17 +92,17 @@ export class WorkflowErrors implements ExceptionFilter {
     const response = host.switchToHttp().getResponse<Response>();
     const conflicts = ["P2002", "P2003", "P2014", "P2034"];
     if (error.code === "P2025") {
-      response.status(404).json({ statusCode: 404, message: "Record not found" });
+      response.status(404).json({ statusCode: 404, message: "ไม่พบรายการนี้" });
     } else if (conflicts.includes(error.code)) {
-      response.status(409).json({ statusCode: 409, message: "Record already exists, is in use, or conflicts with another update" });
+      response.status(409).json({ statusCode: 409, message: "ข้อมูลนี้มีอยู่แล้ว ถูกใช้งานอยู่ หรือมีคนแก้พร้อมกัน" });
     } else {
-      response.status(500).json({ statusCode: 500, message: "Internal server error" });
+      response.status(500).json({ statusCode: 500, message: "ระบบขัดข้อง กรุณาลองใหม่" });
     }
   }
 }
 
 export const checkCapacity = (peak: number, capacity: number) => {
-  if (peak > capacity) throw new ConflictException("Insufficient equipment for this period");
+  if (peak > capacity) throw new ConflictException("อุปกรณ์ไม่พอในช่วงเวลานี้");
 };
 
 export const referenceId = (

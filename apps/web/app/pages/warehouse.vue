@@ -97,7 +97,11 @@ const drop = (stage: string) => {
   over.value = "";
   if (dragged.value && canWrite.value) void move(dragged.value, stage);
 };
-const stageMenu = (job: Job): DropdownMenuItem[] => stages.map((stage) => ({
-  label: stage.label, disabled: stage.key === job.warehouseStage, onSelect: () => { void move(job, stage.key); },
-}));
+const stageMenu = (job: Job): DropdownMenuItem[][] => [
+  [
+    { label: "สแกนเบิกออก", icon: "solar:upload-linear", to: `/scanner?mode=out&project=${job.id}`, disabled: job.checkedOut >= job.total },
+    { label: "สแกนรับคืน", icon: "solar:download-linear", to: `/scanner?mode=in&project=${job.id}`, disabled: job.checkedOut <= job.returned },
+  ],
+  stages.map((stage) => ({ label: stage.label, disabled: stage.key === job.warehouseStage, onSelect: () => { void move(job, stage.key); } })),
+];
 </script>

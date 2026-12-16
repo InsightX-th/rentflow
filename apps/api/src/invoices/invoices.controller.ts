@@ -39,7 +39,7 @@ const invoiceFields = ({ items, project, customer, projectId, customerId, subtot
 const invoiceTotal = (subtotal: Prisma.Decimal.Value, vat: Prisma.Decimal.Value, expected?: number | string) => {
   const total = new Prisma.Decimal(subtotal).add(vat);
   if (total.greaterThan("9999999999.99") || (expected !== undefined && !total.equals(expected))) {
-    throw new BadRequestException("Total must equal subtotal plus VAT and fit the invoice amount");
+    throw new BadRequestException("ยอดรวมต้องเท่ากับยอดก่อนภาษีบวกภาษี");
   }
   return total;
 };
@@ -171,7 +171,7 @@ export class InvoicesController {
     const customerId = required(data.customerId, "customerId");
     const base = required(subtotal, "subtotal");
     if (data.status && !["DRAFT", "SENT"].includes(data.status)) {
-      throw new BadRequestException("Initial invoice status must be DRAFT or SENT");
+      throw new BadRequestException("ใบแจ้งหนี้ใหม่ต้องเป็นร่างหรือส่งแล้ว");
     }
     const total = invoiceTotal(base, vat, expected);
     return this.prisma.$transaction(async (tx) => {
@@ -192,14 +192,14 @@ export class InvoicesController {
       await lockRow(tx, "invoices", id);
       const current = await tx.invoice.findUniqueOrThrow({ where: { id } });
       if (data.status && data.status !== current.status && !transitions[current.status]?.includes(data.status)) {
-        throw new ConflictException("Invalid invoice status transition");
+        throw new ConflictException("เปลี่ยนสถานะใบแจ้งหนี้แบบนี้ไม่ได้");
       }
       const financialFields = [subtotal, vat, expected, issueDate, dueDate, data.customerId, data.projectId, data.items, data.number];
       if (current.status !== "DRAFT" && financialFields.some((value) => value !== undefined)) {
-        throw new ConflictException("Invoice details can only change while the invoice is DRAFT");
+        throw new ConflictException("แก้รายละเอียดใบแจ้งหนี้ได้เฉพาะฉบับร่าง");
       }
       if (data.status === "CANCELLED" && !current.paid.isZero()) {
-        throw new ConflictException("An invoice with payments cannot be cancelled");
+        throw new ConflictException("ยกเลิกใบแจ้งหนี้ที่รับชำระแล้วไม่ได้");
       }
       if (data.customerId !== undefined || data.projectId !== undefined) {
         await projectCustomer(tx, data.projectId === undefined ? current.projectId : data.projectId, data.customerId ?? current.customerId);
@@ -216,7 +216,7 @@ export class InvoicesController {
   @Post(":id/payments")
   async addPayment(@Param("id") id: string, @Body() data: PaymentDto) {
     const amount = new Prisma.Decimal(data.amount);
-    if (amount.lessThanOrEqualTo(0)) throw new BadRequestException("Payment amount must be positive");
+    if (amount.lessThanOrEqualTo(0)) throw new BadRequestException("จำนวนเงินต้องมากกว่าศูนย์");
     const method = data.method ?? "TRANSFER";
     const reference = data.reference?.trim();
     return this.prisma.$transaction(async (tx) => {
@@ -228,19 +228,19 @@ export class InvoicesController {
           if (prior.amount.equals(amount) && prior.method === method &&
               (data.paidAt === undefined || prior.paidAt.getTime() === new Date(data.paidAt).getTime()) &&
               (data.notes === undefined || prior.notes === data.notes)) return prior;
-          throw new ConflictException("Payment reference already exists on this invoice");
+          throw new ConflictException("เลขอ้างอิงนี้ใช้กับใบแจ้งหนี้นี้แล้ว");
         }
       }
       if (!["SENT", "PARTIAL", "OVERDUE"].includes(invoice.status)) {
-        throw new ConflictException("Invoice is not open for payment");
+        throw new ConflictException("ใบแจ้งหนี้นี้ยังรับชำระไม่ได้");
       }
       const history = await tx.payment.aggregate({ where: { invoiceId: id }, _sum: { amount: true } });
       const received = history._sum.amount ?? new Prisma.Decimal(0);
       if (!received.equals(invoice.paid)) {
-        throw new ConflictException("Invoice balance does not match its payment history");
+        throw new ConflictException("ยอดชำระไม่ตรงกับประวัติ กรุณาติดต่อผู้ดูแลระบบ");
       }
       const paid = received.plus(amount);
-      if (paid.greaterThan(invoice.total)) throw new ConflictException("Payment exceeds the outstanding balance");
+      if (paid.greaterThan(invoice.total)) throw new ConflictException("จำนวนเงินมากกว่ายอดค้างชำระ");
       const payment = await tx.payment.create({
         data: { ...data, invoiceId: id, amount, method, reference, paidAt: data.paidAt ? new Date(data.paidAt) : undefined },
       });

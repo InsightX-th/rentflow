@@ -156,3 +156,48 @@ test("the API prices a quotation itself and prints it", async () => {
   assert.equal(pdf.status, 200);
   assert.match(Buffer.from(await pdf.arrayBuffer()).subarray(0, 5).toString(), /^%PDF-/);
 });
+
+test("scanning moves exactly the scanned pieces and keeps the rest", async () => {
+  const item = await request("/equipment", "POST", {
+    sku: key + "-scan", name: "Scan mic", brand: "B", model: "M", category: "mic", dailyRate: "10", totalQty: 5,
+  }, 201);
+  const units: Row[] = [];
+  for (const n of [1, 2, 3]) units.push(await prisma.equipmentUnit.create({ data: { equipmentId: item.id, warehouseId: warehouse.id, serialNumber: `SCAN-${n}-${key}` } }));
+  const project = await request<Booking>("/projects", "POST", { code: key + "s", name: "Scan", customerId: customer.id, ...period, status: "CONFIRMED" }, 201);
+  const booking = await request("/rentals", "POST", { projectId: project.id, equipmentId: item.id, qty: 5, ...period }, 201);
+  const available = async () => (await prisma.equipment.findUniqueOrThrow({ where: { id: item.id } })).availableQty;
+  const statuses = async () => (await prisma.equipmentUnit.findMany({ where: { equipmentId: item.id }, orderBy: { serialNumber: "asc" } })).map((unit) => unit.status);
+  const bookings = async () => (await prisma.reservation.findMany({ where: { projectId: project.id } })).map((row) => `${row.status}:${row.qty}`).sort();
+  const stage = async () => (await prisma.project.findUniqueOrThrow({ where: { id: project.id } })).warehouseStage;
+  const scan = (direction: string, reservationId: string, qty: number, unitIds: string[], status = 201, warehouseId = warehouse.id) =>
+    request("/rentals/scan", "POST", { direction, projectId: project.id, warehouseId, lines: [{ reservationId, qty, unitIds }] }, status);
+
+  const elsewhere = await prisma.warehouse.create({ data: { code: `OTHER-${key}`, name: "Other" } });
+  await scan("OUT", booking.id, 1, [units[2].id], 409, elsewhere.id);
+  await scan("OUT", booking.id, 1, [serial.id], 409);
+  await scan("OUT", booking.id, 6, [units[0].id], 409);
+  // Only two pieces have no serial number; a third would really be a unit nobody scanned.
+  await scan("OUT", booking.id, 4, [units[2].id], 409);
+  assert.deepEqual([await available(), await bookings()], [5, ["RESERVED:5"]]);
+
+  // Unit 3 and one uncounted piece leave; three pieces stay booked.
+  await scan("OUT", booking.id, 2, [units[2].id]);
+  assert.deepEqual(await statuses(), ["AVAILABLE", "AVAILABLE", "OUT"]);
+  assert.deepEqual([await available(), await bookings(), await stage()], [3, ["OUT:2", "RESERVED:3"], "BOOKED"]);
+  const rest = await prisma.reservation.findFirstOrThrow({ where: { projectId: project.id, status: "RESERVED" } });
+  await scan("OUT", rest.id, 3, [units[0].id, units[1].id]);
+  assert.deepEqual([await available(), await bookings(), await stage()], [0, ["OUT:2", "OUT:3"], "OUT"]);
+
+  // A unit that left with the other booking cannot be returned on this one.
+  await scan("IN", rest.id, 1, [units[2].id], 409);
+  await scan("IN", rest.id, 1, [units[0].id]);
+  assert.deepEqual([await available(), await bookings()], [1, ["OUT:2", "OUT:2", "RETURNED:1"]]);
+  await scan("IN", rest.id, 1, [units[0].id], 409);
+  // Returning the remainder the old way still works.
+  await request(`/rentals/${rest.id}/return`, "POST", {}, 201);
+  await scan("IN", booking.id, 2, [units[2].id]);
+  assert.deepEqual([await available(), await stage()], [5, "RETURNED"]);
+  assert.deepEqual(await statuses(), ["AVAILABLE", "AVAILABLE", "AVAILABLE"]);
+  const moves = await prisma.stockMove.groupBy({ by: ["type"], where: { projectId: project.id }, _sum: { qty: true } });
+  assert.deepEqual(moves.map((row) => [row.type, row._sum.qty]).sort(), [["IN", 5], ["OUT", 5]]);
+});
