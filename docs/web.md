@@ -1,0 +1,58 @@
+# เว็บ RentFlow
+
+[กลับไป README](../README.md) · [API](api.md) · [ทดสอบหน้าเว็บ](testing.md)
+
+## เริ่มแก้จากส่วนไหน
+
+| งาน | ตำแหน่ง |
+| --- | --- |
+| หน้าจอหลัก | [pages](../apps/web/app/pages) และ [layouts](../apps/web/app/layouts) |
+| เมนูและสิทธิ์ | [navigation.ts](../apps/web/app/config/navigation.ts), [auth.global.ts](../apps/web/app/middleware/auth.global.ts), [useCan.ts](../apps/web/app/composables/useCan.ts) |
+| การเรียก API | [useApi.ts](../apps/web/app/composables/useApi.ts), [ชนิดผลลัพธ์](../apps/web/app/types/api.ts) และ [server](../apps/web/server) |
+| ข้อความไทยและอังกฤษ | [dictionaries.ts](../apps/web/app/i18n/dictionaries.ts) และ [useI18n.ts](../apps/web/app/composables/useI18n.ts) |
+| หน้าตาและฟอร์ม | [components](../apps/web/app/components), [main.css](../apps/web/app/assets/css/main.css) และ [app.config.ts](../apps/web/app/app.config.ts) |
+
+## ข้อมูลและเซสชัน
+
+เมื่อเปิดหน้าใหม่ Nuxt ตรวจผู้ใช้ก่อน render ถ้ายังไม่เข้าสู่ระบบจะพาไป `/login` พร้อมปลายทางเดิม ส่วนหน้าที่ผู้ใช้ไม่มีสิทธิ์ตามเมนูจะพาไป `/dashboard` ใช้ `can(resource, "write")` ตัดสินการแสดงปุ่มแก้ไข ฝั่ง API ตรวจสิทธิ์ซ้ำเมื่อรับคำขอ
+
+- คำขอจากเบราว์เซอร์ใช้ `/api/auth/*` หรือ `/api/proxy/*` ให้ Nuxt จัดการคุกกี้และส่งต่อสถานะ HTTP
+- หน้า SSR ต้องส่งต่อบริบทผู้ใช้ด้วย ระวังข้อมูลส่วนตัวไปอยู่ในแคชที่ใช้ร่วมกัน
+- ใช้ [useDocument](../apps/web/app/composables/useDocument.ts) กับ [DocumentViewer](../apps/web/app/components/DocumentViewer.vue) เมื่อต้องเปิด PDF ผ่าน proxy ส่วน CSV ใช้ [csv.ts](../apps/web/app/utils/csv.ts)
+
+## ของที่มีให้ใช้แล้ว
+
+| ต้องการ | ใช้ |
+| --- | --- |
+| หัวหน้าเพจและกล่องตัวเลข | `PageHeader`, `PageKpis` (นิยามใน [kpis.ts](../apps/web/app/config/kpis.ts)), `KpiTiles` |
+| ตารางที่เรียง ซ่อนคอลัมน์ และเป็นการ์ดบนมือถือ | `DataTable` |
+| หน้ารายการพร้อมฟอร์มเพิ่ม แก้ ลบ | `OperationsTable` กับค่าใน [operations.ts](../apps/web/app/config/operations.ts) ใส่ `project-id` เพื่อใช้ในหน้าโปรเจกต์ |
+| ช่องกรอก | `NumberInput`, `DateField`, `DateRangeFilter` |
+| ตารางเวลา | `ScheduleView` กับ [useSchedule](../apps/web/app/composables/useSchedule.ts) มีแบบปฏิทิน ไทม์ไลน์ และรายวัน จำตัวเลือกแยกตามหน้า |
+| กราฟในรายงาน | `ReportChart` |
+| ป้ายสถานะ | `StatusBadge` ส่ง `kind` ให้ตรงประเภท |
+| สถานะของหน้า | `EmptyState`, `ErrorState`, `ConfirmDialog` |
+| เรียก API ตอนกดปุ่ม พร้อมข้อความผลลัพธ์ | [useAction](../apps/web/app/composables/useAction.ts) และ [apiError](../apps/web/app/utils/api-error.ts) |
+| แท็บที่อยู่ใน URL | [useTabs](../apps/web/app/composables/useTabs.ts) |
+| รูปแบบเงินและวันที่ | [useFormat](../apps/web/app/composables/useFormat.ts) |
+| รหัส QR และบาร์โค้ด | [unit-code.ts](../apps/web/app/utils/unit-code.ts) และ `UnitLabel` ทั้งสองแบบใช้ค่าเดียวกัน |
+
+แถบบนของทุกหน้าอยู่ใน [layouts/default.vue](../apps/web/app/layouts/default.vue) ประกอบด้วย `CompanyMenu`, `GlobalSearch`, `AlertsMenu`, `AssistantPanel` และ `UserMenu`
+
+## Theme
+
+สีและขนาดตัวอักษรกำหนดใน [main.css](../apps/web/app/assets/css/main.css) ค่าเริ่มต้นของ Nuxt UI อยู่ใน [app.config.ts](../apps/web/app/app.config.ts)
+
+- `--ui-primary` และสีหลักอื่นใช้เป็นพื้น ส่วน `--ink-*` คือเฉดสำหรับตัวอักษร แยกค่าสว่างและมืด class อย่าง `text-primary` ใช้ `--ink-*` ให้แล้ว
+- `--panel` คือพื้นการ์ด ใช้ผ่าน class `panel` ส่วน `--ui-bg-elevated` เป็นพื้นของปุ่มแบบ soft ทั้งสองค่าต้องต่างกัน ปุ่มจึงไม่จมหาย
+- ความกว้างหน้าสูงสุดมาจาก `--ui-container` ตอนนี้ 90rem
+- ฟอนต์ K2D วาดภาษาไทยเล็กกว่าฟอนต์ทั่วไป `text-xs` จึงเป็น 13px และ `text-sm` เป็น 15px
+
+## จุดที่ควรตรวจเมื่อเปลี่ยนหน้า
+
+- **ปฏิทิน** ใช้ [booking-calendar.ts](../apps/web/app/utils/booking-calendar.ts) สำหรับวันไทย ทดสอบช่วงก่อนและหลังเที่ยงคืนรวมถึงเดือนใหม่
+- **การรับเงิน** ใช้ [payment.ts](../apps/web/app/utils/payment.ts) คำนวณเป็นสตางค์และเติมวันที่ในฟอร์ม หน้าใบแจ้งหนี้เก็บรหัสคำขอที่รอยืนยันใน `sessionStorage` แยกตามผู้ใช้และใบแจ้งหนี้
+- **เบิกคืน** ดู [scan-session.ts](../apps/web/app/utils/scan-session.ts) และตรวจการสแกนซ้ำ ผิดคลัง และรายการที่ไม่ได้จอง
+- **งานใหม่** เพิ่มหน้าพร้อมสถานะกำลังโหลด ไม่มีข้อมูล และข้อผิดพลาด ตรวจทั้งเมนูและการเข้าด้วย URL โดยตรงบนมือถือและเดสก์ท็อป
+
+เปิดเว็บด้วย `pnpm dev:web` โดยมี API พร้อมใช้งาน ตรวจด้วย `pnpm --filter @rentflow/web typecheck` และ `pnpm --filter @rentflow/web test`
