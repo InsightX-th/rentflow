@@ -19,6 +19,10 @@ model User {
   role         String   // OWNER | PROJECT_MANAGER | SALES | WAREHOUSE | TECHNICIAN | FINANCE | CREW
   phone        String?
   avatarUrl    String?
+  mailUrgent   Boolean? // null = not chosen: on for OWNER, off for everyone else
+  mailDigest   Boolean? // same
+  mailTo       String? // where alerts go when the sign-in address is not a real mailbox
+  mailDigestOn String? // last day (YYYY-MM-DD, Thailand) the daily summary was dealt with
   isActive     Boolean  @default(true)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
@@ -30,6 +34,7 @@ model User {
   sessions          Session[]
   createdTasks      Task[] @relation("TaskCreator")
   assignedTasks     Task[] @relation("TaskAssignee")
+  mailedAlerts      MailedAlert[]
 
   @@map("users")
 }
@@ -641,4 +646,31 @@ model AiSkill {
   updatedAt   DateTime @updatedAt
 
   @@map("ai_skills")
+}
+
+/// Single row ("default"). Mail goes out through Resend.
+model MailSettings {
+  id          String    @id @default("default")
+  enabled     Boolean   @default(false)
+  apiKey      String    @default("") // write-only: the API never returns it
+  senderName  String    @default("")
+  senderEmail String    @default("")
+  siteUrl     String    @default("") // links in the mail start with this
+  lastSentAt  DateTime?
+  lastError   String?
+  lastErrorAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  @@map("mail_settings")
+}
+
+/// Urgent alerts a person has been mailed about, for as long as the problem lasts.
+model MailedAlert {
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  alertKey String
+  sentAt   DateTime @default(now())
+
+  @@id([userId, alertKey])
+  @@map("mailed_alerts")
 }

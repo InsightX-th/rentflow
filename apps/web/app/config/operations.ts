@@ -46,7 +46,7 @@ export const operationLabels: Record<string, string> = {
   PENDING: "รอตอบรับ", ACCEPTED: "ตอบรับแล้ว", DECLINED: "ไม่ว่าง", LOW: "ต่ำ", NORMAL: "ปกติ", HIGH: "ด่วน",
   projects: "โปรเจกต์", rentals: "การจองและเอกสารเช่า", invoices: "การเงิน", team: "ทีมงาน", tasks: "งาน", customers: "ลูกค้า", equipment: "อุปกรณ์",
   inventory: "คลัง", catalog: "แคตตาล็อก", suppliers: "ซัพพลายเออร์", subrentals: "เช่าช่วง", maintenance: "ซ่อมบำรุง", inspections: "ตรวจสภาพ", transport: "ขนส่ง",
-  time: "เวลาทำงาน", role_permissions: "สิทธิ์ของบทบาท", company: "ข้อมูลบริษัท", rental_rules: "กฎการเช่า", ai_provider: "ผู้ช่วย AI",
+  time: "เวลาทำงาน", role_permissions: "สิทธิ์ของบทบาท", company: "ข้อมูลบริษัท", rental_rules: "กฎการเช่า", ai_provider: "ผู้ช่วย AI", mail_settings: "ตั้งค่าอีเมล",
   CREATE: "สร้าง", UPDATE: "แก้ไข", DELETE: "ลบ", USER: "ผู้ใช้",
 };
 

@@ -55,6 +55,9 @@ const aliases: Readonly<Record<string, string>> = { catalog: "equipment" };
 /** Every signed-in role can read these; their responses are filtered per section. */
 const alwaysReadable = new Set(["dashboard", "workspace"]);
 
+/** A person's own preferences: anyone signed in, for themselves only. */
+const OWN = "me";
+
 const isLevel = (value: string): value is PermissionLevel => permissionLevels.some((level) => level === value);
 
 export const resolvePermissions = (role: Role, overrides: readonly { resource: string; level: string }[]): PermissionMap => {
@@ -73,7 +76,7 @@ export const canAccess = (subject: Subject, pathname: string, method: string): b
   const [, prefix, resource, action] = pathname.split("/");
   if (prefix !== "api" || !resource) return false;
   if (resource === "auth") return action === "me" || action === "logout";
-  if (subject.role === "OWNER") return true;
+  if (subject.role === "OWNER" || resource === OWN) return true;
   if (resource === "dashboard" && action === "revenue-trend") return canAccess(subject, "/api/reports", "GET");
   if (alwaysReadable.has(resource)) return isReadMethod(method);
   // Resources outside the map (users, roles, company) stay OWNER-only and cannot be granted.

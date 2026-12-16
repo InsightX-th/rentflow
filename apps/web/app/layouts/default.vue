@@ -58,6 +58,7 @@
     </div>
 
     <DocumentViewer />
+    <MailPreferences />
 
     <!-- Beside the page where there is room for both, over it where there is not. -->
     <template v-if="can('assistant', 'write')">

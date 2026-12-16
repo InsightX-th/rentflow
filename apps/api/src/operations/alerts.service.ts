@@ -21,7 +21,7 @@ const severity = { error: 0, warning: 1, success: 2 };
 export class AlertsService {
   constructor(private readonly db: PrismaService) {}
 
-  async list(viewer: Subject & { id: string }): Promise<Alert[]> {
+  async list(viewer: Subject & { id: string }, limit = 50): Promise<Alert[]> {
     const may = (resource: string) => canAccess(viewer, `/api/${resource}`, "GET");
     const now = new Date();
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -36,7 +36,7 @@ export class AlertsService {
       may("tasks") ? this.tasks(viewer.id, now) : [],
       may("rentals") ? this.accepted(lastWeek) : [],
     ]);
-    return groups.flat().sort((a, b) => severity[a.tone] - severity[b.tone] || b.at.getTime() - a.at.getTime()).slice(0, 50);
+    return groups.flat().sort((a, b) => severity[a.tone] - severity[b.tone] || b.at.getTime() - a.at.getTime()).slice(0, limit);
   }
 
   /** One per project: that is how equipment comes back. */

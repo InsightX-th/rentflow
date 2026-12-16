@@ -8,6 +8,8 @@ import {
   SubrentalsController, SuppliersController, TasksController, TimeController, TransportController,
 } from "./operations.controller";
 import { AlertsService } from "./alerts.service";
+import { MailSettingsController, MyMailController } from "../mail/mail.controller";
+import { MailService } from "../mail/mail.service";
 import { KpiService } from "./kpi.service";
 import { OperationsService } from "./operations.service";
 
@@ -15,8 +17,8 @@ import { OperationsService } from "./operations.service";
   controllers: [
     ActivityController, CrewController, InspectionsController, InventoryUnitsController, MaintenanceController,
     SubrentalsController, SuppliersController, TasksController, TimeController, TransportController,
-    CatalogController, WorkspaceController,
+    CatalogController, WorkspaceController, MailSettingsController, MyMailController,
   ],
-  providers: [OperationsService, KpiService, AlertsService, { provide: APP_INTERCEPTOR, useClass: ActivityInterceptor }],
+  providers: [OperationsService, KpiService, AlertsService, MailService, { provide: APP_INTERCEPTOR, useClass: ActivityInterceptor }],
 })
 export class OperationsModule {}

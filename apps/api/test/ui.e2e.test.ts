@@ -880,6 +880,33 @@ test("settings: company details and a new user", async () => {
   await expect.poll(async () => (await now()).isActive).toBe(false);
 });
 
+test("email alerts: the owner sets up sending, a person chooses what to get", async () => {
+  await ui.go("/settings?tab=mail");
+  await ui.page.click('[aria-label="เปิดใช้งานการแจ้งเตือนทางอีเมล"]');
+  await ui.fill("อีเมลผู้ส่ง", "noreply@rent.test");
+  await ui.press("บันทึกการตั้งค่าอีเมล");
+  await ui.sees("กรุณากรอกคีย์ API");
+  // The message on screen sits over the button for a few seconds.
+  await ui.until(() => !document.body.innerText.includes("กรุณากรอกคีย์ API"), "the message to go away");
+  // Saved switched off: this server has no stand-in for Resend, and nothing may go out for real.
+  await ui.page.click('[aria-label="เปิดใช้งานการแจ้งเตือนทางอีเมล"]');
+  await ui.fill("คีย์ API ของ Resend", "re_not_a_real_key");
+  await ui.press("บันทึกการตั้งค่าอีเมล");
+  await ui.sees("บันทึกคีย์ไว้แล้ว");
+  expect(await app.db.mailSettings.findFirstOrThrow()).toMatchObject({ enabled: false, apiKey: "re_not_a_real_key", senderEmail: "noreply@rent.test" });
+  expect(await ui.page.content()).not.toContain("re_not_a_real_key");
+
+  await ui.press("เมนูผู้ใช้");
+  await ui.press("แจ้งเตือนทางอีเมล");
+  await ui.sees("สรุปประจำวัน");
+  await ui.press("บันทึก");
+  await ui.sees("ไม่ได้ กรุณาใส่อีเมลจริง");
+  await ui.fill("ส่งไปที่", `boss-${key}@company.co.th`);
+  await ui.save();
+  expect(await app.db.user.findUniqueOrThrow({ where: { id: app.ids.get("OWNER") } })).toMatchObject({ mailTo: `boss-${key}@company.co.th`, mailUrgent: true, mailDigest: true });
+  await app.db.mailSettings.deleteMany();
+});
+
 test("a role only sees what the owner allows", async () => {
   const sales = await Screen.open(browser, app, "SALES");
   const menu = () => sales.page.$$eval("aside nav a", (links) => links.map((link) => link.getAttribute("href")));
@@ -966,7 +993,7 @@ test("every button with text stands out from its background, light and dark", as
   const invoice = await app.db.invoice.findUniqueOrThrow({ where: { number: id("INV") } });
   const pages = ["/dashboard", "/tasks", "/projects", "/projects?view=calendar", `/projects/${project.id}`, "/projects/new", "/planning", "/timeline", "/quotations", "/contracts", "/rentals", "/rentals/kits",
     "/catalog", `/catalog/${item.id}`, "/catalog/collections", "/inventory", "/warehouse", "/scanner", "/scanner?mode=out", "/scanner/labels", "/scanner/loadout", "/rfid", "/subrentals", "/maintenance",
-    "/inspections", "/crew", "/crew?tab=list", "/transport", "/transport?tab=trips", "/time", "/customers", `/customers/${project.customerId}`, ...["schedule", "equipment", "team", "transport", "finance", "documents", "tasks", "activity"].map((tab) => `/projects/${project.id}?tab=${tab}`), "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/reports?report=utilization", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/settings?tab=warehouses", "/settings?tab=rules", "/settings?tab=assistant"];
+    "/inspections", "/crew", "/crew?tab=list", "/transport", "/transport?tab=trips", "/time", "/customers", `/customers/${project.customerId}`, ...["schedule", "equipment", "team", "transport", "finance", "documents", "tasks", "activity"].map((tab) => `/projects/${project.id}?tab=${tab}`), "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/reports?report=utilization", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/settings?tab=warehouses", "/settings?tab=rules", "/settings?tab=assistant", "/settings?tab=mail"];
   const faint: string[] = [];
   for (const theme of ["light", "dark"]) {
     await ui.page.evaluate((value) => localStorage.setItem("nuxt-color-mode", value), theme);
