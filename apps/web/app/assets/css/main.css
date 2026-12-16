@@ -7,6 +7,13 @@
   --font-sans: "K2D", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
+  /* K2D draws Thai smaller than most fonts at the same size, so the two sizes used for nearly
+     everything are a step up from Tailwind's, with room for tone marks above and below. */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.5;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+
   --color-brand-50: #eef3ff;
   --color-brand-100: #dce7ff;
   --color-brand-200: #bdd0ff;
@@ -35,6 +42,7 @@
   --ink-success: #007a3f;
   --ink-error: #c92a2a;
   --ink-warning: #7a6200;
+  --ink-info: #0369a1;
 
   --shell: #eaeefa;
   /* Cards sit on --panel. --ui-bg-elevated is what Nuxt UI fills soft buttons, skeletons and
@@ -74,6 +82,7 @@
   --ink-success: #3ddc91;
   --ink-error: #ff8a8a;
   --ink-warning: #fffb00;
+  --ink-info: #7dd3fc;
 
   --shell: #060a1c;
   --panel: #0f1735;
@@ -170,6 +179,7 @@
 .text-success { color: var(--ink-success); }
 .text-error { color: var(--ink-error); }
 .text-warning { color: var(--ink-warning); }
+.text-info { color: var(--ink-info); }
 
 @media (max-width: 639px) {
   .stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

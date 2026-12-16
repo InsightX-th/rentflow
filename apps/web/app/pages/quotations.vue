@@ -338,7 +338,7 @@
             <div class="overflow-x-auto rounded-xl border border-default">
               <table class="w-full text-sm">
                 <thead>
-                  <tr class="border-b border-default bg-muted/40 text-left text-[11px] uppercase tracking-wider text-muted">
+                  <tr class="border-b border-default bg-muted/40 text-left text-xs uppercase tracking-wider text-muted">
                     <th class="px-3 py-2 font-medium">#</th>
                     <th class="px-3 py-2 font-medium">{{ t("quotations.description") }}</th>
                     <th class="px-3 py-2 text-right font-medium">{{ t("common.qty") }}</th>

@@ -4,7 +4,7 @@
     <img v-else src="/brand/logo.svg" alt="" class="h-9 w-9 shrink-0 rounded-xl" width="36" height="36">
     <span v-if="!collapsed" class="flex min-w-0 flex-col leading-tight">
       <span class="truncate text-sm font-bold text-highlighted">{{ name }}</span>
-      <span class="truncate text-[11px] text-muted">{{ t("app.tagline") }}</span>
+      <span class="truncate text-xs text-muted">{{ t("app.tagline") }}</span>
     </span>
   </NuxtLink>
 </template>

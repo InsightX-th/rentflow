@@ -140,7 +140,7 @@
                         variant="ghost"
                         color="neutral"
                         size="sm"
-                        icon="solar:eye-linear"
+                        icon="solar:document-text-linear"
                         :aria-label="t('common.viewDocument')"
                         @click="view(`rentals/quotations/${q.id}/pdf`, `ใบเสนอราคา ${q.number}`)"
                       />
@@ -185,7 +185,7 @@
                 variant="ghost"
                 color="neutral"
                 size="xs"
-                icon="solar:eye-linear"
+                icon="solar:document-text-linear"
                 :aria-label="t('common.viewDocument')"
                 @click="view(`rentals/quotations/${q.id}/pdf`, `ใบเสนอราคา ${q.number}`)"
               />
@@ -274,7 +274,7 @@
                         variant="ghost"
                         color="neutral"
                         size="sm"
-                        icon="solar:eye-linear"
+                        icon="solar:document-text-linear"
                         :aria-label="t('common.viewDocument')"
                         @click="view(`rentals/contracts/${c.id}/pdf`, `สัญญาเช่า ${c.number}`)"
                       />
@@ -319,7 +319,7 @@
                 variant="ghost"
                 color="neutral"
                 size="xs"
-                icon="solar:eye-linear"
+                icon="solar:document-text-linear"
                 :aria-label="t('common.viewDocument')"
                 @click="view(`rentals/contracts/${c.id}/pdf`, `สัญญาเช่า ${c.number}`)"
               />

@@ -43,14 +43,14 @@
           v-for="entry in shortcuts"
           :key="entry.to"
           :to="entry.to"
-          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px]"
+          class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs"
           :class="active?.to === entry.to ? 'font-semibold text-primary' : 'text-muted'"
           :aria-current="active?.to === entry.to ? 'page' : undefined"
         >
           <UIcon :name="entry.icon" class="size-6" />
           {{ entry.label }}
         </NuxtLink>
-        <button type="button" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-[11px] text-muted" @click="mobileOpen = true">
+        <button type="button" class="flex min-h-14 flex-col items-center justify-center gap-0.5 text-xs text-muted" @click="mobileOpen = true">
           <UIcon name="solar:hamburger-menu-linear" class="size-6" />
           {{ t("nav.menu") }}
         </button>

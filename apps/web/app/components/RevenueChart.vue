@@ -11,7 +11,7 @@
       <template v-else>
         <div class="relative h-56 pl-14" aria-hidden="true">
           <div v-for="tick in ticks" :key="tick" class="absolute inset-x-0 border-t border-muted" :style="{ bottom: `${tick / top * 100}%` }">
-            <span class="absolute -top-2 left-0 w-12 text-right text-[11px] text-muted tabular-nums">{{ compact.format(tick) }}</span>
+            <span class="absolute -top-2 left-0 w-12 text-right text-xs text-muted tabular-nums">{{ compact.format(tick) }}</span>
           </div>
           <div class="relative grid h-full grid-cols-6">
             <UTooltip v-for="row in months" :key="row.month" :text="`${row.month} · ออกใบแจ้งหนี้ ${formatMoney(row.value)} · รับชำระ ${formatMoney(row.paid)}`" :delay-duration="0">

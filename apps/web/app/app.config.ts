@@ -13,7 +13,12 @@ export default defineAppConfig({
         { variant: "link" as const, class: "underline-offset-4 hover:underline" },
       ],
     },
-    badge: { slots: { base: "whitespace-nowrap" }, compoundVariants: onYellow },
+    badge: {
+      slots: { base: "whitespace-nowrap" },
+      // Stock small badges are 8 and 10px, too small for Thai.
+      variants: { size: { xs: { base: "text-xs/4 px-1.5 py-0.5" }, sm: { base: "text-xs/4 px-2 py-1" } } },
+      compoundVariants: onYellow,
+    },
     input: { slots: { base: "rounded-xl" } },
     select: { slots: { base: "rounded-xl" } },
     textarea: { slots: { base: "rounded-xl" } },

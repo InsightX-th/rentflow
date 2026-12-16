@@ -21,7 +21,7 @@
         <USelect v-model="prefs.range" :items="scheduleRanges" aria-label="ช่วงเวลาที่แสดง" class="w-32" />
         <div class="flex rounded-xl bg-muted p-1" role="radiogroup" aria-label="รูปแบบการแสดง">
           <button v-for="option in scheduleLayouts" :key="option.value" type="button" role="radio" :aria-checked="prefs.layout === option.value" :aria-label="option.label" class="flex min-h-8 items-center gap-1.5 rounded-lg px-2.5 text-sm" :class="prefs.layout === option.value ? 'bg-panel font-semibold text-primary shadow-sm' : 'text-muted hover:text-highlighted'" @click="prefs.layout = option.value">
-            <UIcon :name="option.icon" class="size-4.5 shrink-0" /><span class="hidden sm:inline">{{ option.label }}</span>
+            <UIcon :name="option.icon" class="size-4.5 shrink-0" /><span class="hidden" :class="showSources ? '2xl:inline' : 'sm:inline'">{{ option.label }}</span>
           </button>
         </div>
         <UPopover :content="{ align: 'end' }">

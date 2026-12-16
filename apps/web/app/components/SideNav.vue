@@ -1,7 +1,7 @@
 <template>
   <nav class="flex-1 space-y-5 overflow-y-auto overscroll-contain px-2.5 pb-4" :aria-label="t('nav.menu')">
     <div v-for="section in sections" :key="section.key">
-      <p v-if="!collapsed" class="mb-1 px-2.5 text-[11px] font-medium text-muted">{{ t(section.key) }}</p>
+      <p v-if="!collapsed" class="mb-1 px-2.5 text-xs font-medium text-muted">{{ t(section.key) }}</p>
       <hr v-else class="mx-2 mb-2 border-default">
       <ul class="space-y-0.5">
         <li v-for="entry in section.items" :key="entry.to">
@@ -22,7 +22,7 @@
               <span v-if="!collapsed" class="flex-1 truncate">{{ t(entry.key) }}</span>
               <span
                 v-if="!collapsed && entry.badge && badges?.[entry.badge]"
-                class="min-w-6 rounded-full px-1.5 py-0.5 text-center text-[11px] font-semibold tabular-nums"
+                class="min-w-6 rounded-full px-1.5 py-0.5 text-center text-xs font-semibold tabular-nums"
                 :class="active?.to === entry.to ? 'bg-primary text-white' : 'bg-accented text-toned'"
               >{{ badges[entry.badge] }}</span>
             </NuxtLink>

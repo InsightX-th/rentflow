@@ -4,7 +4,7 @@
       <span class="grid size-8 shrink-0 place-items-center rounded-full bg-primary text-xs font-semibold text-white">{{ initials }}</span>
       <span class="hidden min-w-0 flex-col items-start leading-tight xl:flex">
         <span class="max-w-36 truncate text-xs font-semibold text-highlighted">{{ user?.name }}</span>
-        <span class="max-w-36 truncate text-[11px] text-muted">{{ roleLabel }}</span>
+        <span class="max-w-36 truncate text-xs text-muted">{{ roleLabel }}</span>
       </span>
       <UIcon name="solar:alt-arrow-down-linear" class="hidden size-3.5 text-dimmed xl:block" />
     </button>

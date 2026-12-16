@@ -37,7 +37,7 @@
           <tbody class="divide-y divide-default">
             <tr v-for="row in sorted" :key="row.id" class="hover:bg-muted/60">
               <td v-for="column in shown" :key="column.key" class="max-w-80 px-3 py-2.5" :class="column.align === 'right' && 'text-right tabular-nums'">
-                <slot :name="`cell-${column.key}`" :row="row">{{ text(column, row) }}</slot>
+                <slot :name="`cell-${column.key}`" :row="row"><span :class="isCode(text(column, row)) && 'whitespace-nowrap'">{{ text(column, row) }}</span></slot>
               </td>
               <td v-if="$slots.actions" class="whitespace-nowrap px-3 py-1.5 text-right"><slot name="actions" :row="row" /></td>
             </tr>
@@ -90,6 +90,8 @@ const columnItems = computed<DropdownMenuItem[]>(() => props.columns.map((column
   onSelect: (event: Event) => event.preventDefault(),
 })));
 
+/** Document numbers and SKUs have no spaces but do have hyphens, where a browser would break them. */
+const isCode = (value: string | number) => /^[\x21-\x7E]{1,24}$/.test(String(value));
 const text = (column: DataColumn<T>, row: T) => {
   if (column.text) return column.text(row);
   const value = column.value?.(row);
