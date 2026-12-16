@@ -1,5 +1,5 @@
 <template>
-  <section class="panel mx-auto max-w-3xl">
+  <section class="panel">
     <div class="border-b border-default p-4 sm:px-6">
       <h2 class="font-semibold text-highlighted">ข้อมูลบริษัท</h2>
       <p class="text-sm text-muted">ใช้ในหัวเอกสาร ใบเสนอราคา สัญญา ใบแจ้งหนี้ ใบเสร็จ และฉลากอุปกรณ์</p>

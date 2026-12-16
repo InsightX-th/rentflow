@@ -231,7 +231,9 @@ const canWrite = computed(() => can("inventory", "write"));
 const tab = ref<"stock" | "moves">("stock");
 
 // ── Stock ────────────────────────────────────────────────────
-const warehouseId = ref("ALL");
+const route = useRoute();
+const warehouseId = ref(typeof route.query.warehouse === "string" ? route.query.warehouse : "ALL");
+watch(() => route.query.warehouse, (value) => { warehouseId.value = typeof value === "string" ? value : "ALL"; });
 const {
   data: stock,
   pending: stockPending,

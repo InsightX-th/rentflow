@@ -911,6 +911,26 @@ test("a role only sees what the owner allows", async () => {
   expect(sales.problems).toEqual([]);
 });
 
+test("header: company menu leads to a warehouse, and pages use the full width", async () => {
+  const warehouse = await app.db.warehouse.findUniqueOrThrow({ where: { code: id("W") } });
+  await ui.go("/contracts");
+  await ui.press("เมนูบริษัทและคลัง");
+  await ui.press(id("คลัง"));
+  await ui.until((id) => location.search.includes(id), "the stock of that warehouse", warehouse.id);
+  await ui.sees(id("ไมค์"));
+  await ui.page.setViewport({ width: 1900, height: 1000 });
+  for (const path of ["/contracts", "/projects/new", "/settings", "/reports"]) {
+    await ui.go(path);
+    const unused = await ui.page.evaluate(() => {
+      const main = document.querySelector("main");
+      const widest = Math.max(...[...main?.querySelectorAll(".panel") ?? []].map((el) => el.getBoundingClientRect().right));
+      return (main?.getBoundingClientRect().right ?? 0) - widest;
+    });
+    expect(unused, path).toBeLessThan(40);
+  }
+  await ui.page.setViewport({ width: 1440, height: 1000 });
+});
+
 test("every button with text stands out from its background, light and dark", async () => {
   const project = await app.db.project.findUniqueOrThrow({ where: { code: id("PRJ") } });
   const item = await app.db.equipment.findUniqueOrThrow({ where: { sku: id("SKU") } });

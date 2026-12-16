@@ -13,7 +13,7 @@ export default defineAppConfig({
         { variant: "link" as const, class: "underline-offset-4 hover:underline" },
       ],
     },
-    badge: { compoundVariants: onYellow },
+    badge: { slots: { base: "whitespace-nowrap" }, compoundVariants: onYellow },
     input: { slots: { base: "rounded-xl" } },
     select: { slots: { base: "rounded-xl" } },
     textarea: { slots: { base: "rounded-xl" } },

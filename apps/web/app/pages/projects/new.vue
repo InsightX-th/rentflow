@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-3xl space-y-5">
+  <div class="space-y-5">
     <PageHeader :title="t('projects.new')" :subtitle="t('projects.subtitle')">
       <template #actions>
         <UButton variant="outline" color="neutral" icon="solar:alt-arrow-left-linear" @click="router.push('/projects')">

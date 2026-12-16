@@ -27,12 +27,13 @@
       <header class="flex h-14 shrink-0 items-center gap-2 border-b border-default px-3 sm:px-4 lg:h-16 print:hidden">
         <UButton icon="solar:hamburger-menu-linear" variant="ghost" color="neutral" size="lg" class="lg:hidden" :aria-label="t('nav.menu')" @click="mobileOpen = true" />
         <AppLogo collapsed class="lg:hidden" />
+        <CompanyMenu />
         <WorkspaceTools class="min-w-0 flex-1" />
         <UserMenu />
       </header>
 
       <main id="main" ref="main" tabindex="-1" class="flex-1 overflow-y-auto outline-none print:overflow-visible">
-        <div class="mx-auto w-full max-w-(--ui-container) p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-8 print:max-w-none print:p-0">
+        <div class="w-full p-4 pb-24 sm:p-6 sm:pb-24 lg:pb-8 print:p-0">
           <slot />
         </div>
       </main>
