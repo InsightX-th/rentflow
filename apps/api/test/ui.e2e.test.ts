@@ -907,7 +907,24 @@ test("bell: counts what is unread, opens the right page, remembers what was read
   await ui.go("/projects");
   await ui.page.waitForNetworkIdle();
   expect(await bell()).toBe(0);
-  await app.db.task.delete({ where: { id: task.id } });
+
+  const open = () => ui.page.click('button[aria-label^="การแจ้งเตือน"]');
+  await open();
+  await ui.press("ลบทั้งหมด");
+  await ui.sees("ไม่มีเรื่องที่ต้องจัดการ");
+  await ui.go("/dashboard");
+  await ui.page.waitForNetworkIdle();
+  await open();
+  await ui.sees("ไม่มีเรื่องที่ต้องจัดการ");
+  // Something new still gets through.
+  const fresh = await app.db.task.create({ data: { title: id("เรื่องใหม่"), dueAt: new Date(Date.now() - 60_000), createdById: app.ids.get("OWNER")! } });
+  await ui.go("/projects");
+  await expect.poll(bell).toBe(1);
+  await open();
+  await ui.sees(id("เรื่องใหม่"));
+  await ui.press("แสดงที่ลบไว้");
+  await ui.sees(id("ด่วนมาก"));
+  await app.db.task.deleteMany({ where: { id: { in: [task.id, fresh.id] } } });
 });
 
 test("header: company menu leads to a warehouse, and pages are wide but not edge to edge", async () => {
