@@ -69,7 +69,7 @@
             />
           </UFormField>
           <div class="mt-2 flex justify-end gap-2">
-            <UButton type="button" variant="ghost" @click="open = false">ยกเลิก</UButton>
+            <UButton type="button" variant="soft" color="neutral" @click="open = false">ยกเลิก</UButton>
             <UButton type="submit" :loading="saving">บันทึก</UButton>
           </div>
         </form>
@@ -81,7 +81,7 @@
           <UAlert v-if="fault" color="error" :title="fault" />
           <p>รายการนี้จะถูกลบออกจากระบบ</p>
           <div class="flex justify-end gap-2">
-            <UButton variant="ghost" @click="removing = undefined">ยกเลิก</UButton>
+            <UButton variant="soft" color="neutral" @click="removing = undefined">ยกเลิก</UButton>
             <UButton color="error" :loading="saving" @click="remove">ลบรายการ</UButton>
           </div>
         </div>

@@ -10,7 +10,7 @@
       <UButton :loading="busy" :disabled="Boolean(error)" @click="clock">
         {{ active.entry ? "ลงเวลาออกงาน" : "ลงเวลาเข้างาน" }}
       </UButton>
-      <UButton v-if="error" variant="ghost" @click="refresh()">ตรวจสถานะใหม่</UButton>
+      <UButton v-if="error" variant="soft" color="neutral" @click="refresh()">ตรวจสถานะใหม่</UButton>
     </UCard>
     <OperationsTable :config="operations.time!" :revision="revision" />
   </div>

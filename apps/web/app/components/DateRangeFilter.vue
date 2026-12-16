@@ -12,7 +12,7 @@
         </UCalendar>
           <div class="flex items-center justify-between gap-2 border-t border-default p-2">
             <span class="px-2 text-sm text-muted">{{ draft.start && !draft.end ? "เลือกวันสิ้นสุด" : "แตะวันเริ่ม แล้วแตะวันสิ้นสุด" }}</span>
-            <UButton type="button" variant="ghost" color="neutral" :disabled="!from" @click="apply('', '')">ล้าง</UButton>
+            <UButton type="button" variant="soft" color="neutral" :disabled="!from" @click="apply('', '')">ล้าง</UButton>
           </div>
         </div>
       </div>

@@ -13,11 +13,11 @@
     </PageHeader>
 
     <!-- Tabs (segmented control) -->
-    <div class="flex w-fit flex-wrap gap-1 rounded-xl border border-default bg-elevated p-1">
+    <div class="flex w-fit flex-wrap gap-1 rounded-xl border border-default bg-panel p-1">
       <UButton
         v-for="item in tabs"
         :key="item.id"
-        :variant="tab === item.id ? 'subtle' : 'ghost'"
+        :variant="tab === item.id ? 'solid' : 'soft'"
         :color="tab === item.id ? 'primary' : 'neutral'"
         size="sm"
         :icon="item.icon"
@@ -29,7 +29,7 @@
     <div class="flex justify-end">
       <UButton
         :to="manageLink"
-        variant="ghost"
+        variant="soft"
         color="neutral"
         size="sm"
         trailing-icon="solar:alt-arrow-right-linear"

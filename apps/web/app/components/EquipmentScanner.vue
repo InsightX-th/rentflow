@@ -47,7 +47,7 @@
           <UFormField label="QR"><UInput v-model="qrCode" maxlength="160" /></UFormField>
           <UFormField label="RFID"><UInput v-model="rfidTag" maxlength="160" /></UFormField>
           <UButton type="submit" :loading="saving">บันทึก</UButton>
-          <UButton type="button" variant="ghost" @click="selected = undefined">ยกเลิก</UButton>
+          <UButton type="button" variant="soft" color="neutral" @click="selected = undefined">ยกเลิก</UButton>
         </form>
       </UCard>
       <UCard v-if="mode === 'rfid' && activity.length">

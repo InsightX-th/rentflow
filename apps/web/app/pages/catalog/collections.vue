@@ -12,7 +12,7 @@
       <ul v-else class="divide-y divide-default">
         <li v-for="row in categories" :key="row.id" class="flex items-center justify-between gap-3 py-2">
           <span>{{ row.name }} <span class="text-sm text-muted">{{ row.slug }}</span></span>
-          <UButton v-if="can('equipment', 'write')" size="sm" variant="ghost" @click="editCategory(row)">แก้ไข</UButton>
+          <UButton v-if="can('equipment', 'write')" size="sm" variant="soft" color="neutral" @click="editCategory(row)">แก้ไข</UButton>
         </li>
       </ul>
     </UCard>
@@ -32,7 +32,7 @@
               พร้อมใช้ {{ availability(row) }} ชุด · {{ formatMoney(row.items.reduce((sum, item) => sum + Number(item.equipment.dailyRate) * item.quantity, 0)) }} ต่อวัน
             </p>
           </div>
-          <UButton v-if="can('equipment', 'write')" size="sm" variant="ghost" @click="editKit(row)">แก้ไข</UButton>
+          <UButton v-if="can('equipment', 'write')" size="sm" variant="soft" color="neutral" @click="editKit(row)">แก้ไข</UButton>
         </li>
       </ul>
       <p v-if="!kits.length && !kitsError" class="text-sm text-muted">ยังไม่มีแพ็กเกจอุปกรณ์</p>
@@ -57,7 +57,7 @@
           <div v-for="(entry, index) in kit.items" :key="entry.key" class="grid grid-cols-[1fr_5rem_auto] items-end gap-2">
             <UFormField label="รุ่นอุปกรณ์" required><USelect v-model="entry.equipmentId" :items="equipmentOptions" class="w-full" /></UFormField>
             <UFormField label="จำนวน" required><NumberInput v-model="entry.quantity" min="1" max="100000" required /></UFormField>
-            <UButton variant="ghost" color="error" :disabled="kit.items.length < 2" @click="kit.items.splice(index, 1)">นำออก</UButton>
+            <UButton variant="soft" color="error" :disabled="kit.items.length < 2" @click="kit.items.splice(index, 1)">นำออก</UButton>
           </div>
           <UButton variant="soft" :disabled="kit.items.length >= 50" @click="kit.items.push(emptyEntry())">เพิ่มอุปกรณ์</UButton>
           <UButton type="submit" :loading="saving">บันทึกแพ็กเกจ</UButton>

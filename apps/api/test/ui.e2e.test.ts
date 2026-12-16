@@ -645,4 +645,52 @@ test("a role only sees what the owner allows", async () => {
   expect(sales.problems).toEqual([]);
 });
 
+test("every button with text stands out from its background, light and dark", async () => {
+  const project = await app.db.project.findUniqueOrThrow({ where: { code: id("PRJ") } });
+  const item = await app.db.equipment.findUniqueOrThrow({ where: { sku: id("SKU") } });
+  const invoice = await app.db.invoice.findUniqueOrThrow({ where: { number: id("INV") } });
+  const pages = ["/dashboard", "/tasks", "/projects", "/projects?view=calendar", `/projects/${project.id}`, "/projects/new", "/planning", "/timeline", "/quotations", "/contracts", "/rentals", "/rentals/kits",
+    "/booking-requests", "/catalog", `/catalog/${item.id}`, "/catalog/collections", "/inventory", "/warehouse", "/scanner", "/scanner?mode=out", "/scanner/labels", "/scanner/loadout", "/rfid", "/subrentals", "/maintenance",
+    "/inspections", "/crew", "/transport", "/time", "/customers", "/suppliers", "/invoices", `/invoices/${invoice.id}`, "/invoices/payments", "/reports", "/documents", "/audit", "/settings", "/settings?tab=users", "/settings?tab=roles", "/book"];
+  const faint: string[] = [];
+  for (const theme of ["light", "dark"]) {
+    await ui.page.evaluate((value) => localStorage.setItem("nuxt-color-mode", value), theme);
+    for (const path of pages) {
+      await ui.go(path);
+      faint.push(...(await ui.page.evaluate(() => {
+        const canvas = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+        if (!canvas) throw new Error("no canvas");
+        /** Paints the layers behind an element, outermost first, and reads the colour that results. */
+        const colour = (el: Element | null) => {
+          const layers: string[] = [];
+          for (let node = el; node; node = node.parentElement) layers.unshift(getComputedStyle(node).backgroundColor);
+          canvas.fillStyle = "white";
+          canvas.fillRect(0, 0, 1, 1);
+          for (const layer of layers) { canvas.fillStyle = layer; canvas.fillRect(0, 0, 1, 1); }
+          return [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+        };
+        const light = (rgb: number[]) => rgb.map((v) => v / 255).map((v) => v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4).reduce((sum, v, i) => sum + v * [0.2126, 0.7152, 0.0722][i], 0);
+        const contrast = (a: number[], b: number[]) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
+        return [...document.querySelectorAll<HTMLElement>("main [data-slot=base]")]
+          .filter((el) => el.matches("button,a") && el.offsetParent && el.innerText.trim() && !el.hasAttribute("disabled") && !/underline|p-0/.test(el.className))
+          .filter((el) => !el.matches("[role=tab],[role=combobox]") && !el.closest("[data-link]"))
+          .flatMap((el) => {
+            const style = getComputedStyle(el);
+            const outlined = style.boxShadow.includes("inset") || parseFloat(style.borderTopWidth) > 0;
+            const [own, behind] = [colour(el), colour(el.parentElement)];
+            canvas.fillStyle = style.color;
+            canvas.fillRect(0, 0, 1, 1);
+            const text = [...canvas.getImageData(0, 0, 1, 1).data].slice(0, 3);
+            const name = el.innerText.trim().replace(/\s+/g, " ").slice(0, 30);
+            return [
+              ...(!outlined && style.backgroundImage === "none" && contrast(own, behind) < 1.12 ? [`no fill: ${name}`] : []),
+              ...(contrast(text, own) < 4.5 ? [`text ${contrast(text, own).toFixed(1)}: ${name}`] : []),
+            ];
+          });
+      })).map((problem) => `${theme} ${path} ${problem}`));
+    }
+  }
+  expect([...new Set(faint)]).toEqual([]);
+}, 240_000);
+
 test("no page threw an error or got a server error along the way", () => expect(ui.problems).toEqual([]));

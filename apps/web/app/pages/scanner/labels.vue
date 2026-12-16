@@ -2,7 +2,7 @@
   <div class="space-y-5">
     <PageHeader title="พิมพ์ฉลาก QR / บาร์โค้ด" subtitle="สติกเกอร์ A4 · 3 × 8 ดวง (70 × 36 มม.) · QR กับบาร์โค้ดเป็นรหัสเดียวกัน">
       <template #actions>
-        <UButton to="/scanner" variant="ghost" color="neutral" icon="solar:arrow-left-linear">สแกนเนอร์</UButton>
+        <UButton to="/scanner" variant="soft" color="neutral" icon="solar:arrow-left-linear">สแกนเนอร์</UButton>
         <UButton icon="solar:printer-linear" :disabled="!printable.length" @click="print">พิมพ์ {{ printable.length }} ดวง</UButton>
       </template>
     </PageHeader>

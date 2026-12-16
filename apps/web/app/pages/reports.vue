@@ -83,7 +83,7 @@
           </h2>
           <UButton
             to="/invoices"
-            variant="ghost"
+            variant="soft"
             color="neutral"
             size="sm"
             trailing-icon="solar:alt-arrow-right-linear"
@@ -172,7 +172,7 @@
           </h2>
           <UButton
             to="/projects"
-            variant="ghost"
+            variant="soft"
             color="neutral"
             size="sm"
             trailing-icon="solar:alt-arrow-right-linear"

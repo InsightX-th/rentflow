@@ -24,7 +24,7 @@
       </template>
     </PageHeader>
 
-    <UButton variant="link" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/catalog')">
+    <UButton variant="soft" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/catalog')">
       {{ t("common.back") }}
     </UButton>
 

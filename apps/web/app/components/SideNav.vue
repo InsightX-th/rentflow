@@ -14,8 +14,8 @@
               :class="[
                 collapsed && 'justify-center',
                 active?.to === entry.to
-                  ? 'border-default bg-elevated font-semibold text-highlighted shadow-xs'
-                  : 'border-transparent text-toned hover:bg-elevated/60 hover:text-highlighted',
+                  ? 'border-default bg-panel font-semibold text-highlighted shadow-xs'
+                  : 'border-transparent text-toned hover:bg-panel hover:text-highlighted',
               ]"
             >
               <UIcon :name="entry.icon" class="size-5 shrink-0" :class="active?.to === entry.to && 'text-primary'" />

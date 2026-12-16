@@ -37,7 +37,7 @@
         </div>
       </main>
 
-      <nav class="grid shrink-0 grid-flow-col auto-cols-fr border-t border-default bg-elevated pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden" aria-label="เมนูลัด">
+      <nav class="grid shrink-0 grid-flow-col auto-cols-fr border-t border-default bg-panel pb-[env(safe-area-inset-bottom)] lg:hidden print:hidden" aria-label="เมนูลัด">
         <NuxtLink
           v-for="entry in shortcuts"
           :key="entry.to"

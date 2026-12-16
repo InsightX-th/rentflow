@@ -225,7 +225,7 @@
                 <template v-else-if="availabilityError">
                   <span class="text-error">{{ t("rentals.availabilityError") }}</span>
                   <UButton
-                    variant="ghost"
+                    variant="soft"
                     color="neutral"
                     size="xs"
                     :label="t('rentals.retryAvailability')"

@@ -54,7 +54,7 @@
           </li>
         </ul>
 
-        <div class="sticky bottom-0 z-10 space-y-2 rounded-2xl border border-default bg-elevated p-3 shadow-lg">
+        <div class="sticky bottom-0 z-10 space-y-2 rounded-2xl border border-default bg-panel p-3 shadow-lg">
           <UAlert v-if="fault" color="error" :title="fault" />
           <p v-if="done && done < target" class="text-sm text-muted">{{ isOut ? `อีก ${target - done} ชิ้นจะยังรอเบิก` : `อีก ${target - done} ชิ้นจะยังค้างคืน` }}</p>
           <div class="flex gap-2">

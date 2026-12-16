@@ -35,7 +35,7 @@
     </PageHeader>
 
     <UButton
-      variant="link"
+      variant="soft"
       color="neutral"
       icon="solar:alt-arrow-left-linear"
       size="sm"

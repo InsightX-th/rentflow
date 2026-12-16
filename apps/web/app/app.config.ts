@@ -4,7 +4,15 @@ const onYellow = [{ color: "warning" as const, variant: "solid" as const, class:
 export default defineAppConfig({
   ui: {
     colors: { primary: "brand", neutral: "slate" },
-    button: { slots: { base: "rounded-xl font-medium cursor-pointer" }, compoundVariants: onYellow },
+    button: {
+      slots: { base: "rounded-xl font-medium cursor-pointer" },
+      compoundVariants: [
+        ...onYellow,
+        // 10% of the brand blue disappears on the dark navy surfaces.
+        { color: "primary" as const, variant: "soft" as const, class: "dark:bg-primary/40 dark:hover:bg-primary/55 dark:text-white" },
+        { variant: "link" as const, class: "underline-offset-4 hover:underline" },
+      ],
+    },
     badge: { compoundVariants: onYellow },
     input: { slots: { base: "rounded-xl" } },
     select: { slots: { base: "rounded-xl" } },

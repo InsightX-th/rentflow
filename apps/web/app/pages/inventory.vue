@@ -19,7 +19,7 @@
 
     <template v-else>
       <!-- Tabs -->
-      <div class="flex gap-1 rounded-xl border border-default bg-elevated p-1">
+      <div class="flex gap-1 rounded-xl border border-default bg-panel p-1">
         <button
           type="button"
           class="flex-1 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors"
@@ -47,7 +47,7 @@
             :placeholder="t('inventory.selectWarehouse')"
             class="w-full sm:w-56"
           />
-          <div v-if="stock" class="ml-auto rounded-xl border border-default bg-elevated px-4 py-2 text-sm">
+          <div v-if="stock" class="ml-auto rounded-xl border border-default bg-panel px-4 py-2 text-sm">
             <span class="text-muted">{{ t("inventory.totalUnits") }}: </span>
             <span class="font-semibold text-default tabular-nums">{{ stock.totalUnits }}</span>
           </div>

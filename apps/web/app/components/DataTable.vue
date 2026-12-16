@@ -4,7 +4,7 @@
       <slot name="toolbar" />
       <span class="ml-auto text-xs text-muted tabular-nums">{{ total ?? rows.length }} รายการ</span>
       <UDropdownMenu :items="columnItems" :content="{ align: 'end' }">
-        <UButton variant="ghost" color="neutral" icon="solar:slider-vertical-linear" class="hidden md:inline-flex">คอลัมน์</UButton>
+        <UButton variant="soft" color="neutral" icon="solar:slider-vertical-linear" class="hidden md:inline-flex">คอลัมน์</UButton>
       </UDropdownMenu>
       <slot name="tools" />
     </div>

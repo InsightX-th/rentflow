@@ -17,7 +17,7 @@
           <template #heading="{ value: heading }">{{ buddhistHeading(heading, locale) }}</template>
         </UCalendar>
         <div class="flex justify-between border-t border-default p-2">
-          <UButton type="button" variant="ghost" color="neutral" @click="pick(undefined)">ล้าง</UButton>
+          <UButton type="button" variant="soft" color="neutral" @click="pick(undefined)">ล้าง</UButton>
           <UButton type="button" variant="soft" @click="pick(today(zone))">วันนี้</UButton>
         </div>
       </template>

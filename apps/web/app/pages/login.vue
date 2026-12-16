@@ -62,6 +62,11 @@
           </UInput>
         </UFormField>
 
+        <!-- Keeps its height while loading, so the button does not jump. -->
+        <div v-if="siteKey" class="min-h-[65px]">
+          <NuxtTurnstile ref="turnstile" v-model="token" :options="{ theme: colorMode.value === 'dark' ? 'dark' : 'light', size: 'flexible', language: locale, action: 'login' }" />
+        </div>
+
         <UButton
           type="submit"
           block
@@ -101,18 +106,35 @@ const loading = ref(false);
 const error = ref("");
 const showPassword = ref(false);
 
+const { locale } = useI18n();
+const colorMode = useColorMode();
+const siteKey = useRuntimeConfig().public.turnstile.siteKey;
+const turnstile = useTemplateRef<{ reset: () => void }>("turnstile");
+const token = ref("");
+
 const onSubmit = async () => {
   error.value = "";
+  if (siteKey && !token.value) {
+    error.value = "กรุณารอให้ระบบยืนยันว่าคุณไม่ใช่บอท แล้วกดอีกครั้ง";
+    return;
+  }
   loading.value = true;
   try {
-    await login(state.email, state.password);
+    await login(state.email, state.password, token.value || undefined);
     const redirect = route.query.redirect;
     const target =
       typeof redirect === "string" && /^\/(?![/\\])/.test(redirect) ? redirect : "/dashboard";
     await router.replace(target);
   } catch (err) {
     const statusCode = (err as { statusCode?: number }).statusCode;
-    if (statusCode === 401) {
+    // Cloudflare accepts each answer once, so a retry needs a new one.
+    turnstile.value?.reset();
+    token.value = "";
+    if (statusCode === 403) {
+      error.value = "ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่";
+    } else if (statusCode === 429) {
+      error.value = "ลองเข้าสู่ระบบบ่อยเกินไป กรุณารอสักครู่";
+    } else if (statusCode === 401) {
       error.value = t("auth.invalidCredentials");
     } else {
       error.value = t("auth.networkError");

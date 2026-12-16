@@ -10,7 +10,7 @@
           role="tab"
           :aria-selected="role === entry.role"
           class="min-h-11 shrink-0 rounded-xl border px-4 text-sm font-medium"
-          :class="role === entry.role ? 'border-primary bg-primary text-white' : 'border-default bg-elevated text-toned hover:border-accented'"
+          :class="role === entry.role ? 'border-primary bg-primary text-white' : 'border-default bg-panel text-toned hover:border-accented'"
           @click="choose(entry.role)"
         >{{ t(`roles.${entry.role}`) }}</button>
       </div>
@@ -31,15 +31,15 @@
                 role="radio"
                 :aria-checked="draft[item.resource] === level.value"
                 class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm"
-                :class="draft[item.resource] === level.value ? ['bg-elevated font-semibold shadow-sm', level.tone] : 'text-muted hover:text-highlighted'"
+                :class="draft[item.resource] === level.value ? ['bg-panel font-semibold shadow-sm', level.tone] : 'text-muted hover:text-highlighted'"
                 @click="draft[item.resource] = level.value"
               ><UIcon :name="level.icon" class="size-4 shrink-0" />{{ level.label }}</button>
             </div>
           </li>
         </ul>
-        <div class="sticky bottom-0 flex items-center justify-end gap-2 rounded-b-2xl border-t border-default bg-elevated p-4 sm:px-6">
+        <div class="sticky bottom-0 flex items-center justify-end gap-2 rounded-b-2xl border-t border-default bg-panel p-4 sm:px-6">
           <span v-if="changes.length" class="mr-auto text-sm text-muted">แก้ {{ changes.length }} ส่วน</span>
-          <UButton variant="ghost" color="neutral" :disabled="!changes.length" @click="reset">ยกเลิก</UButton>
+          <UButton variant="soft" color="neutral" :disabled="!changes.length" @click="reset">ยกเลิก</UButton>
           <UButton :loading="saving" :disabled="!changes.length" @click="save">บันทึกสิทธิ์</UButton>
         </div>
       </div>

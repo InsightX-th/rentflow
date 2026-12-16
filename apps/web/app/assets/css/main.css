@@ -37,16 +37,19 @@
   --ink-warning: #7a6200;
 
   --shell: #eaeefa;
+  /* Cards sit on --panel. --ui-bg-elevated is what Nuxt UI fills soft buttons, skeletons and
+     highlighted options with, so it must differ from both the page and the cards. */
+  --panel: #ffffff;
   --ui-bg: #ffffff;
   --ui-bg-muted: #f5f7fd;
-  --ui-bg-elevated: #ffffff;
+  --ui-bg-elevated: #e3eafc;
   --ui-bg-accented: #e4eafb;
   --ui-bg-inverted: #0b1437;
 
   --ui-text: #18213f;
   --ui-text-toned: #37415f;
   --ui-text-muted: #5f6a8a;
-  --ui-text-dimmed: #8b95b3;
+  --ui-text-dimmed: #66709a;
   --ui-text-highlighted: #0b1437;
   --ui-text-inverted: #ffffff;
 
@@ -73,9 +76,10 @@
   --ink-warning: #fffb00;
 
   --shell: #060a1c;
+  --panel: #0f1735;
   --ui-bg: #0a1029;
   --ui-bg-muted: #111939;
-  --ui-bg-elevated: #0f1735;
+  --ui-bg-elevated: #202c5c;
   --ui-bg-accented: #1c2750;
   --ui-bg-inverted: #35448b;
 
@@ -95,12 +99,13 @@
 }
 
 @utility bg-primary-soft { background-color: color-mix(in oklab, var(--ui-primary) 14%, transparent); }
+@utility bg-panel { background-color: var(--panel); }
 @utility bg-shell { background-color: var(--shell); }
 
 @utility panel {
   border: 1px solid var(--ui-border);
   border-radius: 1rem;
-  background-color: var(--ui-bg-elevated);
+  background-color: var(--panel);
   box-shadow: 0 1px 2px rgb(11 20 55 / 0.04);
 }
 

@@ -29,7 +29,7 @@
       </template>
     </PageHeader>
 
-    <UButton variant="link" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/projects')">
+    <UButton variant="soft" color="neutral" icon="solar:alt-arrow-left-linear" size="sm" @click="router.push('/projects')">
       {{ t("common.back") }}
     </UButton>
 

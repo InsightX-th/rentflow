@@ -3,7 +3,7 @@ import { hasBadWords } from "@rentflow/shared";
 import type { Request } from "express";
 
 /** Secrets, codes and addresses are not prose, so a match there would be a coincidence. */
-const skipped = new Set(["password", "logo", "email", "website", "fileUrl", "imageUrl", "sku", "serialNumber", "qrCode", "rfidTag", "reference"]);
+const skipped = new Set(["password", "turnstileToken", "logo", "email", "website", "fileUrl", "imageUrl", "sku", "serialNumber", "qrCode", "rfidTag", "reference"]);
 
 const findBadText = (value: unknown, depth = 0): boolean => {
   if (typeof value === "string") return hasBadWords(value);

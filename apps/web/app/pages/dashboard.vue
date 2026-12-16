@@ -28,7 +28,7 @@
           </ul>
         </div>
 
-        <div class="flex flex-col rounded-xl border border-default bg-elevated p-4 text-default">
+        <div class="flex flex-col rounded-xl border border-default bg-panel p-4 text-default">
           <div class="flex items-center justify-between gap-2 text-sm text-muted">งานถัดไป <StatusBadge v-if="next" :status="next.status" kind="project" /></div>
           <template v-if="next">
             <NuxtLink :to="`/projects/${next.id}`" class="mt-1 text-lg font-bold leading-snug text-highlighted hover:underline">{{ next.name }}</NuxtLink>

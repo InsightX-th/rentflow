@@ -1,10 +1,25 @@
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { defineNuxtConfig } from "nuxt/config";
+
+// Both Turnstile keys live in apps/.env. Only the public one is read here: the rest of
+// that file (database, API port) must not reach the web app.
+const envFile = fileURLToPath(new URL("../.env", import.meta.url));
+const siteKey = process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY
+  || (existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")).NUXT_PUBLIC_TURNSTILE_SITE_KEY : "") || "";
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
   devtools: { enabled: true },
 
-  modules: ["@nuxt/ui", "@nuxt/icon", "@nuxt/fonts"],
+  modules: ["@nuxt/ui", "@nuxt/icon", "@nuxt/fonts", "@nuxtjs/turnstile"],
+
+  // The API checks the answer (apps/api/src/auth/turnstile.ts); this side only needs the public key.
+  // Set NUXT_PUBLIC_TURNSTILE_SITE_KEY in production. In development, Cloudflare's published
+  // test key shows a widget that always passes.
+  turnstile: { siteKey },
+  $development: { turnstile: { siteKey: siteKey || "1x00000000000000000000AA" } },
 
   css: ["~/assets/css/main.css"],
 

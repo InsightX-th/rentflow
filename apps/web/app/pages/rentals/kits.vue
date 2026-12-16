@@ -7,7 +7,7 @@
     <template v-else-if="booked.length">
       <UAlert color="success" :title="`จองอุปกรณ์ในแพ็กเกจแล้ว ${booked.length} รายการ`" />
       <UButton :to="`/rentals/${booked[0]}`" variant="soft">เปิดรายการแรก</UButton>
-      <UButton variant="ghost" @click="booked = []">จองรายการใหม่</UButton>
+      <UButton variant="soft" color="neutral" @click="booked = []">จองรายการใหม่</UButton>
     </template>
     <UCard v-else>
       <form class="space-y-4" @submit.prevent="book">

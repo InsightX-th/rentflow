@@ -59,10 +59,10 @@ export const useAuth = () => {
     return user.value;
   };
 
-  const login = async (email: string, password: string): Promise<AuthUser> => {
+  const login = async (email: string, password: string, turnstileToken?: string): Promise<AuthUser> => {
     const data = await $fetch<{ user: AuthUser }>("/api/auth/login", {
       method: "POST",
-      body: { email, password },
+      body: { email, password, turnstileToken },
     });
     user.value = data.user;
     initialized.value = true;

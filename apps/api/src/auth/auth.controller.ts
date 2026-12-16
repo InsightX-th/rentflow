@@ -1,8 +1,9 @@
-import { Body, Controller, Get, HttpCode, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, HttpCode, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
 import { AuthService, SESSION_COOKIE, SESSION_DURATION_MS } from "./auth.service";
 import { Public } from "./public.decorator";
+import { passedTurnstile } from "./turnstile";
 import { LoginDto } from "./dto/login.dto";
 import type { SessionRequest } from "./session.guard";
 
@@ -19,6 +20,7 @@ export class AuthController {
   @Post("login")
   @HttpCode(200)
   async login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) {
+    if (!await passedTurnstile(dto.turnstileToken)) throw new ForbiddenException("ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่");
     const result = await this.auth.login(dto.email, dto.password);
     if (!result) throw new UnauthorizedException("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
     response.cookie(SESSION_COOKIE, result.token, { ...cookieOptions(), maxAge: SESSION_DURATION_MS });

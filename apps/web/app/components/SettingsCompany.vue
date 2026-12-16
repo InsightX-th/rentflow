@@ -15,7 +15,7 @@
           <div>
             <div class="flex flex-wrap gap-2">
               <UButton type="button" variant="outline" color="neutral" icon="solar:upload-linear" @click="choose(form, 350)">เลือกโลโก้</UButton>
-              <UButton v-if="form.logo" type="button" variant="ghost" color="error" @click="form.logo = null">ลบโลโก้</UButton>
+              <UButton v-if="form.logo" type="button" variant="soft" color="error" @click="form.logo = null">ลบโลโก้</UButton>
             </div>
             <p class="mt-1 text-xs text-muted">PNG, JPEG, WebP, AVIF หรือ SVG ไม่เกิน 350 KB</p>
             <input ref="picker" type="file" :accept="imageTypes.join()" class="hidden" @change="pickLogo">
@@ -45,7 +45,7 @@
         <UAlert v-if="fault" color="error" :title="fault" class="sm:col-span-2" />
       </div>
       <div class="flex justify-end gap-2 border-t border-default p-4 sm:px-6">
-        <UButton type="button" variant="ghost" color="neutral" @click="reset">ยกเลิกการแก้ไข</UButton>
+        <UButton type="button" variant="soft" color="neutral" @click="reset">ยกเลิกการแก้ไข</UButton>
         <UButton type="submit" :loading="saving">บันทึก</UButton>
       </div>
     </UForm>
