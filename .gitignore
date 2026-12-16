@@ -1,10 +1,45 @@
+# Dependencies
 node_modules
+.pnpm-store
+
+# Build และ cache
 dist
 .nuxt
 .output
-.data
+.nitro
+.cache
 coverage
-*.log
-.DS_Store
+*.tsbuildinfo
+.eslintcache
+
+# ค่าลับ เก็บใน repo เฉพาะไฟล์ตัวอย่าง
 .env
-.env.local
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Cloudflare
+.wrangler
+.dev.vars*
+
+# ฐานข้อมูลในเครื่องและไฟล์สำรอง เก็บเฉพาะ migration
+.data
+*.sql
+*.dump
+!apps/api/prisma/migrations/**/*.sql
+
+# Log
+*.log
+
+# ระบบปฏิบัติการและ editor
+.DS_Store
+Thumbs.db
+.idea
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# ค่าส่วนตัวของ Claude Code แต่ละเครื่อง
+.claude/settings.local.json
+CLAUDE.local.md
