@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "description": "RentFlow — AV Rental ERP (monorepo)",
-  "packageManager": "pnpm@10.33.2",
+  "packageManager": "pnpm@12.29.0+sha512.deae9ae2928a517c74b622f46829a861265c024d8a26f0900d551a894f026951b8c3a8bfa09cccda152d354adae29fdea33667f67ad6b19c079450a5239a2871",
   "engines": {
     "node": ">=22.12"
   },
@@ -34,17 +34,5 @@
     "typescript": "^5.7.2",
     "typescript-eslint": "^8.76.0",
     "vue-eslint-parser": "^10.5.1"
-  },
-  "pnpm": {
-    "onlyBuiltDependencies": [
-      "@prisma/client",
-      "@prisma/engines",
-      "esbuild",
-      "prisma",
-      "sharp",
-      "vue-demi",
-      "@parcel/watcher",
-      "unrs-resolver"
-    ]
   }
 }
