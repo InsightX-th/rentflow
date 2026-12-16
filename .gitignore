@@ -19,10 +19,6 @@ coverage
 *.pem
 *.key
 
-# Cloudflare
-.wrangler
-.dev.vars*
-
 # ฐานข้อมูลในเครื่องและไฟล์สำรอง เก็บเฉพาะ migration
 .data
 *.sql

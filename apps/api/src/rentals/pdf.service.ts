@@ -1,18 +1,19 @@
 import { Injectable, type OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
 import * as fs from "node:fs";
 import * as path from "node:path";
-import puppeteer, { type Browser } from "puppeteer-core";
+import type { Browser } from "playwright-core";
 import { type ReportDocument, reportHtml } from "../documents/report.html";
 import { rentalQuotationHtml, type RentalQuotationDocument } from "../documents/rental-quotation.html";
 
-/** Chrome/Chromium executables to try, in order. Override with CHROME_PATH. */
-const CHROME_CANDIDATES = [
-  process.env.CHROME_PATH,
-  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
-  "/usr/bin/google-chrome",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-].filter((value): value is string => Boolean(value));
+/**
+ * The renderer is the chromium-headless-shell that `pnpm run pdf:browser` downloads into
+ * node_modules, so no system Chrome is needed. The variable must be set before
+ * playwright-core is first loaded, because it reads it once at import.
+ */
+const loadPlaywright = () => {
+  process.env.PLAYWRIGHT_BROWSERS_PATH ??= "0";
+  return import("playwright-core");
+};
 
 /** Bundled Thai font, resolved from both src (dev) and dist (build) layouts. */
 const FONT_PATH = [path.join(__dirname, "../../.."), path.join(__dirname, "../..")]
@@ -31,7 +32,7 @@ const fontCss = (): string => {
 /** True when the error means the headless Chrome process died (crash/kill). */
 const isBrowserDeadError = (error: unknown): boolean => {
   const message = error instanceof Error ? error.message : String(error);
-  return /connection closed|browser has disconnected|target closed|session closed|not running/i.test(
+  return /has been closed|browser has disconnected|target closed|connection closed/i.test(
     message,
   );
 };
@@ -50,19 +51,23 @@ export class PdfService implements OnModuleDestroy {
   private activeRenders = 0;
 
   private async launch(): Promise<Browser> {
-    const executablePath = CHROME_CANDIDATES.find((candidate) => fs.existsSync(candidate));
-    if (!executablePath) {
-      throw new ServiceUnavailableException("ไม่พบ Chrome/Chromium บนเครื่องสำหรับสร้าง PDF");
-    }
-    return puppeteer.launch({
-      executablePath,
-      headless: true,
-      handleSIGINT: false,
-      handleSIGTERM: false,
-      handleSIGHUP: false,
-      dumpio: process.env.PDF_DEBUG === "true",
-      args: ["--disable-dev-shm-usage", "--font-render-hinting=none"],
+    const { chromium } = await loadPlaywright();
+    const browser = await chromium
+      .launch({
+        handleSIGINT: false,
+        handleSIGTERM: false,
+        handleSIGHUP: false,
+        args: ["--disable-dev-shm-usage", "--font-render-hinting=none"],
+      })
+      .catch((error: unknown) => {
+        console.error("Failed to start chromium-headless-shell for PDF", error);
+        throw new ServiceUnavailableException("เปิดตัวสร้าง PDF ไม่สำเร็จ กรุณารัน pnpm --filter @rentflow/api pdf:browser");
+      });
+    // A crashed renderer must not be reused by the next request.
+    browser.on("disconnected", () => {
+      this.browserPromise = null;
     });
+    return browser;
   }
 
   private async browser(): Promise<Browser> {
@@ -97,11 +102,7 @@ export class PdfService implements OnModuleDestroy {
     const browser = await this.browser();
     const page = await browser.newPage();
     try {
-      await page.setRequestInterception(true);
-      page.on("request", (request) => {
-        const operation = mayLoad(request.url()) ? request.continue() : request.abort();
-        void operation.catch(() => undefined);
-      });
+      await page.route("**/*", (route) => (mayLoad(route.request().url()) ? route.continue() : route.abort()));
       await page.setContent(html, { waitUntil: "load", timeout: 30_000 });
       // Row heights depend on the loaded fonts, so measure only after they are ready.
       await page.evaluate(`document.fonts.load("400 11px 'Google Sans'", "ก").catch(() => undefined)
@@ -122,17 +123,7 @@ export class PdfService implements OnModuleDestroy {
     this.browserPromise = null;
     if (!pending) return;
     const browser = await pending.catch(() => null);
-    if (!browser) return;
-    const child = browser.process();
-    const timeout = setTimeout(() => {
-      if (child?.exitCode === null) child.kill();
-    }, 2_000);
-    try {
-      await browser.close();
-    } catch {
-      if (child?.exitCode === null) child.kill();
-    } finally {
-      clearTimeout(timeout);
-    }
+    // Playwright kills the process itself when close() cannot reach it.
+    await browser?.close().catch(() => undefined);
   }
 }

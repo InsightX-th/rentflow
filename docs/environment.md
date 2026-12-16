@@ -18,14 +18,14 @@ RENTFLOW_OWNER_PASSWORD=
 
 NestJS โหลด `.env` และ `../.env` เมื่อรันจาก `apps/api` ส่วน Nuxt อ่านจาก `apps/.env` โดยตรงเฉพาะ public site key ของ Turnstile หากเปลี่ยน API URL ให้ตั้ง `NUXT_API_BASE` ใน environment ของ Web หรือใน `apps/web/.env` ตอนพัฒนา แล้วเริ่ม Web ใหม่
 
-## Web และ Cloudflare Pages
+## Web (Nuxt)
 
 | ชื่อ | ค่าและการใช้งาน |
 | --- | --- |
-| `NUXT_API_BASE` | URL ของ NestJS รวม `/api` ค่าเริ่มต้น `http://127.0.0.1:4300/api` บน Pages ต้องใช้ HTTPS ที่ Worker เข้าถึงได้ |
+| `NUXT_API_BASE` | URL ของ NestJS รวม `/api` ค่าเริ่มต้น `http://127.0.0.1:4300/api` บนเครื่องจริงใช้ค่านี้เพราะ API อยู่เครื่องเดียวกัน |
 | `NUXT_PUBLIC_TURNSTILE_SITE_KEY` | คีย์สาธารณะของ widget อ่านขณะ build ต้องตรงกับเว็บไซต์และ secret ฝั่ง API เมื่อเปลี่ยนให้ build ใหม่ |
 
-ตั้งค่าของ Preview และ Production แยกกัน ดู [ค่าของระบบ build](deployment.md) ห้ามใส่ URL ฐานข้อมูล รหัสผ่านเจ้าของ หรือกุญแจถอดรหัสใน Pages
+ระบบจริงใช้ `.env` ที่ root ไฟล์เดียวผ่าน `EnvironmentFile` ของ systemd ดู [การเผยแพร่](deployment.md) ค่าที่ขึ้นต้น `NUXT_PUBLIC_` ถูกส่งถึงเบราว์เซอร์ ห้ามใส่ค่าลับในชื่อนี้
 
 ## NestJS และ PostgreSQL
 
@@ -39,8 +39,7 @@ NestJS โหลด `.env` และ `../.env` เมื่อรันจาก
 | `TURNSTILE_SECRET_KEY` | คีย์ลับคู่กับ site key ตรวจคำตอบที่ API ในเครื่องพัฒนาที่ไม่มี secret ระบบข้ามขั้นตอนนี้ |
 | `RENTFLOW_ENCRYPTION_KEY` | ค่าสุ่ม 32 ไบต์แบบ hex 64 ตัว จำเป็นเมื่อบันทึกหรืออ่านคีย์ AI ค่า header ลับ หรือคีย์อีเมล |
 | `RENTFLOW_PREVIOUS_ENCRYPTION_KEY` | เฉพาะงานหมุนกุญแจตาม [คู่มือย้ายข้อมูล](deployment.md#กุญแจเข้ารหัสและการอัปเกรด) |
-| `CHROME_PATH` | ตำแหน่ง executable ของ Chrome หรือ Chromium ถ้าระบบหาเองไม่พบ |
-| `PDF_DEBUG` | ใช้ `true` เพื่อดูข้อความจากเบราว์เซอร์ระหว่างวิเคราะห์ปัญหา PDF แล้วปิดเมื่อเสร็จ |
+| `CHROME_PATH` | ใช้เฉพาะชุด e2e: ตำแหน่ง Chrome หรือ Chromium ถ้าหาเองไม่พบ ระบบสร้าง PDF ไม่ใช้ค่านี้ |
 | `MAIL_CHECK_MS` / `MAIL_DIGEST_HOUR` | รอบตรวจอีเมลทุก 300000 มิลลิวินาที และชั่วโมงเริ่มส่งสรุปตามเวลาไทย ค่าเริ่มต้น 8 |
 
 เจ้าของตั้งค่าโมเดลและผู้ส่ง Resend ในหน้าตั้งค่า ให้ทดสอบปลายทางและผู้รับด้วยข้อมูลจำลองก่อนใช้งาน

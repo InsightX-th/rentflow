@@ -10,7 +10,7 @@
 | หน้าจอ `apps/web` | [Web](../docs/web.md) | `web-erp` |
 | API และฐานข้อมูล `apps/api` | [API](../docs/api.md), [Security](../docs/security.md) | `api-backend` |
 | ราคา สถานะ บทบาท รายงาน `packages/shared` | [Architecture](../docs/architecture.md) | `shared-contract` |
-| Build, Cloudflare Pages, กุญแจ | [Deployment](../docs/deployment.md) | `deploy-ops` |
+| Build, Cloudflare Tunnel, systemd, กุญแจ | [Deployment](../docs/deployment.md) | `deploy-ops` |
 | ตรวจก่อน commit | [Testing](../docs/testing.md) | `code-reviewer` |
 
 ## คำสั่ง

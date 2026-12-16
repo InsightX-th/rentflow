@@ -22,7 +22,7 @@
 
 ```text
 เบราว์เซอร์ → Nuxt SSR → NestJS /api → PostgreSQL
-                            ├─ Chrome / Chromium สำหรับ PDF
+                            ├─ chromium-headless-shell (Playwright) สำหรับ PDF
                             ├─ Turnstile สำหรับการเข้าสู่ระบบ
                             └─ Resend และผู้ให้บริการ AI เมื่อตั้งค่าไว้
 ```
@@ -31,7 +31,7 @@
 
 ## เริ่มต้นบนเครื่องใหม่
 
-ใช้ Node.js ตั้งแต่ 22.12 ขึ้นไป, pnpm 10.33.2 และ PostgreSQL ที่กำลังทำงานอยู่ ติดตั้ง Chrome หรือ Chromium สำหรับสร้าง PDF และทดสอบผ่านเบราว์เซอร์ ใช้คำสั่งต่อไปนี้จาก root ของ repository
+ใช้ Node.js ตั้งแต่ 22.12 ขึ้นไป, pnpm 12.29.0 (สิทธิ์รัน build script ของ dependency อยู่ใน `allowBuilds` ของ `pnpm-workspace.yaml`) และ PostgreSQL ที่กำลังทำงานอยู่ ตัวสร้าง PDF ดาวน์โหลดมากับ `pnpm install` ส่วนชุดทดสอบผ่านเบราว์เซอร์ (e2e) ยังต้องมี Chrome หรือ Chromium บนเครื่อง ใช้คำสั่งต่อไปนี้จาก root ของ repository
 
 ### 1. ติดตั้งและตั้งค่า
 
@@ -80,11 +80,9 @@ pnpm dev
 
 > **ก่อนรันชุดเต็ม** ระบบจะลบและสร้างฐาน `rentflow_workflow_test` ใหม่ ต้องใช้ PostgreSQL สำหรับทดสอบที่แยกไว้ ดู [วิธีตั้งค่าชุดทดสอบ](docs/testing.md)
 
-## GitHub และ Cloudflare Pages
+## ขึ้นระบบจริง
 
-ใช้ GitHub เป็นแหล่งซอร์สของ Pages แล้ว build เฉพาะ Shared และ Web จาก root ของ monorepo ผลลัพธ์อยู่ที่ `apps/web/dist` พร้อม Worker สำหรับ SSR และ proxy
-
-เตรียม NestJS, PostgreSQL และ Chrome แยกจาก Pages แล้วตั้ง `NUXT_API_BASE` ให้ชี้ไปยัง API ผ่าน HTTPS โดยลงท้ายด้วย `/api` ดู [คู่มือเผยแพร่และตรวจหลังขึ้นระบบ](docs/deployment.md) ก่อนเชื่อม GitHub
+Web, API และ PostgreSQL รันบนเซิร์ฟเวอร์เดียวกันด้วย systemd และเปิดเฉพาะ Nuxt ออกภายนอกผ่าน Cloudflare Tunnel ส่วน API ฟังบน `127.0.0.1` ดู [คู่มือเผยแพร่และตรวจหลังขึ้นระบบ](docs/deployment.md)
 
 ## เอกสารเพิ่มเติม
 

@@ -10,6 +10,8 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint .",
     "prisma:generate": "prisma generate",
+    "postinstall": "pnpm run pdf:browser",
+    "pdf:browser": "[ -n \"$CI\" ] || PLAYWRIGHT_BROWSERS_PATH=0 playwright-core install chromium-headless-shell",
     "credentials:protect": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/protect-credentials.ts",
     "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
     "prisma:seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
@@ -35,7 +37,7 @@
     "passport": "^0.7.0",
     "passport-jwt": "^4.0.1",
     "pdf-lib": "^1.17.1",
-    "puppeteer-core": "^26.1.0",
+    "playwright-core": "1.65.0",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1"
   },
@@ -47,6 +49,7 @@
     "@types/node": "^22.10.2",
     "@types/passport-jwt": "^4.0.1",
     "prisma": "^6.1.0",
+    "puppeteer-core": "^26.1.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.2",
     "vitest": "^5.1.2"

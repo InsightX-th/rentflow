@@ -47,7 +47,9 @@ export const startHarness = async ({ web = false, env: extra = {} }: { web?: boo
   const db = new PrismaClient({ datasourceUrl: databaseUrl });
   // Empty on purpose: the real keys in apps/.env would demand a solved challenge from every test.
   const turnstile = { TURNSTILE_SECRET_KEY: "", NUXT_PUBLIC_TURNSTILE_SITE_KEY: "" };
-  const env = { ...turnstile, PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin,
+  // The API also loads ../.env, which on a server says NODE_ENV=production and API_HOST; those
+  // would refuse logins without Turnstile and bind elsewhere, so the test run sets its own.
+  const env = { ...turnstile, NODE_ENV: "test", API_HOST: "127.0.0.1", PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin,
     RENTFLOW_ENCRYPTION_KEY: randomBytes(32).toString("hex"), ...extra };
   const processes: ChildProcess[] = [spawn(process.execPath, [resolve("dist/src/main.js")], {
     env: { ...env, PORT: String(ports.api) }, stdio: ["ignore", "ignore", "inherit"],

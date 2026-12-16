@@ -1,81 +1,113 @@
-# เผยแพร่ RentFlow จาก GitHub ไป Cloudflare Pages
+# เผยแพร่ RentFlow ผ่าน Cloudflare Tunnel
 
 [กลับไป README](../README.md) · [ตัวแปรแวดล้อม](environment.md) · [ดูแลระบบ](operations.md)
 
-## แบ่งบริการก่อนเริ่ม
+## โครงสร้างบนเครื่อง
 
-| ตำแหน่ง | สิ่งที่รัน | สิ่งที่ต้องเข้าถึง |
+ทุกส่วนรันบนเซิร์ฟเวอร์เดียวกัน มีแค่ Nuxt ที่เปิดออกภายนอกผ่าน Cloudflare Tunnel ส่วน NestJS และ PostgreSQL ฟังบน `127.0.0.1` เท่านั้น
+
+```text
+ผู้ใช้ → Cloudflare (HTTPS) → cloudflared → Nuxt 127.0.0.1:3040 → NestJS 127.0.0.1:4300/api → PostgreSQL 127.0.0.1:35432
+```
+
+| ส่วน | สิ่งที่รัน | หมายเหตุ |
 | --- | --- | --- |
-| Cloudflare Pages | Nuxt SSR, ไฟล์เว็บ และ Worker สำหรับ `/api/auth/*` กับ `/api/proxy/*` | URL ของ NestJS ผ่าน HTTPS |
-| เซิร์ฟเวอร์ Node.js หรือ container | NestJS, Prisma Client, Chrome/Chromium และงานแจ้งเตือนตามรอบ | PostgreSQL, Turnstile และบริการที่เปิดใช้ |
-| PostgreSQL | ข้อมูลธุรกิจ ผู้ใช้ เซสชัน และสิทธิ์ | จำกัดการเชื่อมต่อให้บริการและงานดูแลที่จำเป็น |
+| `cloudflared` | connector ของ tunnel | กำหนด route ใน Zero Trust dashboard เช่น `rentflow.insightx.dev` → `http://localhost:3040` |
+| `rentflow-web` (systemd) | Nuxt SSR จาก `apps/web/.output` | เว็บ ตัวกลาง `/api/auth/*` และ `/api/proxy/*` |
+| `rentflow-api` (systemd) | NestJS จาก `apps/api/dist` | สิทธิ์ ธุรกรรม PDF ด้วย chromium-headless-shell และงานแจ้งเตือนตามรอบ |
+| PostgreSQL | container แยกของ RentFlow | ข้อมูลธุรกิจ ผู้ใช้ เซสชัน และสิทธิ์ |
 
-คู่มือนี้ใช้ [Pages Git integration](https://developers.cloudflare.com/pages/get-started/git-integration/) ตามเป้าหมายของโปรเจกต์ เอกสาร [Nuxt บน Cloudflare](https://developers.cloudflare.com/pages/framework-guides/deploy-a-nuxt-site/) แนะนำ Workers สำหรับโปรเจกต์ใหม่ ถ้าเลือก Pages ให้ใช้ค่าด้านล่างสำหรับโครงสร้าง monorepo นี้
+API ไม่ต้องมี hostname สาธารณะ เพราะเบราว์เซอร์เรียกผ่าน Nuxt เสมอ
 
-## 1. เตรียม GitHub
+## 1. ตั้งค่า environment
 
-- ตรวจ `git status --short` และ `git diff --cached` ก่อน push ให้รวมซอร์สของทั้งสาม workspace, lockfile, Prisma schema และ migration ที่เกี่ยวข้อง ตรวจไฟล์ที่ยังไม่ถูกติดตามด้วย
-- ตรวจว่าไม่มีไฟล์ environment จริง คีย์ผู้ให้บริการ ข้อมูลลูกค้า ฐานใน `.data` หรือผล build ติดไปกับ commit ตรวจ [ไฟล์ตัวอย่าง](../apps/.env.example) ให้เหลือเฉพาะค่าตัวอย่าง
-- รัน [ชุดทดสอบ](testing.md) ในสภาพแวดล้อมแยก แล้ว push สาขาที่ต้องการใช้จริงไปยัง GitHub ก่อนเลือกสาขาใน Pages
-- ใน Cloudflare เลือกสร้างโปรเจกต์ Pages จาก Git เชื่อมเฉพาะ repository ที่ต้องใช้ และกำหนด production branch เช่น `main` ดู [การเชื่อม GitHub](https://developers.cloudflare.com/pages/configuration/git-integration/github-integration/)
+ใช้ไฟล์ `.env` ที่ root เพียงไฟล์เดียว สร้างจาก [`.env.example`](../.env.example) ให้ `apps/.env` เป็น symlink ไป `../.env` เพื่อให้ NestJS และ Nuxt ตอน build อ่านค่าชุดเดียวกัน สิทธิ์ไฟล์ 600 ตาม [Environment](environment.md) อย่างน้อยต้องมี
 
-## 2. เตรียม API ก่อนเปิดเว็บ
+- `DATABASE_URL`, `RENTFLOW_ENCRYPTION_KEY`, `TURNSTILE_SECRET_KEY`, `NUXT_PUBLIC_TURNSTILE_SITE_KEY`
+- `NODE_ENV=production`, `API_HOST=127.0.0.1`, `PORT=4300`
+- `WEB_ORIGIN` เป็น URL สาธารณะ เช่น `https://rentflow.insightx.dev`
+- `NUXT_API_BASE=http://127.0.0.1:4300/api`
 
-กำหนดค่าฝั่ง API ตาม [Environment](environment.md) ให้ `WEB_ORIGIN` ตรงกับ URL เว็บจริง กำหนด `NODE_ENV=production` ให้ process ที่รัน API และเตรียม HTTPS ที่ส่งต่อ path `/api` ไปยัง NestJS
+เพิ่ม hostname สาธารณะใน Turnstile widget ของ site key ที่ใช้ ไม่เช่นนั้นการเข้าสู่ระบบจะได้ 403
+
+## 2. Build และเตรียมฐาน
+
+`.env` ตั้ง `NODE_ENV=production` ไว้ ต้อง override ตอน install เพื่อให้ได้ devDependencies ที่ใช้ build
 
 ```bash
-pnpm install --frozen-lockfile
+NODE_ENV=development pnpm install --frozen-lockfile
 pnpm db:generate
 pnpm build:api
+pnpm build:web
 ```
 
-สำหรับฐานใหม่ ตรวจ `DATABASE_URL` แล้วรัน `pnpm --filter @rentflow/api prisma:deploy` และ `pnpm db:seed` หนึ่งครั้ง สำหรับฐานเดิมให้สำรองข้อมูลและทำตาม [ขั้นตอนอัปเกรดและหมุนกุญแจ](#กุญแจเข้ารหัสและการอัปเกรด) ก่อนเริ่ม API รุ่นใหม่
+`pnpm install` ดาวน์โหลด chromium-headless-shell สำหรับ PDF ลง `node_modules` ให้เอง ถ้า install ด้วย `CI` ให้รัน `pnpm --filter @rentflow/api pdf:browser` เพิ่ม ไม่ต้องติดตั้ง Chrome บนเครื่อง เก็บ `apps/api/assets/fonts/NotoSansThai.ttf` ไว้ตามโครงสร้างเดิม
 
-```bash
-pnpm --filter @rentflow/api start
+สำหรับฐานใหม่รัน `pnpm --filter @rentflow/api prisma:deploy` และ `pnpm db:seed` หนึ่งครั้ง สำหรับฐานเดิมให้สำรองข้อมูลและทำตาม [ขั้นตอนอัปเกรดและหมุนกุญแจ](#กุญแจเข้ารหัสและการอัปเกรด) ก่อนเริ่ม API รุ่นใหม่ ห้ามใช้ `nuxt generate` เพราะระบบต้องมี server สำหรับเซสชันและ proxy
+
+## 3. systemd
+
+รันด้วย user เฉพาะของระบบ (เช่น `rentflow`) ที่เป็นเจ้าของ repository
+
+```ini
+# /etc/systemd/system/rentflow-api.service
+[Service]
+User=rentflow
+WorkingDirectory=/var/www/rentflow/apps/api
+EnvironmentFile=/var/www/rentflow/.env
+ExecStart=/usr/bin/node dist/src/main.js
+Restart=on-failure
+
+# /etc/systemd/system/rentflow-web.service
+[Service]
+User=rentflow
+WorkingDirectory=/var/www/rentflow/apps/web
+EnvironmentFile=/var/www/rentflow/.env
+Environment=NITRO_HOST=127.0.0.1
+Environment=NITRO_PORT=3040
+ExecStart=/usr/bin/node .output/server/index.mjs
+Restart=on-failure
 ```
 
-ให้ตัวจัดการ process ดูแลการเริ่มใหม่เมื่อเครื่องรีสตาร์ต เก็บ `apps/api/assets/fonts/NotoSansThai.ttf` ไว้ตามโครงสร้างเดิมและติดตั้ง Chrome/Chromium สำหรับ PDF ถ้าใช้หลาย instance ให้ตรวจการทำงานของตัวส่งอีเมลและการจำกัดคำขอร่วมกันก่อนเพิ่มจำนวนเครื่อง
+API อาจใช้เวลาราว 1 นาทีหลังเริ่มก่อนรับคำขอ ถ้าใช้หลาย instance ให้ตรวจการทำงานของตัวส่งอีเมลและการจำกัดคำขอร่วมกันก่อนเพิ่มจำนวน
 
-## 3. ตั้งค่า Pages
+## 4. Route ใน Cloudflare Tunnel
 
-ใช้ [build system](https://developers.cloudflare.com/pages/configuration/build-image/) รุ่น 3 และ build จาก root เพื่อให้ pnpm มองเห็น [ทุก workspace](https://developers.cloudflare.com/pages/configuration/monorepos/) เลือกกำหนดเองหาก preset เติมคำสั่งที่ต่างออกไป
+ใน Zero Trust → Networks → Tunnels → เลือก tunnel → Routes → Add published application
 
-| ช่อง | ค่าที่ใช้ |
+| ช่อง | ค่า |
 | --- | --- |
-| Root directory | เว้นว่างเพื่อใช้ root ของ Git repository |
-| Build command | `pnpm --filter @rentflow/shared build && pnpm build:web` |
-| Build output directory | `apps/web/dist` |
-| `NODE_VERSION` | `26.13.0` ตรงกับรุ่นที่ใช้ตรวจ build ในเครื่อง หรือรุ่นที่ผ่านการทดสอบตาม engines ของโปรเจกต์ |
-| `PNPM_VERSION` | `10.33.2` |
-| `NITRO_PRESET` | `cloudflare_pages` |
-| `COMPATIBILITY_DATE_CLOUDFLARE` | `2026-08-04` สำหรับการ build ด้วย Nitro |
-| `NUXT_API_BASE` | ตัวอย่าง `https://api.example.com/api` เปลี่ยนเป็น URL จริงก่อน build |
-| `NUXT_PUBLIC_TURNSTILE_SITE_KEY` | site key สำหรับโดเมนเว็บของ environment นั้น |
+| Subdomain / Domain | เช่น `rentflow` / `insightx.dev` |
+| Path | เว้นว่าง |
+| Service URL | `http://localhost:3040` |
+| Disable TLS certificate verification | ไม่ต้องเปิด origin เป็น HTTP |
 
-กำหนด compatibility date ของ Pages Functions ทั้ง Production และ Preview ให้ตรงกับวันที่ที่ทดสอบไว้ข้างต้น ตรวจ [การรองรับ Node.js](https://developers.cloudflare.com/workers/runtime-apis/nodejs/) เมื่อต้องเปลี่ยนวันที่ ค่าของ Nitro ตอน build กับค่าของ runtime บน Cloudflare เป็นคนละส่วน
+DNS ถูกสร้างให้อัตโนมัติ ไม่ต้องแก้ config ของ `cloudflared` บนเครื่อง ถ้ากด route ก่อน service ขึ้น จะได้ 502 จนกว่า `rentflow-web` พร้อม
 
-ตั้ง `NUXT_API_BASE` ให้ถูกต้องตั้งแต่ build และใช้ค่าเดียวกันหากกำหนดทับใน [runtime bindings](https://developers.cloudflare.com/pages/functions/bindings/) อย่าชี้ Preview ไปยัง API จริง ให้ใช้ API และฐานทดสอบแยกที่อนุญาตเฉพาะ origin ของ Preview ที่ต้องใช้ หรือปิดการ deploy สาขาที่ไม่ต้องการ
-
-## 4. ตรวจผล build และ Preview
-
-จาก root หลังติดตั้ง dependencies สามารถตรวจในเครื่องได้ด้วยคำสั่งนี้ โดยแทน URL และ site key ด้วยค่าของ Preview ก่อนทดสอบการเข้าสู่ระบบ
+## 5. ตรวจหลังขึ้นระบบ
 
 ```bash
-export NITRO_PRESET=cloudflare_pages
-export COMPATIBILITY_DATE_CLOUDFLARE=2026-08-04
-export NUXT_API_BASE=https://api.example.com/api
-export NUXT_PUBLIC_TURNSTILE_SITE_KEY=YOUR_PUBLIC_SITE_KEY
-pnpm --filter @rentflow/shared build && pnpm build:web
-test -f apps/web/dist/_worker.js/index.js
-test -f apps/web/dist/_routes.json
+systemctl is-active rentflow-api rentflow-web
+curl -I http://127.0.0.1:3040/login            # 200
+curl -s http://127.0.0.1:4300/api/auth/me      # 401 เมื่อยังไม่เข้าสู่ระบบ
+curl -I https://rentflow.insightx.dev/login    # 200 ผ่าน tunnel
 ```
 
-ตรวจว่า `apps/web/dist/nitro.json` ระบุ preset `cloudflare-pages` และ `config.cloudflare.nodeCompat` เป็น `true` ไดเรกทอรีผลลัพธ์ต้องมี [Worker สำหรับ Pages](https://developers.cloudflare.com/pages/functions/advanced-mode/) เพื่อรับคำขอฝั่งเซิร์ฟเวอร์ การใช้ `nuxt generate` จะไม่ให้ตัวกลางสำหรับเซสชันและ API ตามที่ระบบนี้ต้องใช้
+- เข้าสู่ระบบ รีโหลดหน้าโดยยังอยู่ในระบบ และออกจากระบบ
+- ตรวจสิทธิ์อย่างน้อยสองบทบาท เปิดรายการงานและ PDF ภาษาไทย และตรวจว่าหน้าส่วนตัวไม่ถูกแคชสาธารณะ
+- ถ้าเจอ 502 ให้ตรวจ `rentflow-web` และ Service URL ของ route ถ้าเจอ 403 ตอน login ให้ตรวจ `WEB_ORIGIN` กับ hostname ของ Turnstile ดู [คู่มือแก้ปัญหา](operations.md)
 
-- เปิดหน้าใน Preview ด้วยบัญชีทดสอบ ตรวจการเข้าสู่ระบบ รีโหลดหน้าโดยยังอยู่ในระบบ และออกจากระบบ
-- ตรวจสิทธิ์อย่างน้อยสองบทบาท เปิดรายการงานและ PDF ภาษาไทย ลองรับเงินในฐานจำลอง และตรวจว่าหน้าส่วนตัวไม่ถูกแคชสาธารณะ
-- ถ้าเจอ 502 ให้ตรวจ URL, DNS, TLS และการเข้าถึง API จาก Pages ถ้าเจอ 403 ตอน login ให้ตรวจ origin กับคู่คีย์ Turnstile ดู [คู่มือแก้ปัญหา](operations.md)
+## 6. อัปเดตรุ่น
+
+```bash
+git pull
+NODE_ENV=development pnpm install --frozen-lockfile
+pnpm db:generate && pnpm build:api && pnpm build:web
+pnpm --filter @rentflow/api prisma:deploy
+systemctl restart rentflow-api rentflow-web
+```
+
+ถ้ารันคำสั่งเหล่านี้ด้วย root ให้คืนเจ้าของไฟล์ด้วย `chown -R rentflow:rentflow /var/www/rentflow` ก่อน restart
 
 ## กุญแจเข้ารหัสและการอัปเกรด
 
@@ -107,4 +139,4 @@ test -f apps/web/dist/_routes.json
 
 ## ย้อนรุ่น
 
-เลือก deployment เว็บที่เคยผ่านการตรวจและยังใช้กับ API ปัจจุบันได้ การย้อนเว็บบน Pages ไม่เปลี่ยนเวอร์ชัน API หรือฐานข้อมูล หากต้องย้อน schema หรือกุญแจ ให้หยุดการบันทึกรายการและวางแผนกู้ข้อมูลตาม [คู่มืออัปเกรด](#กุญแจเข้ารหัสและการอัปเกรด) ก่อนเปิดใช้งานอีกครั้ง
+checkout commit ที่เคยผ่านการตรวจ build ใหม่ และ restart ทั้งสอง service การย้อนโค้ดไม่ย้อน schema ของฐาน หากต้องย้อน schema หรือกุญแจ ให้หยุดการบันทึกรายการและวางแผนกู้ข้อมูลตาม [คู่มืออัปเกรด](#กุญแจเข้ารหัสและการอัปเกรด) ก่อนเปิดใช้งานอีกครั้ง

@@ -10,7 +10,7 @@
 | Unit ทุก workspace | `pnpm test` | build Shared ก่อนบนเครื่องใหม่ |
 | ฟังก์ชันฝั่งเว็บ | `pnpm --filter @rentflow/web test` | ตัวอย่างวันที่ จำนวนเงิน และข้อมูลสแกน |
 | สูตรคำนวณกลาง | `pnpm --filter @rentflow/shared test` | Vitest ใน workspace |
-| Integration | `pnpm --filter @rentflow/api test:integration` | build ล่าสุด ฐานทดสอบ และ Chrome สำหรับ PDF |
+| Integration | `pnpm --filter @rentflow/api test:integration` | build ล่าสุด ฐานทดสอบ และ chromium-headless-shell จาก `pdf:browser` |
 | E2E | `pnpm --filter @rentflow/api test:e2e` | build ล่าสุด ฐานทดสอบ และ Chrome |
 | ก่อนรวมงานหรือปล่อยรุ่น | `pnpm test:full` | สภาพแวดล้อมทดสอบแยก พร้อมเครื่องมือครบทุกชุด |
 
@@ -42,4 +42,4 @@ pnpm test:full
 | ย้ายกุญแจ | ข้อมูลเดิมใช้ได้หลังย้าย รันซ้ำได้ และกุญแจเก่าเปิดข้อมูลที่หมุนแล้วไม่ได้ | [credentials](../apps/api/test/credentials.integration.test.ts) |
 | หน้าจอและเอกสาร | ทำรายการผ่านเบราว์เซอร์ได้ทั้งจอเล็กและใหญ่ ตรวจ PDF และ CSV | [UI](../apps/api/test/ui.e2e.test.ts), [documents](../apps/api/test/documents.unit.test.ts) |
 
-บางกรณี E2E ใช้ข้อมูลจากกรณีก่อนหน้า ควรรันทั้งไฟล์ก่อนสรุปผล และตรวจ Preview บน Pages แยกอีกครั้งเพราะ E2E ในเครื่องใช้ Nuxt แบบ Node
+บางกรณี E2E ใช้ข้อมูลจากกรณีก่อนหน้า ควรรันทั้งไฟล์ก่อนสรุปผล
