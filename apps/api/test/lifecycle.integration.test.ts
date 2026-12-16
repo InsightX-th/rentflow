@@ -122,6 +122,37 @@ test("warehouses and price rules", async () => {
   await app.db.companyProfile.deleteMany();
 });
 
+test("alerts: each problem shows up for those who may see it, and goes away when solved", async () => {
+  const past = (days: number) => new Date(Date.now() - days * 86_400_000);
+  const alerts = async (role: "OWNER" | "SALES" | "CREW") => (await app.call<{ id: string; title: string; detail: string }[]>("workspace/alerts", role)).map(({ id }) => id);
+  const [late, invoice, checked] = await Promise.all([
+    app.db.reservation.create({ data: { projectId: project.id, equipmentId: equipment.id, qty: 1, startDate: past(3), endDate: past(1), status: "OUT" } }),
+    app.db.invoice.create({ data: { number: `LATE-${key}`, customerId: customer.id, status: "SENT", issueDate: past(20), dueDate: past(5), subtotal: 100, vat: 7, total: 107, paid: 0 } }),
+    app.db.inspection.create({ data: { equipmentId: equipment.id, type: "IN", result: "FAIL", notes: "ขั้วหัก" } }),
+  ]);
+  const short = await app.db.reservation.create({ data: { projectId: project.id, equipmentId: equipment.id, qty: 9, startDate: new Date(`${day(2)}T02:00:00Z`), endDate: new Date(`${day(3)}T02:00:00Z`) } });
+  const shift = (hours: number) => ({ userId: app.ids.get("SALES")!, projectId: project.id, startDate: new Date(Date.parse(`${day(5)}T00:00:00Z`) + hours * 3_600_000), endDate: new Date(`${day(6)}T00:00:00Z`) });
+  const first = await app.db.assignment.create({ data: shift(0) });
+  const second = await app.db.assignment.create({ data: shift(5) });
+
+  const all = await alerts("OWNER");
+  const expected = [`late:${project.id}`, `invoice:${invoice.id}`, `inspection:${checked.id}`, `crew:${second.id}:${first.id}`];
+  assert.deepEqual(expected.filter((id) => !all.includes(id)), []);
+  // 4 in stock; 9 booked, plus the late piece that has not come back.
+  assert.ok(all.includes(`short:${equipment.id}:6`), all.join());
+  const sales = await alerts("SALES");
+  assert.deepEqual([sales.includes(`late:${project.id}`), sales.includes(`invoice:${invoice.id}`), sales.includes(`inspection:${checked.id}`)], [true, false, false]);
+  const overview = await app.call<{ crewConflicts: number }>("dashboard/overview");
+  assert.ok(overview.crewConflicts >= 1);
+
+  await app.db.assignment.deleteMany({ where: { id: { in: [first.id, second.id] } } });
+  await app.db.reservation.deleteMany({ where: { id: { in: [late.id, short.id] } } });
+  await app.db.invoice.delete({ where: { id: invoice.id } });
+  const after = await alerts("OWNER");
+  assert.deepEqual(expected.filter((id) => after.includes(id)), [`inspection:${checked.id}`]);
+  await app.db.inspection.delete({ where: { id: checked.id } });
+});
+
 test("all twelve reports answer, with matching columns and rows", async () => {
   const names = ["revenue", "customers", "categories", "utilization", "popular", "roi", "profit", "receivables", "maintenance", "subrentals", "labour", "stock"];
   for (const name of names) {

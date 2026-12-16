@@ -11,9 +11,9 @@
     </button>
     <UButton icon="solar:magnifier-linear" variant="ghost" color="neutral" size="lg" class="ml-auto sm:hidden" aria-label="ค้นหาทั่วระบบ" @click="dialog = 'search'" />
     <UButton icon="solar:book-2-linear" variant="ghost" color="neutral" size="lg" class="hidden sm:inline-flex" aria-label="คู่มือเริ่มต้น" @click="dialog = 'help'" />
-    <UButton icon="solar:bell-linear" variant="ghost" color="neutral" size="lg" aria-label="การแจ้งเตือน" @click="showAlerts" />
+    <AlertsMenu />
     <UButton v-if="can('assistant', 'write')" icon="solar:magic-stick-3-linear" variant="soft" size="lg" class="shrink-0 whitespace-nowrap" aria-label="ผู้ช่วย AI" :aria-expanded="assistantOpen" @click="assistantOpen = !assistantOpen"><span class="hidden md:inline">ผู้ช่วย AI</span></UButton>
-    <UModal :open="Boolean(dialog)" :title="dialog === 'search' ? 'ค้นหาทั่วระบบ' : dialog === 'alerts' ? 'งานใกล้ถึงกำหนด' : 'คู่มือเริ่มต้น'" @update:open="close">
+    <UModal :open="Boolean(dialog)" :title="dialog === 'search' ? 'ค้นหาทั่วระบบ' : 'คู่มือเริ่มต้น'" @update:open="close">
       <template #body>
         <div class="space-y-3">
           <UAlert v-if="error" color="error" :title="error" />
@@ -29,16 +29,6 @@
               <li v-for="hit in results" :key="`${hit.type}:${hit.id}`" class="py-2">
                 <NuxtLink :to="href(hit)" class="text-primary" @click="close(false)">{{ hit.label }}</NuxtLink>
                 <span class="ml-2 text-sm text-muted">{{ kinds[hit.type] }} {{ hit.detail }}</span>
-              </li>
-            </ul>
-          </template>
-          <template v-else-if="dialog === 'alerts'">
-            <p v-if="busy" role="status">กำลังโหลด…</p>
-            <p v-else-if="!alerts.length && !error" class="text-muted">ไม่มีงานของคุณที่เลยกำหนดหรือครบกำหนดใน 7 วัน</p>
-            <ul v-else class="divide-y divide-default">
-              <li v-for="alert in alerts" :key="alert.id" class="py-2">
-                <NuxtLink :to="{ path: '/tasks', query: { q: alert.title } }" class="text-primary" @click="close(false)">{{ alert.title }}</NuxtLink>
-                <span class="ml-2 text-sm text-muted">{{ formatter.format(new Date(alert.dueAt)) }}</span>
               </li>
             </ul>
           </template>
@@ -59,19 +49,16 @@
 <script setup lang="ts">
 type SearchKind = "projects" | "equipment" | "customers" | "invoices";
 interface SearchHit { id: string; type: SearchKind; label: string; detail?: string }
-interface TaskAlert { id: string; title: string; dueAt: string }
 
 const { can } = useCan();
 const { open: assistantOpen } = useAssistant();
-const dialog = ref<"search" | "alerts" | "help">();
+const dialog = ref<"search" | "help">();
 const query = ref("");
 const results = ref<SearchHit[]>([]);
-const alerts = ref<TaskAlert[]>([]);
 const error = ref("");
 const busy = ref(false);
 const searched = ref(false);
 const kinds: Record<SearchKind, string> = { projects: "โปรเจกต์", equipment: "อุปกรณ์", customers: "ลูกค้า", invoices: "ใบแจ้งหนี้" };
-const formatter = new Intl.DateTimeFormat("th-TH", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Bangkok" });
 
 defineShortcuts({ meta_k: () => { dialog.value = "search"; } });
 
@@ -90,20 +77,6 @@ const find = async () => {
   } catch {
     results.value = [];
     error.value = "ค้นหาไม่สำเร็จ กรุณาลองใหม่";
-  } finally {
-    busy.value = false;
-  }
-};
-
-const showAlerts = async () => {
-  dialog.value = "alerts";
-  busy.value = true;
-  error.value = "";
-  try {
-    alerts.value = await $fetch<TaskAlert[]>("/api/proxy/workspace/alerts");
-  } catch {
-    alerts.value = [];
-    error.value = "โหลดการแจ้งเตือนไม่สำเร็จ";
   } finally {
     busy.value = false;
   }

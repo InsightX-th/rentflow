@@ -4,12 +4,13 @@ import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { WorkflowErrors } from "../rentals/workflow";
+import { AlertsService } from "./alerts.service";
 import { KpiService, kpiResource } from "./kpi.service";
 
 @Controller("workspace")
 @UseFilters(WorkflowErrors)
 export class WorkspaceController {
-  constructor(private readonly db: PrismaService, private readonly kpis: KpiService) {}
+  constructor(private readonly db: PrismaService, private readonly kpis: KpiService, private readonly alertsService: AlertsService) {}
 
   @Get("search")
   async search(@Query("q") query: string | undefined, @Req() req: SessionRequest) {
@@ -57,13 +58,6 @@ export class WorkspaceController {
 
   @Get("alerts")
   alerts(@Req() req: SessionRequest) {
-    const due = new Date(Date.now() + 7 * 86_400_000);
-    return this.db.task.findMany({
-      where: {
-        OR: [{ assigneeId: req.user.id }, { assigneeId: null, createdById: req.user.id }],
-        status: { not: "DONE" }, dueAt: { lte: due },
-      },
-      orderBy: [{ dueAt: "asc" }, { id: "asc" }], take: 10, select: { id: true, title: true, dueAt: true },
-    });
+    return this.alertsService.list(req.user);
   }
 }

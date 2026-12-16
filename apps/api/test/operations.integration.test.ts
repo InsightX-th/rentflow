@@ -119,7 +119,7 @@ test("crew conflict, transport, time entry and activity history", async () => {
 
 test("workspace alerts, global search, and no public booking endpoint", async () => {
   await call("tasks", "CREW", "POST", { title: "งานใกล้ถึงกำหนด", status: "OPEN", dueAt: new Date(Date.now() + 3600000) }, 201);
-  assert.ok((await call<Row[]>("workspace/alerts", "CREW")).some(row => row.title === "งานใกล้ถึงกำหนด"));
+  assert.ok((await call<Row[]>("workspace/alerts", "CREW")).some(row => row.detail === "งานใกล้ถึงกำหนด" && row.title === "งานใกล้ครบกำหนด"));
   assert.ok((await call<Row[]>("workspace/search?q=QA", "OWNER")).some(row => row.type === "customers"));
   assert.ok(!(await call<Row[]>("workspace/search?q=QA", "CREW")).some(row => row.type === "customers"));
   assert.equal((await app.request("/api/proxy/booking-requests/submit", undefined, "POST", {})).status, 404);

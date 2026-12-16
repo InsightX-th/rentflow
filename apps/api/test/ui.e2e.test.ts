@@ -889,6 +889,27 @@ test("a role only sees what the owner allows", async () => {
   expect(sales.problems).toEqual([]);
 });
 
+test("bell: counts what is unread, opens the right page, remembers what was read", async () => {
+  const task = await app.db.task.create({ data: { title: id("ด่วนมาก"), dueAt: new Date(Date.now() - 3_600_000), createdById: app.ids.get("OWNER")! } });
+  const bell = () => ui.page.$eval('button[aria-label^="การแจ้งเตือน"]', (el) => Number(/\d+/.exec(el.getAttribute("aria-label") ?? "")?.[0] ?? 0));
+  await ui.go("/dashboard");
+  await expect.poll(bell).toBeGreaterThan(0);
+  const before = await bell();
+  await ui.page.click('button[aria-label^="การแจ้งเตือน"]');
+  await ui.sees("งานเลยกำหนด");
+  await ui.press("งานเลยกำหนด");
+  await ui.until(() => location.pathname === "/tasks", "the tasks page");
+  await ui.sees(id("ด่วนมาก"));
+  await expect.poll(bell).toBe(before - 1);
+  await ui.page.click('button[aria-label^="การแจ้งเตือน"]');
+  await ui.press("อ่านทั้งหมด");
+  await expect.poll(bell).toBe(0);
+  await ui.go("/projects");
+  await ui.page.waitForNetworkIdle();
+  expect(await bell()).toBe(0);
+  await app.db.task.delete({ where: { id: task.id } });
+});
+
 test("header: company menu leads to a warehouse, and pages are wide but not edge to edge", async () => {
   const warehouse = await app.db.warehouse.findUniqueOrThrow({ where: { code: id("W") } });
   await ui.go("/contracts");

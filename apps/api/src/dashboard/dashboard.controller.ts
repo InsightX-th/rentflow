@@ -2,7 +2,7 @@ import { Controller, Get, Req } from "@nestjs/common";
 import { PROJECT_STAGES } from "@rentflow/shared";
 import { canAccess } from "../auth/permissions";
 import type { SessionRequest } from "../auth/session.guard";
-import { activeReservations, peakBooked } from "../rentals/stock";
+import { crewConflicts, upcomingStock } from "../operations/problems";
 import { PrismaService } from "../prisma/prisma.service";
 
 @Controller("dashboard")
@@ -100,31 +100,7 @@ export class DashboardController {
     const now = new Date();
     const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
     const horizon = new Date(now.getTime() + 14 * 86_400_000);
-    const rows = await this.prisma.reservation.findMany({
-      where: { status: { in: activeReservations }, startDate: { lte: horizon },
-        OR: [{ endDate: { gte: now } }, { status: "OUT" }] },
-      orderBy: [{ startDate: "asc" }, { id: "asc" }],
-      select: { id: true, equipmentId: true, projectId: true, startDate: true, endDate: true, qty: true, status: true,
-        equipment: { select: { id: true, name: true, totalQty: true, status: true } },
-        project: { select: { name: true } } },
-    });
-    const byEquipment = new Map<string, typeof rows>();
-    for (const row of rows) {
-      const bookings = byEquipment.get(row.equipmentId) ?? [];
-      bookings.push(row);
-      byEquipment.set(row.equipmentId, bookings);
-    }
-    const unavailable = await this.prisma.equipmentUnit.groupBy({
-      by: ["equipmentId"], where: { equipmentId: { in: [...byEquipment.keys()] },
-        status: { in: ["MAINTENANCE", "RETIRED"] } }, _count: true,
-    });
-    const unavailableCount = new Map(unavailable.map(row => [row.equipmentId, row._count]));
-    const shortages = Array.from(byEquipment.entries()).flatMap(([equipmentId, bookings]) => {
-      const equipment = bookings[0].equipment;
-      const capacity = ["MAINTENANCE", "RETIRED"].includes(equipment.status) ? 0 : equipment.totalQty - (unavailableCount.get(equipmentId) ?? 0);
-      const missing = peakBooked(bookings, now, horizon, now) - capacity;
-      return missing > 0 ? [{ id: equipmentId, name: equipment.name, quantity: missing }] : [];
-    }).sort((a, b) => b.quantity - a.quantity);
+    const { rows, shortages } = await upcomingStock(this.prisma, now, horizon);
     const overdue = rows.filter(row => row.status === "OUT" && row.endDate < now);
     const schedule = rows.flatMap(row => {
       const items = [];
@@ -151,7 +127,7 @@ export class DashboardController {
     const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const horizon = new Date(today.getTime() + 14 * 86_400_000);
     const nextWeek = new Date(now.getTime() + 7 * 86_400_000);
-    const [calendar, trips, assignments] = await Promise.all([
+    const [calendar, trips, conflicts] = await Promise.all([
       may("projects") ? this.prisma.project.findMany({
         where: { status: { notIn: ["CANCELLED", "COMPLETED"] }, startDate: { lt: horizon }, endDate: { gte: today } },
         orderBy: [{ startDate: "asc" }, { id: "asc" }], take: 14,
@@ -165,10 +141,7 @@ export class DashboardController {
         orderBy: [{ scheduledAt: "asc" }, { id: "asc" }], take: 8,
         select: { id: true, type: true, scheduledAt: true, from: true, to: true, vehicleId: true, projectId: true, vehicle: { select: { plate: true } } },
       }) : [],
-      may("team") ? this.prisma.assignment.findMany({
-        where: { endDate: { gte: today }, startDate: { lt: horizon }, status: { not: "DECLINED" } },
-        orderBy: { startDate: "asc" }, select: { userId: true, startDate: true, endDate: true },
-      }) : [],
+      may("team") ? crewConflicts(this.prisma, today, horizon) : [],
     ]);
     const names = new Map((await this.prisma.project.findMany({
       where: { id: { in: may("projects") ? trips.flatMap((trip) => trip.projectId ?? []) : [] } }, select: { id: true, name: true },
@@ -176,15 +149,8 @@ export class DashboardController {
     const projects = calendar.map(({ reservations, ...project }) => ({
       ...project, quantity: may("rentals") ? reservations.reduce((sum, row) => sum + row.qty, 0) : null,
     }));
-    const lastEnd = new Map<string, Date>();
-    let crewConflicts = 0;
-    for (const row of assignments) {
-      const end = lastEnd.get(row.userId);
-      if (end && row.startDate < end) crewConflicts++;
-      if (!end || row.endDate > end) lastEnd.set(row.userId, row.endDate);
-    }
     return {
-      next: projects.find((project) => project.startDate > now) ?? null, crewConflicts,
+      next: projects.find((project) => project.startDate > now) ?? null, crewConflicts: conflicts.length,
       trips: trips.map((trip) => ({ ...trip, project: trip.projectId ? names.get(trip.projectId) ?? null : null })),
     };
   }
