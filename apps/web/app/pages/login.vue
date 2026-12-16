@@ -81,7 +81,7 @@
 
     <!-- Footer -->
     <p class="mt-6 text-center text-xs text-muted">
-      © {{ new Date().getFullYear() }} RentFlow · AV Rental ERP
+      © {{ new Date().getFullYear() }} RentFlow · {{ t('app.tagline') }}
     </p>
   </div>
 </template>

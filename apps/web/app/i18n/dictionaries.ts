@@ -10,9 +10,9 @@ export type Locale = "th" | "en";
 const th = {
   app: {
     name: "RentFlow",
-    tagline: "ระบบบริหารงานเช่าอุปกรณ์ AV",
+    tagline: "ระบบบริหารงานเช่า",
     description:
-      "ระบบบริหารงานเช่าอุปกรณ์ แสง สี เสียง และจอ LED แบบครบวงจร",
+      "ระบบบริหารงานเช่าแบบครบวงจร",
   },
   common: {
     loading: "กำลังโหลด...",
@@ -660,9 +660,9 @@ type Dictionary = typeof th;
 const en: Dictionary = {
   app: {
     name: "RentFlow",
-    tagline: "AV Equipment Rental Management",
+    tagline: "Rental Management",
     description:
-      "Complete AV equipment rental management: lighting, sound, video and LED walls",
+      "Complete rental management",
   },
   common: {
     loading: "Loading...",

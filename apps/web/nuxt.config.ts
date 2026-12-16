@@ -52,14 +52,14 @@ export default defineNuxtConfig({
 
   app: {
     head: {
-      title: "RentFlow — AV Rental ERP",
+      title: "RentFlow — ระบบบริหารงานเช่า",
       htmlAttrs: { lang: "th" },
       meta: [
         { charset: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
         {
           name: "description",
-          content: "ระบบบริหารงานเช่าอุปกรณ์ แสง สี เสียง และจอ LED แบบครบวงจร",
+          content: "ระบบบริหารงานเช่าแบบครบวงจร",
         },
       ],
       link: [{ rel: "icon", type: "image/svg+xml", href: "/brand/logo.svg" }],
