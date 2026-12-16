@@ -19,6 +19,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { Prisma } from "@prisma/client";
 
 import { InvoiceDto, PaymentDto } from "./invoice.dto";
+import { invoiceBalance, overdueInvoices } from "./balance";
 import { advanceProject, dayWindow, lockRow, paging, prismaJson, projectCustomer, referenceId, required, WorkflowErrors } from "../rentals/workflow";
 
 const transitions: Readonly<Record<string, readonly string[]>> = {
@@ -104,7 +105,7 @@ export class InvoicesController {
         _sum: { total: true, paid: true },
       }),
       this.prisma.invoice.aggregate({
-        where: { status: "OVERDUE" },
+        where: overdueInvoices(),
         _sum: { total: true, paid: true },
       }),
       this.prisma.invoice.aggregate({
@@ -114,8 +115,8 @@ export class InvoicesController {
     ]);
 
     return {
-      outstanding: new Prisma.Decimal(receivables._sum.total ?? 0).minus(receivables._sum.paid ?? 0).toNumber(),
-      overdue: new Prisma.Decimal(overdue._sum.total ?? 0).minus(overdue._sum.paid ?? 0).toNumber(),
+      outstanding: invoiceBalance(receivables._sum),
+      overdue: invoiceBalance(overdue._sum),
       paidTotal: Number(paid._sum.total || 0),
     };
   }
@@ -221,10 +222,21 @@ export class InvoicesController {
     const amount = new Prisma.Decimal(data.amount);
     if (amount.lessThanOrEqualTo(0)) throw new BadRequestException("จำนวนเงินต้องมากกว่าศูนย์");
     const method = data.method ?? "TRANSFER";
-    const reference = data.reference?.trim();
+    const reference = data.reference?.trim() || null;
     return this.prisma.$transaction(async (tx) => {
       await lockRow(tx, "invoices", id);
       const invoice = await tx.invoice.findUniqueOrThrow({ where: { id } });
+      if (data.requestId) {
+        const prior = await tx.payment.findUnique({
+          where: { invoiceId_requestId: { invoiceId: id, requestId: data.requestId } },
+        });
+        if (prior) {
+          if (prior.amount.equals(amount) && prior.method === method && prior.reference === reference &&
+              prior.notes === (data.notes ?? null) &&
+              (!data.paidAt || prior.paidAt.getTime() === new Date(data.paidAt).getTime())) return prior;
+          throw new ConflictException("คำขอรับชำระนี้ถูกบันทึกด้วยข้อมูลอื่นแล้ว กรุณาตรวจสอบประวัติ");
+        }
+      }
       if (reference) {
         const prior = await tx.payment.findFirst({ where: { invoiceId: id, reference } });
         if (prior) {

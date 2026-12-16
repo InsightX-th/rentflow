@@ -14,14 +14,14 @@ const explain = (status: number, name: string, message: string): string => {
   if (/domain/i.test(message) && /verif/i.test(message)) return "โดเมนของอีเมลผู้ส่งยังไม่ได้ยืนยันใน Resend";
   if (/quota/i.test(name)) return "ใช้โควตาส่งของ Resend ครบแล้ว";
   if (status === 429) return "ส่งถี่เกินไป ระบบจะลองใหม่เอง";
-  return status >= 500 ? "Resend ขัดข้องชั่วคราว ระบบจะลองใหม่เอง" : `Resend ไม่รับอีเมลนี้ (${status}${name ? ` ${name}` : ""})`;
+  return status >= 500 ? "Resend ขัดข้องชั่วคราว ระบบจะลองใหม่เอง" : `Resend ไม่รับอีเมลนี้ (${status})`;
 };
 
 export const sendMail = async ({ apiKey, senderName, senderEmail }: Sender, { to, subject, html, text }: Message): Promise<SendResult> => {
   const body = JSON.stringify({ from: senderName ? `"${senderName}" <${senderEmail}>` : senderEmail, to: [to], subject, html, text });
   try {
     const response = await fetch(`${API}/emails`, {
-      method: "POST", body, signal: AbortSignal.timeout(15_000),
+      method: "POST", body, redirect: "error", signal: AbortSignal.timeout(15_000),
       headers: {
         authorization: `Bearer ${apiKey}`, "content-type": "application/json", "user-agent": "rentflow/1.0",
         // If the answer is lost on the way back, sending the same mail again does not deliver it twice.

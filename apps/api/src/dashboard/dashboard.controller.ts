@@ -1,6 +1,7 @@
 import { Controller, Get, Req } from "@nestjs/common";
 import { PROJECT_STAGES } from "@rentflow/shared";
 import { canAccess } from "../auth/permissions";
+import { invoiceBalance, overdueInvoices } from "../invoices/balance";
 import type { SessionRequest } from "../auth/session.guard";
 import { crewConflicts, upcomingStock } from "../operations/problems";
 import { PrismaService } from "../prisma/prisma.service";
@@ -45,7 +46,7 @@ export class DashboardController {
         _sum: { total: true, paid: true },
       }),
       this.prisma.invoice.aggregate({
-        where: { status: "OVERDUE" },
+        where: overdueInvoices(now),
         _sum: { total: true, paid: true },
       }),
       this.prisma.equipmentUnit.count({ where: { status: "OUT" } }),
@@ -63,9 +64,8 @@ export class DashboardController {
     const finance = financeVisible ? {
       revenueThisMonth: Number(revenueThisMonth._sum.total || 0),
       revenueLastMonth: Number(revenueLastMonth._sum.total || 0),
-      receivables:
-        Number(receivables._sum.total || 0) - Number(receivables._sum.paid || 0),
-      overdue: Number(overdue._sum.total || 0) - Number(overdue._sum.paid || 0),
+      receivables: invoiceBalance(receivables._sum),
+      overdue: invoiceBalance(overdue._sum),
     } : {};
     return { ...finance, equipmentOut, equipmentTotal, equipmentAvailable, equipmentMaintenance, activeProjects, upcomingJobs };
   }

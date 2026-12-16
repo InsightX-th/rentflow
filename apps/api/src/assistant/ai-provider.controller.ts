@@ -2,6 +2,7 @@ import { Body, ConflictException, Controller, Delete, Get, Param, Patch, Post, P
 import { Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, ArrayUnique, IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, IsUrl, Matches, Max, MaxLength, Min, ValidateNested } from "class-validator";
 import type { SessionRequest } from "../auth/session.guard";
+import { aiCredentials, seal } from "../common/credentials";
 import { PrismaService } from "../prisma/prisma.service";
 import { Text, WorkflowErrors } from "../rentals/workflow";
 import { AiProviderService } from "./ai-provider.service";
@@ -73,7 +74,7 @@ export class AiProviderController {
   async save(@Body() body: AiProviderDto, @Req() req: SessionRequest) {
     const { baseUrl, apiKey, headers } = await this.withSaved(body);
     const data = {
-      name: body.name.trim(), baseUrl, apiKey, headers: headers.map((header) => ({ ...header })),
+      name: body.name.trim(), baseUrl, ...aiCredentials({ baseUrl, apiKey, headers }, seal),
       models: body.models.map(({ id, name, contextWindow, maxOutput, effort }) => ({
         id: id.trim(), name: name.trim(), contextWindow: contextWindow ?? null, maxOutput: maxOutput ?? null, effort,
       })),

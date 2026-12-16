@@ -52,6 +52,7 @@ test("settings: owner only, the key never comes back, and a name cannot add mail
   await app.call("mail-settings/test", "OWNER", "POST", undefined, 409);
   const saved = await app.call<{ hasKey: boolean; recipients: number; siteUrl: string }>("mail-settings", "OWNER", "PUT", { ...settings, enabled: false });
   assert.deepEqual([saved.hasKey, saved.recipients, saved.siteUrl, JSON.stringify(saved).includes("re_test")], [true, 3, "https://rent.co.th", false]);
+  assert.match((await app.db.mailSettings.findFirstOrThrow()).apiKey, /^rf:v1:/);
   assert.deepEqual(await app.call("mail-settings/test", "OWNER", "POST"), { to: to("owner") });
   const [mail] = received;
   assert.deepEqual([mail.from, mail.auth, Boolean(mail.agent)], ['"ร้านเช่า" <noreply@rent.co.th>', "Bearer re_test", true]);

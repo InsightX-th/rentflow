@@ -18,7 +18,7 @@ const bootstrap = async () => {
     }),
   );
 
-  const port = process.env.PORT || 4000;
+  const port = process.env.PORT || 4300;
   await app.listen(Number(port), process.env.API_HOST ?? "127.0.0.1");
   console.log(`RentFlow API running on http://localhost:${port}/api`);
 };

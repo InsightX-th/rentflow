@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "lint": "eslint .",
     "prisma:generate": "prisma generate",
+    "credentials:protect": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/protect-credentials.ts",
     "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
     "prisma:seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
     "test:integration": "vitest run --project integration",

@@ -2,6 +2,7 @@ import { BadGatewayException, BadRequestException, Body, ConflictException, Cont
 import { Throttle } from "@nestjs/throttler";
 import { IsBoolean, IsEmail, IsUrl, Matches, MaxLength, ValidateIf } from "class-validator";
 import type { SessionRequest } from "../auth/session.guard";
+import { mailPurpose, seal } from "../common/credentials";
 import { PrismaService } from "../prisma/prisma.service";
 import { deliverable, MailService, wants } from "./mail.service";
 
@@ -49,7 +50,7 @@ export class MailSettingsController {
   async save(@Body() { apiKey, siteUrl, ...body }: MailSettingsDto, @Req() req: SessionRequest) {
     const saved = await this.db.mailSettings.findUnique({ where: { id: "default" } });
     if (body.enabled && !apiKey && !saved?.apiKey) throw new BadRequestException("กรุณากรอกคีย์ API ของ Resend ก่อนเปิดใช้งาน");
-    const data = { ...body, siteUrl: siteUrl.replace(/\/+$/, ""), ...(apiKey ? { apiKey } : {}), lastError: null, lastErrorAt: null };
+    const data = { ...body, siteUrl: siteUrl.replace(/\/+$/, ""), ...(apiKey ? { apiKey: seal(apiKey, mailPurpose) } : {}), lastError: null, lastErrorAt: null };
     await this.db.$transaction([
       this.db.mailSettings.upsert({ where: { id: "default" }, create: data, update: data }),
       this.db.activityLog.create({ data: { userId: req.user.id, action: "UPDATE", entity: "mail_settings" } }),

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, test } from "vitest";
 import { startHarness, type Harness, type Row } from "./harness";
 
@@ -139,6 +140,30 @@ test("partial payment, concurrency, overpayment and retry", async () => {
   });
   await request(`/invoices/${inconsistent.id}/payments`, "POST", { amount: "10" }, 409);
   assert.equal(await prisma.payment.count({ where: { invoiceId: inconsistent.id } }), 0);
+});
+
+test("a retry without a bank reference records one payment, two installments record two", async () => {
+  const payer = await prisma.customer.create({ data: { name: "Installments" } });
+  const invoice = await prisma.invoice.create({ data: {
+    number: "INV-RETRY-" + key, customerId: payer.id, status: "SENT",
+    dueDate: new Date(at(120)), subtotal: 100.10, vat: 0, total: 100.10,
+  } });
+  const path = `/invoices/${invoice.id}/payments`;
+  const body = { amount: "50.00", requestId: randomUUID() };
+  const pay = () => request(path, "POST", body, 201);
+  const [first, retry] = await Promise.all([pay(), pay()]);
+  assert.equal(first.id, retry.id);
+  await request(path, "POST", { ...body, amount: "49.00" }, 409);
+  await request(path, "POST", { ...body, requestId: "invalid" }, 400);
+  const second = await request(path, "POST", { ...body, requestId: randomUUID() }, 201);
+  assert.notEqual(first.id, second.id);
+  const summary = await request<{ finance: { outstanding: number } }>(`/customers/${payer.id}/summary`);
+  assert.equal(summary.finance.outstanding, 0.10);
+  await request(path, "POST", { amount: "0.11", requestId: randomUUID() }, 409);
+  await request(path, "POST", { amount: "0.10", requestId: randomUUID() }, 201);
+  assert.equal((await pay()).id, first.id);
+  const final = await request<InvoiceRow>(`/invoices/${invoice.id}`);
+  assert.deepEqual([final.status, final.paid, final.payments.length], ["PAID", final.total, 3]);
 });
 
 test("the API prices a quotation itself and prints it", async () => {

@@ -135,7 +135,7 @@
 
           <div class="grid gap-4 sm:grid-cols-2">
             <UFormField :label="t('invoices.amount')" name="amount" required :hint="`${t('invoices.remaining')}: ${formatMoney(outstanding)}`">
-              <NumberInput v-model="payForm.amount" min="0" class="w-full" />
+              <NumberInput v-model="payForm.amount" min="0.01" step="0.01" class="w-full" />
             </UFormField>
             <UFormField :label="t('invoices.method')" name="method">
               <USelect v-model="payForm.method" :items="methodOptions" class="w-full" />
@@ -171,10 +171,12 @@
 
 <script setup lang="ts">
 import { z } from "zod";
+import { balanceSatang, paymentDefaults, paymentSatang } from "~/utils/payment";
 import type { InvoiceDetail } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
+const { user } = useAuth();
 const { view } = useDocument();
 const { formatMoney, formatDate, formatDateTime } = useFormat();
 const api = useApi();
@@ -192,12 +194,13 @@ const {
   refresh,
 } = await useFetch<InvoiceDetail>(() => `/api/proxy/invoices/${id.value}`);
 
-watch(id, () => refresh());
-
-const outstanding = computed(() => {
-  if (!invoice.value) return 0;
-  return Number(invoice.value.total) - Number(invoice.value.paid);
+watch(id, () => {
+  payOpen.value = false;
+  return refresh();
 });
+
+const balance = computed(() => invoice.value ? balanceSatang(invoice.value.total, invoice.value.paid) : 0);
+const outstanding = computed(() => balance.value / 100);
 
 const canAcceptPayment = computed(() =>
   invoice.value ? ["SENT", "PARTIAL", "OVERDUE"].includes(invoice.value.status) : false,
@@ -245,42 +248,63 @@ const paySchema = z.object({
   amount: z.string().min(1, t("validation.amount")),
 });
 
-const openPay = () => {
+const savingPay = ref(false);
+const payError = ref("");
+const storageKey = computed(() => `rentflow:payment:${user.value?.id}:${id.value}`);
+const openPay = async () => {
+  if (savingPay.value || !invoice.value) return;
+  const key = storageKey.value;
+  const unresolved = sessionStorage.getItem(key);
+  if (unresolved) {
+    savingPay.value = true;
+    try {
+      await refresh();
+      if (storageKey.value !== key || error.value || !invoice.value) return;
+      if (invoice.value.payments.some((payment) => payment.requestId === unresolved)) {
+        sessionStorage.removeItem(key);
+        toast.add({ title: t("invoices.paymentSaved"), color: "success" });
+        return;
+      }
+    } finally {
+      savingPay.value = false;
+    }
+  }
   Object.assign(payForm, {
-    amount: outstanding.value > 0 ? String(outstanding.value) : "",
+    ...paymentDefaults(balance.value, new Date()),
     method: "TRANSFER",
     reference: "",
-    paidAt: new Date().toISOString().slice(0, 10),
     notes: "",
   });
   payError.value = "";
   payOpen.value = true;
 };
 
-const savingPay = ref(false);
-const payError = ref("");
-
 const onSubmitPay = async () => {
-  if (!invoice.value) return;
+  if (!invoice.value || invoice.value.id !== id.value || savingPay.value) return;
   payError.value = "";
-  const amount = Number(payForm.amount);
-  if (!Number.isFinite(amount) || amount <= 0) {
+  const satang = paymentSatang(payForm.amount);
+  if (satang <= 0) {
     payError.value = t("validation.incomplete");
     return;
   }
-  if (amount > outstanding.value) {
+  if (satang > balance.value) {
     payError.value = t("invoices.overpay");
     return;
   }
   savingPay.value = true;
   try {
-    const body: Record<string, unknown> = { amount };
+    // Retain only the operation ID until the server confirms this installment.
+    const key = storageKey.value;
+    const requestId = sessionStorage.getItem(key) ?? crypto.randomUUID();
+    sessionStorage.setItem(key, requestId);
+    const body: Record<string, unknown> = { amount: (satang / 100).toFixed(2), requestId };
     if (payForm.method) body.method = payForm.method;
     if (payForm.reference.trim()) body.reference = payForm.reference.trim();
     if (payForm.paidAt) body.paidAt = payForm.paidAt;
     if (payForm.notes.trim()) body.notes = payForm.notes.trim();
 
     await api.addPayment(invoice.value.id, body);
+    sessionStorage.removeItem(key);
     toast.add({ title: t("invoices.paymentSaved"), color: "success", icon: "solar:check-circle-linear" });
     payOpen.value = false;
     await refresh();

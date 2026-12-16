@@ -468,6 +468,7 @@ model Expense {
 model Payment {
   id        String   @id @default(cuid())
   invoiceId String
+  requestId String?  @db.Uuid
   invoice   Invoice  @relation(fields: [invoiceId], references: [id])
   amount    Decimal  @db.Decimal(12, 2)
   method    String   @default("TRANSFER") // TRANSFER | CASH | CARD | QR
@@ -475,6 +476,7 @@ model Payment {
   paidAt    DateTime @default(now())
   notes     String?
 
+  @@unique([invoiceId, requestId])
   @@map("payments")
 }
 

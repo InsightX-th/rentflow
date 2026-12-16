@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { rentalDays } from "@rentflow/shared";
+import { billingDay, invoiceBalance } from "../invoices/balance";
 import { PrismaService } from "../prisma/prisma.service";
 import { labourCost, projectCosts, subrentalCost } from "../projects/costs";
 import { bookingPrice, rentalRules } from "../projects/pricing";
@@ -259,14 +260,14 @@ export class ReportsService {
   }
 
   private async receivables(): Promise<Report> {
-    const now = Date.now();
+    const today = billingDay().getTime();
     const invoices = await this.db.invoice.findMany({
       where: { status: { in: open } }, orderBy: { dueDate: "asc" },
       select: { number: true, total: true, paid: true, dueDate: true, customer: { select: { name: true } } },
     });
     const rows = invoices.map((row) => ({
-      number: row.number, customer: row.customer.name, dueDate: row.dueDate.toISOString(), outstanding: round(Number(row.total) - Number(row.paid)),
-      late: Math.max(0, Math.floor((now - row.dueDate.getTime()) / DAY)),
+      number: row.number, customer: row.customer.name, dueDate: row.dueDate.toISOString(), outstanding: invoiceBalance(row),
+      late: Math.max(0, (today - billingDay(row.dueDate).getTime()) / DAY),
     })).filter((row) => row.outstanding > 0);
     const buckets: [string, number, number][] = [["ยังไม่ครบกำหนด", 0, 0], ["เกิน 1–30 วัน", 1, 30], ["เกิน 31–60 วัน", 31, 60], ["เกิน 61–90 วัน", 61, 90], ["เกิน 90 วัน", 91, Infinity]];
     return {

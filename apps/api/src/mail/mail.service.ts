@@ -1,6 +1,7 @@
 import { Injectable, Logger, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import type { MailSettings } from "@prisma/client";
 import { isRole, resolvePermissions } from "../auth/permissions";
+import { mailPurpose, unseal } from "../common/credentials";
 import { AlertsService } from "../operations/alerts.service";
 import { PrismaService } from "../prisma/prisma.service";
 import { alertMail, type MailContent } from "./mail.template";
@@ -47,8 +48,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
     try {
       const settings = await this.db.mailSettings.findUnique({ where: { id: "default" } });
       if (settings?.enabled && settings.apiKey) await this.deliver(settings);
-    } catch (error) {
-      this.logger.error(`Could not send alerts: ${error instanceof Error ? error.message : String(error)}`);
+    } catch {
+      this.logger.error("Could not send alerts. Check the mail configuration and database.");
     } finally {
       this.running = false;
     }
@@ -90,7 +91,8 @@ export class MailService implements OnModuleInit, OnModuleDestroy {
   async send(settings: MailSettings, to: string, alerts: MailContent["alerts"], heading: string, intro: string): Promise<SendResult> {
     const company = await this.db.companyProfile.findFirst({ select: { nameTh: true, nameEn: true } });
     const brand = company?.nameTh || company?.nameEn || "RentFlow";
-    const result = await sendMail(settings, { to, subject: `${heading} · ${brand}`, ...alertMail({ brand, siteUrl: settings.siteUrl, heading, intro, alerts }) });
+    const sender = { ...settings, apiKey: unseal(settings.apiKey, mailPurpose) };
+    const result = await sendMail(sender, { to, subject: `${heading} · ${brand}`, ...alertMail({ brand, siteUrl: settings.siteUrl, heading, intro, alerts }) });
     await this.db.mailSettings.update({
       where: { id: "default" }, data: result.ok ? { lastSentAt: new Date(), lastError: null, lastErrorAt: null } : { lastError: result.reason, lastErrorAt: new Date() },
     });

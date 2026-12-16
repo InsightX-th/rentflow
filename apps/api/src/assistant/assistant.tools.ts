@@ -2,6 +2,7 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { PROJECT_STATUSES } from "@rentflow/shared";
 import { canAccess, type Subject } from "../auth/permissions";
+import { billingDay, invoiceBalance } from "../invoices/balance";
 import { PrismaService } from "../prisma/prisma.service";
 import { equipmentStock, peakBooked } from "../rentals/stock";
 import { dayWindow, overlapping } from "../rentals/workflow";
@@ -84,7 +85,8 @@ export class AssistantTools {
           where: { status: { in: ["SENT", "PARTIAL", "OVERDUE"] }, ...(query ? { customer: { name: contains(query) } } : {}) }, take: 30, orderBy: { dueDate: "asc" },
           select: { number: true, total: true, paid: true, dueDate: true, customer: { select: { name: true } } },
         });
-        return rows.map(({ total, paid, ...row }) => ({ ...row, owedBaht: Number(total) - Number(paid), late: row.dueDate < new Date() }));
+        const today = billingDay();
+        return rows.map(({ total, paid, ...row }) => ({ ...row, owedBaht: invoiceBalance({ total, paid }), late: row.dueDate < today }));
       },
     },
     find_customers: {
@@ -144,7 +146,7 @@ export class AssistantTools {
     ]);
     return {
       projectsNext14Days: projects, equipmentNotReturnedOnTime: late, openRepairs: repairs,
-      unpaidInvoices: owed && { count: owed._count, baht: Number(owed._sum.total ?? 0) - Number(owed._sum.paid ?? 0) },
+      unpaidInvoices: owed && { count: owed._count, baht: invoiceBalance(owed._sum) },
     };
   }
 }

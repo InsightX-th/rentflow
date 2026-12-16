@@ -47,7 +47,8 @@ export const startHarness = async ({ web = false, env: extra = {} }: { web?: boo
   const db = new PrismaClient({ datasourceUrl: databaseUrl });
   // Empty on purpose: the real keys in apps/.env would demand a solved challenge from every test.
   const turnstile = { TURNSTILE_SECRET_KEY: "", NUXT_PUBLIC_TURNSTILE_SITE_KEY: "" };
-  const env = { ...turnstile, PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin, ...extra };
+  const env = { ...turnstile, PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin,
+    RENTFLOW_ENCRYPTION_KEY: randomBytes(32).toString("hex"), ...extra };
   const processes: ChildProcess[] = [spawn(process.execPath, [resolve("dist/src/main.js")], {
     env: { ...env, PORT: String(ports.api) }, stdio: ["ignore", "ignore", "inherit"],
   })];

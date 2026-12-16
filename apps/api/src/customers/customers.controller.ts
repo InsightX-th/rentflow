@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseFilte
 import { Prisma } from "@prisma/client";
 import { IsEmail, IsIn, IsInt, IsNumber, IsOptional, IsString, Max, MaxLength, Min } from "class-validator";
 import { canAccess } from "../auth/permissions";
+import { billingDay } from "../invoices/balance";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { IfProvided, Money, paging, required, Text, WorkflowErrors } from "../rentals/workflow";
@@ -73,14 +74,16 @@ export class CustomersController {
       }) : null,
     ]);
     const billed = (invoices ?? []).filter((row) => !["DRAFT", "CANCELLED"].includes(row.status));
-    const balance = (rows: typeof billed) => rows.reduce((sum, row) => sum + Number(row.total) - Number(row.paid), 0);
-    const invoiced = billed.reduce((sum, row) => sum + Number(row.total), 0);
-    const outstanding = balance(billed);
+    const invoiced = billed.reduce((sum, row) => sum.plus(row.total), new Prisma.Decimal(0));
+    const paid = billed.reduce((sum, row) => sum.plus(row.paid), new Prisma.Decimal(0));
+    const outstanding = invoiced.minus(paid).toNumber();
+    const today = billingDay();
+    const overdue = billed.reduce((sum, row) => row.dueDate < today ? sum.plus(row.total).minus(row.paid) : sum, new Prisma.Decimal(0));
     const limit = Number(customer.creditLimit ?? 0);
     return {
       customer, projects, quotations, invoices: invoices && invoices.slice(0, 100),
       finance: invoices && {
-        invoiced, outstanding, paid: invoiced - outstanding, overdue: balance(billed.filter((row) => row.dueDate < new Date())),
+        invoiced: invoiced.toNumber(), outstanding, paid: paid.toNumber(), overdue: overdue.toNumber(),
         creditUsed: limit ? Math.round(outstanding / limit * 100) : null,
       },
     };

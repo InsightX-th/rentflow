@@ -262,6 +262,7 @@ export interface StockMove {
 export interface Payment {
   id: string;
   invoiceId: string;
+  requestId?: string | null;
   amount: Money;
   method: "TRANSFER" | "CASH" | "CARD" | "QR";
   reference: string | null;

@@ -1,5 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { canAccess, type Subject } from "../auth/permissions";
+import { overdueInvoices } from "../invoices/balance";
 import { PrismaService } from "../prisma/prisma.service";
 import { crewConflicts, upcomingStock } from "./problems";
 
@@ -31,7 +32,7 @@ export class AlertsService {
       may("rentals") ? this.late(now) : [],
       may("equipment") && may("rentals") ? this.shortages(now, horizon) : [],
       may("team") ? this.conflicts(today, horizon) : [],
-      may("invoices") ? this.unpaid(today) : [],
+      may("invoices") ? this.unpaid(now) : [],
       may("inspections") ? this.damage(lastWeek) : [],
       may("tasks") ? this.tasks(viewer.id, now) : [],
       may("rentals") ? this.accepted(lastWeek) : [],
@@ -67,9 +68,9 @@ export class AlertsService {
     }));
   }
 
-  private async unpaid(today: Date): Promise<Alert[]> {
+  private async unpaid(now: Date): Promise<Alert[]> {
     const rows = await this.db.invoice.findMany({
-      where: { status: { in: ["SENT", "PARTIAL", "OVERDUE"] }, dueDate: { lt: today } }, orderBy: { dueDate: "asc" }, take: 20,
+      where: overdueInvoices(now), orderBy: { dueDate: "asc" }, take: 20,
       select: { id: true, number: true, total: true, paid: true, dueDate: true, customer: { select: { name: true } } },
     });
     return rows.map((row) => ({

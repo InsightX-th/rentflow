@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "@prisma/client";
 import { canAccess, type Subject } from "../auth/permissions";
+import { invoiceBalance, overdueInvoices } from "../invoices/balance";
 import { rentalRules } from "../projects/pricing";
 import { PrismaService } from "../prisma/prisma.service";
 
@@ -118,13 +119,12 @@ export class KpiService {
       this.db.invoice.aggregate({ where, _sum: { total: true, paid: true }, _count: true });
     const [outstanding, overdue, received, drafts] = await Promise.all([
       open({ status: { in: unpaid } }),
-      open({ status: { in: unpaid }, dueDate: { lt: this.today() } }),
+      open(overdueInvoices()),
       this.db.payment.aggregate({ where: { paidAt: { gte: this.month() } }, _sum: { amount: true }, _count: true }),
       this.db.invoice.count({ where: { status: "DRAFT" } }),
     ]);
-    const balance = (row: typeof outstanding) => amount(row._sum.total) - amount(row._sum.paid);
     return {
-      outstanding: balance(outstanding), outstandingCount: outstanding._count, overdue: balance(overdue), overdueCount: overdue._count,
+      outstanding: invoiceBalance(outstanding._sum), outstandingCount: outstanding._count, overdue: invoiceBalance(overdue._sum), overdueCount: overdue._count,
       received: amount(received._sum.amount), receivedCount: received._count, drafts,
     };
   }

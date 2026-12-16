@@ -210,6 +210,9 @@ test("assistant: uses a local server, looks things up within the person's permis
     assert.deepEqual(await app.call("ai-provider/models", "OWNER", "POST", connection), { models: ["test-model"] });
     const saved = await app.call("ai-provider", "OWNER", "PUT", { ...connection, name: "Local", apiKey: "secret-key", headers: [{ name: "X-Team", value: "secret-header" }], models: [model] });
     assert.equal(JSON.stringify([saved, await app.call("ai-provider"), await app.call("assistant")]).includes("secret-"), false);
+    const stored = await app.db.aiProvider.findFirstOrThrow();
+    assert.match(stored.apiKey, /^rf:v1:/);
+    assert.ok(!JSON.stringify(stored.headers).includes("secret-header"));
     // Left empty, the key is kept for this server, and never sent to another one.
     const again = { ...connection, headers: [{ name: "X-Team", value: "" }] };
     await app.call("ai-provider", "OWNER", "PUT", { ...again, name: "Local", models: [model] });

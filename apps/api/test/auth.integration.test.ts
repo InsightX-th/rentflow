@@ -72,6 +72,31 @@ test("the owner decides what a role can see, and nobody else can", async () => {
   }
 });
 
+test("revoking invoice access updates search, alerts and dashboard in the same session", async () => {
+  const number = "PRIVATE-" + app.key;
+  const customer = await app.db.customer.create({ data: { name: "Test account" } });
+  const invoice = await app.db.invoice.create({ data: {
+    number, customerId: customer.id, status: "SENT", dueDate: new Date(Date.now() - 5 * 86_400_000),
+    subtotal: 150, vat: 0, total: 150,
+  } });
+  const search = () => app.call<Row[]>(`workspace/search?q=${number}`, "FINANCE");
+  const alerts = () => app.call<Row[]>("workspace/alerts", "FINANCE");
+  try {
+    expect(await search()).toContainEqual(expect.objectContaining({ id: invoice.id }));
+    expect(await alerts()).toContainEqual(expect.objectContaining({ id: "invoice:" + invoice.id }));
+    expect(await app.call("dashboard/stats", "FINANCE")).toHaveProperty("receivables");
+    await app.call("roles/FINANCE", "OWNER", "PUT", { permissions: [{ resource: "invoices", level: "NONE" }] });
+    await app.call("invoices/" + invoice.id, "FINANCE", "GET", undefined, 403);
+    expect(await search()).toEqual([]);
+    expect(await alerts()).not.toContainEqual(expect.objectContaining({ id: "invoice:" + invoice.id }));
+    expect(await app.call("dashboard/stats", "FINANCE")).not.toHaveProperty("receivables");
+  } finally {
+    await app.db.rolePermission.deleteMany({ where: { role: "FINANCE", resource: "invoices" } });
+    await app.db.invoice.delete({ where: { id: invoice.id } });
+    await app.db.customer.delete({ where: { id: customer.id } });
+  }
+});
+
 test("company details are validated before they reach documents", async () => {
   const company = { nameTh: "บริษัท ทดสอบ จำกัด", nameEn: "", taxId: "0105500000000", branch: "สำนักงานใหญ่", address: "กรุงเทพฯ", phone: "02-000-0000", email: "", website: "", logo: null, banks: [{ name: "ธนาคารทดสอบ", account: "000-0-00000-0" }] };
   expect(await app.call("company", "OWNER", "PUT", company)).toMatchObject({ nameTh: company.nameTh, banks: company.banks });

@@ -1,4 +1,5 @@
 import type { Browser, ElementHandle } from "puppeteer-core";
+import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -459,6 +460,29 @@ test("invoices: create, send, take a payment, print both", async () => {
   await ui.sees(id("INV"));
 });
 
+test("payment recovery: check a lost response before accepting the final ten satang", async () => {
+  const customer = await app.db.customer.create({ data: { name: id("Installments") } });
+  const invoice = await app.db.invoice.create({ data: {
+    number: id("RECOVER"), customerId: customer.id, status: "SENT", dueDate: new Date(day(1)),
+    subtotal: 100.1, vat: 0, total: 100.1,
+  } });
+  const requestId = randomUUID();
+  const key = `rentflow:payment:${app.ids.get("OWNER")}:${invoice.id}`;
+  await ui.go(`/invoices/${invoice.id}`);
+  await app.call(`invoices/${invoice.id}/payments`, "OWNER", "POST", { amount: "100", requestId });
+  await ui.page.evaluate((name, value) => sessionStorage.setItem(name, value), key, requestId);
+  await ui.press("บันทึกรับชำระ");
+  await ui.until((name) => !sessionStorage.getItem(name), "the previous payment was confirmed", key);
+  expect(await app.db.payment.count({ where: { invoiceId: invoice.id } })).toBe(1);
+  await ui.press("บันทึกรับชำระ");
+  await ui.fill("จำนวนเงิน", "0.10");
+  await ui.save();
+  const paid = await app.db.invoice.findUniqueOrThrow({ where: { id: invoice.id }, include: { payments: true } });
+  expect(paid.status).toBe("PAID");
+  expect(paid.payments).toHaveLength(2);
+  expect(paid.payments.every((payment) => payment.requestId)).toBe(true);
+});
+
 test("operations: every form saves", async () => {
   const forms: { path: string; open: string; fields: [string, string][]; count: () => Promise<number> }[] = [
     { path: "/tasks", open: "งานใหม่", fields: [["ชื่องาน", id("งานย่อย")], ["กำหนดส่ง", day(1)], ["สถานะ", "กำลังดำเนินการ"]], count: () => app.db.task.count({ where: { title: id("งานย่อย"), status: "IN_PROGRESS" } }) },
@@ -715,7 +739,7 @@ test("settings: warehouses, price rules and a local AI that answers", async () =
     await ui.press("local/qwen");
     await ui.press("บันทึกการตั้งค่า AI");
     await ui.sees("บันทึกคีย์ไว้แล้ว");
-    expect(await app.db.aiProvider.findFirstOrThrow()).toMatchObject({ name: "AI ในบ้าน", apiKey: "local-key" });
+    expect(await app.db.aiProvider.findFirstOrThrow()).toMatchObject({ name: "AI ในบ้าน", apiKey: expect.stringMatching(/^rf:v1:/) });
     // The panel is still open beside the settings page, and now it has a model.
     const question = await ui.page.waitForSelector("textarea[aria-label=คำถาม]");
     await question?.type("ไมค์ว่างกี่ตัว");
@@ -893,7 +917,7 @@ test("email alerts: the owner sets up sending, a person chooses what to get", as
   await ui.fill("คีย์ API ของ Resend", "re_not_a_real_key");
   await ui.press("บันทึกการตั้งค่าอีเมล");
   await ui.sees("บันทึกคีย์ไว้แล้ว");
-  expect(await app.db.mailSettings.findFirstOrThrow()).toMatchObject({ enabled: false, apiKey: "re_not_a_real_key", senderEmail: "noreply@rent.test" });
+  expect(await app.db.mailSettings.findFirstOrThrow()).toMatchObject({ enabled: false, apiKey: expect.stringMatching(/^rf:v1:/), senderEmail: "noreply@rent.test" });
   expect(await ui.page.content()).not.toContain("re_not_a_real_key");
 
   await ui.press("เมนูผู้ใช้");
@@ -932,6 +956,7 @@ test("a role only sees what the owner allows", async () => {
 });
 
 test("bell: counts what is unread, opens the right page, remembers what was read", async () => {
+  const reminder = await app.db.task.create({ data: { title: id("พรุ่งนี้"), dueAt: new Date(Date.now() + 86_400_000), createdById: app.ids.get("OWNER")! } });
   const task = await app.db.task.create({ data: { title: id("ด่วนมาก"), dueAt: new Date(Date.now() - 3_600_000), createdById: app.ids.get("OWNER")! } });
   const bell = () => ui.page.$eval('button[aria-label^="การแจ้งเตือน"]', (el) => Number(/\d+/.exec(el.getAttribute("aria-label") ?? "")?.[0] ?? 0));
   await ui.go("/dashboard");
@@ -946,16 +971,21 @@ test("bell: counts what is unread, opens the right page, remembers what was read
   await ui.page.click('button[aria-label^="การแจ้งเตือน"]');
   await ui.press("อ่านทั้งหมด");
   await expect.poll(bell).toBe(0);
-  await ui.go("/projects");
-  await ui.page.waitForNetworkIdle();
+  const reloadAlerts = async (path: string) => {
+    const [response] = await Promise.all([
+      ui.page.waitForResponse((res) => new URL(res.url()).pathname === "/api/proxy/workspace/alerts"),
+      ui.go(path),
+    ]);
+    expect(response.status()).toBe(200);
+  };
+  await reloadAlerts("/projects");
   expect(await bell()).toBe(0);
 
   const open = () => ui.page.click('button[aria-label^="การแจ้งเตือน"]');
   await open();
   await ui.press("ลบทั้งหมด");
   await ui.sees("ไม่มีเรื่องที่ต้องจัดการ");
-  await ui.go("/dashboard");
-  await ui.page.waitForNetworkIdle();
+  await reloadAlerts("/dashboard");
   await open();
   await ui.sees("ไม่มีเรื่องที่ต้องจัดการ");
   // Something new still gets through.
@@ -966,7 +996,7 @@ test("bell: counts what is unread, opens the right page, remembers what was read
   await ui.sees(id("เรื่องใหม่"));
   await ui.press("แสดงที่ลบไว้");
   await ui.sees(id("ด่วนมาก"));
-  await app.db.task.deleteMany({ where: { id: { in: [task.id, fresh.id] } } });
+  await app.db.task.deleteMany({ where: { id: { in: [task.id, fresh.id, reminder.id] } } });
 });
 
 test("header: company menu leads to a warehouse, and pages are wide but not edge to edge", async () => {

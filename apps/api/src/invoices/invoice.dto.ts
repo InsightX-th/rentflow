@@ -1,5 +1,5 @@
 import { Prisma } from "@prisma/client";
-import { IsIn, IsOptional, IsString, MaxLength } from "class-validator";
+import { IsIn, IsOptional, IsString, IsUUID, MaxLength } from "class-validator";
 import { Connect, ConnectDto, DateInput, IfProvided, JsonInput, Money, Text } from "../rentals/workflow";
 
 export class InvoiceDto {
@@ -19,6 +19,7 @@ export class InvoiceDto {
 }
 
 export class PaymentDto {
+  @IfProvided() @IsUUID("4") requestId?: string;
   @Money() amount: string | number;
   @IfProvided() @IsIn(["TRANSFER", "CASH", "CARD", "QR"]) method?: string;
   @IsOptional() @Text() reference?: string | null;

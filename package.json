@@ -22,7 +22,7 @@
     "test": "pnpm -r test",
     "db:start": "[ ! -d .data/postgres ] || pg_ctl -D .data/postgres status > /dev/null || pg_ctl -D .data/postgres -l .data/postgres.log -o '-p 55432' -w start",
     "db:stop": "pg_ctl -D .data/postgres stop",
-    "test:full": "pnpm db:start && pnpm build && pnpm test && pnpm --filter @rentflow/api exec vitest run --project integration && pnpm --filter @rentflow/api exec vitest run --project e2e"
+    "test:full": "pnpm db:generate && pnpm lint && pnpm typecheck && pnpm db:start && pnpm build && pnpm test && pnpm --filter @rentflow/api exec vitest run --project integration && pnpm --filter @rentflow/api exec vitest run --project e2e"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",
