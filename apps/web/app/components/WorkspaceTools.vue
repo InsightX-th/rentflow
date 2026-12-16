@@ -1,91 +1,50 @@
 <template>
   <div class="flex items-center gap-1">
-    <button
-      type="button"
-      class="mx-auto hidden h-10 w-full max-w-md items-center gap-2.5 rounded-xl border border-default bg-muted px-3 text-sm text-muted hover:border-accented sm:flex"
-      @click="dialog = 'search'"
-    >
-      <UIcon name="solar:magnifier-linear" class="size-4.5 shrink-0" />
-      <span class="truncate">ค้นหาโปรเจกต์ ลูกค้า อุปกรณ์ เอกสาร…</span>
-      <span class="ml-auto hidden gap-1 md:flex"><UKbd value="meta" /><UKbd>K</UKbd></span>
-    </button>
-    <UButton icon="solar:magnifier-linear" variant="ghost" color="neutral" size="lg" class="ml-auto sm:hidden" aria-label="ค้นหาทั่วระบบ" @click="dialog = 'search'" />
-    <UButton icon="solar:book-2-linear" variant="ghost" color="neutral" size="lg" class="hidden sm:inline-flex" aria-label="คู่มือเริ่มต้น" @click="dialog = 'help'" />
+    <GlobalSearch v-if="wide" ref="search" class="mx-auto w-full max-w-md" />
+    <template v-else>
+      <UButton icon="solar:magnifier-linear" variant="ghost" color="neutral" size="lg" class="ml-auto" aria-label="ค้นหาทั่วระบบ" @click="show" />
+      <!-- Phones have no room for the field beside the buttons, so it takes over the header while in use. -->
+      <div v-if="searching" class="absolute inset-x-0 top-0 z-40 flex h-14 items-center gap-1 border-b border-default bg-default px-3">
+        <GlobalSearch ref="search" class="min-w-0 flex-1" @done="searching = false" />
+        <UButton variant="ghost" color="neutral" @click="searching = false">ปิด</UButton>
+      </div>
+    </template>
+    <UButton icon="solar:book-2-linear" variant="ghost" color="neutral" size="lg" class="hidden sm:inline-flex" aria-label="คู่มือเริ่มต้น" @click="help = true" />
     <AlertsMenu />
     <UButton v-if="can('assistant', 'write')" icon="solar:magic-stick-3-linear" variant="soft" size="lg" class="shrink-0 whitespace-nowrap" aria-label="ผู้ช่วย AI" :aria-expanded="assistantOpen" @click="assistantOpen = !assistantOpen"><span class="hidden md:inline">ผู้ช่วย AI</span></UButton>
-    <UModal :open="Boolean(dialog)" :title="dialog === 'search' ? 'ค้นหาทั่วระบบ' : 'คู่มือเริ่มต้น'" @update:open="close">
+    <UModal v-model:open="help" title="คู่มือเริ่มต้น">
       <template #body>
-        <div class="space-y-3">
-          <UAlert v-if="error" color="error" :title="error" />
-          <template v-if="dialog === 'search'">
-            <form class="flex items-end gap-2" @submit.prevent="find">
-              <UFormField label="คำค้น" class="w-full">
-                <UInput v-model="query" autofocus class="w-full" minlength="2" maxlength="100" />
-              </UFormField>
-              <UButton type="submit" :loading="busy" :disabled="query.trim().length < 2">ค้นหา</UButton>
-            </form>
-            <p v-if="searched && !busy && !error && !results.length" role="status" class="text-muted">ไม่พบผลลัพธ์</p>
-            <ul v-if="results.length" class="divide-y divide-default">
-              <li v-for="hit in results" :key="`${hit.type}:${hit.id}`" class="py-2">
-                <NuxtLink :to="href(hit)" class="text-primary" @click="close(false)">{{ hit.label }}</NuxtLink>
-                <span class="ml-2 text-sm text-muted">{{ kinds[hit.type] }} {{ hit.detail }}</span>
-              </li>
-            </ul>
-          </template>
-          <template v-else>
-            <ol class="list-decimal space-y-2 pl-5">
-              <li>สร้างลูกค้าและโปรเจกต์ แล้วกำหนดช่วงวันใช้งาน</li>
-              <li>เปิดงานเช่า เลือกอุปกรณ์และตรวจจำนวนพร้อมใช้ก่อนจอง</li>
-              <li>เปิดรายการจองเพื่อเบิกออกงานและรับคืน</li>
-              <li>สร้างเอกสารในศูนย์เอกสาร และบันทึกรับชำระจากใบแจ้งหนี้</li>
-            </ol>
-          </template>
-        </div>
+        <ol class="list-decimal space-y-2 pl-5">
+          <li>สร้างลูกค้าและโปรเจกต์ แล้วกำหนดช่วงวันใช้งาน</li>
+          <li>เปิดโปรเจกต์ ไปที่แท็บอุปกรณ์ เลือกของที่ว่างในช่วงนั้น แล้วสร้างใบเสนอราคา</li>
+          <li>สแกนเบิกของออกงาน และสแกนรับคืนเมื่อจบงาน</li>
+          <li>ออกใบแจ้งหนี้จากแท็บการเงิน และบันทึกรับชำระ</li>
+        </ol>
       </template>
     </UModal>
   </div>
 </template>
 
 <script setup lang="ts">
-type SearchKind = "projects" | "equipment" | "customers" | "invoices";
-interface SearchHit { id: string; type: SearchKind; label: string; detail?: string }
-
 const { can } = useCan();
 const { open: assistantOpen } = useAssistant();
-const dialog = ref<"search" | "help">();
-const query = ref("");
-const results = ref<SearchHit[]>([]);
-const error = ref("");
-const busy = ref(false);
-const searched = ref(false);
-const kinds: Record<SearchKind, string> = { projects: "โปรเจกต์", equipment: "อุปกรณ์", customers: "ลูกค้า", invoices: "ใบแจ้งหนี้" };
-
-defineShortcuts({ meta_k: () => { dialog.value = "search"; } });
-
-const href = (hit: SearchHit) => {
-  if (hit.type === "customers") return { path: "/customers", query: { q: hit.label } };
-  return `/${hit.type === "equipment" ? "catalog" : hit.type}/${encodeURIComponent(hit.id)}`;
+const help = ref(false);
+const searching = ref(false);
+const search = useTemplateRef<{ focus: () => void }>("search");
+const wide = ref(true);
+const show = async () => {
+  searching.value = true;
+  await nextTick();
+  search.value?.focus();
 };
+defineShortcuts({ meta_k: { usingInput: true, handler: () => { if (wide.value) search.value?.focus(); else void show(); } } });
 
-const find = async () => {
-  if (query.value.trim().length < 2 || busy.value) return;
-  busy.value = true;
-  error.value = "";
-  searched.value = true;
-  try {
-    results.value = await $fetch<SearchHit[]>("/api/proxy/workspace/search", { query: { q: query.value.trim() } });
-  } catch {
-    results.value = [];
-    error.value = "ค้นหาไม่สำเร็จ กรุณาลองใหม่";
-  } finally {
-    busy.value = false;
-  }
-};
-
-const close = (isOpen: boolean) => {
-  if (!isOpen) {
-    dialog.value = undefined;
-    error.value = "";
-  }
-};
+let query: MediaQueryList | undefined;
+const update = () => { wide.value = query?.matches ?? true; };
+onMounted(() => {
+  query = window.matchMedia("(min-width: 640px)");
+  query.addEventListener("change", update);
+  update();
+});
+onBeforeUnmount(() => query?.removeEventListener("change", update));
 </script>

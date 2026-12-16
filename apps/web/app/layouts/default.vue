@@ -24,7 +24,7 @@
     </USlideover>
 
     <div class="flex min-w-0 flex-1 flex-col overflow-hidden bg-default lg:my-2 lg:mr-2 lg:rounded-2xl lg:border lg:border-default print:m-0 print:block print:overflow-visible print:border-0 print:bg-white">
-      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-default px-3 sm:px-4 lg:h-16 print:hidden">
+      <header class="relative flex h-14 shrink-0 items-center gap-2 border-b border-default px-3 sm:px-4 lg:h-16 print:hidden">
         <UButton icon="solar:hamburger-menu-linear" variant="ghost" color="neutral" size="lg" class="lg:hidden" :aria-label="t('nav.menu')" @click="mobileOpen = true" />
         <AppLogo collapsed class="lg:hidden" />
         <CompanyMenu />

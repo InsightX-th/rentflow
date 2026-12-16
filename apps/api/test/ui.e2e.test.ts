@@ -812,9 +812,24 @@ test("search, theme and language", async () => {
   await ui.page.keyboard.down(modifier);
   await ui.page.keyboard.press("k");
   await ui.page.keyboard.up(modifier);
-  await ui.fill("คำค้น", id("งาน"));
-  await ui.press("ค้นหา");
-  await ui.sees(id("PRJ"));
+  // The shortcut puts the cursor in the header field; results appear below it while typing.
+  await ui.page.keyboard.type(id("PRJ"));
+  await ui.until(() => document.querySelectorAll("[role=option]").length > 0, "results under the search field");
+  expect(await ui.page.$("[role=dialog]")).toBeNull();
+  await ui.page.keyboard.press("Enter");
+  await ui.until(() => /^\/projects\/.+/.test(location.pathname), "the project found");
+  expect(await ui.page.$eval("input[type=search]", (el) => (el as HTMLInputElement).value)).toBe("");
+  await ui.page.type("input[type=search]", `ไม่มี${key}`);
+  await ui.sees(`ไม่พบ “ไม่มี${key}”`);
+  await ui.page.keyboard.press("Escape");
+  await ui.page.setViewport({ width: 390, height: 844 });
+  await ui.go("/dashboard");
+  await ui.press("ค้นหาทั่วระบบ");
+  await ui.page.keyboard.type(id("QT"));
+  await ui.page.waitForSelector("[role=option]");
+  await ui.page.click("[role=option]");
+  await ui.until(() => location.pathname === "/quotations" && !document.querySelector("input[type=search]"), "the quotation, with the search closed");
+  await ui.page.setViewport({ width: 1440, height: 1000 });
 
   await ui.go("/dashboard");
   for (const [label, dark] of [["มืด", true], ["สว่าง", false]] as const) {

@@ -364,8 +364,10 @@ const errorMessage = (err: unknown): string => {
 
 // ── Filters ───────────────────────────────────────────────────
 const page = ref(1);
-const searchInput = ref("");
-const search = ref("");
+const route = useRoute();
+const searchInput = ref(typeof route.query.q === "string" ? route.query.q : "");
+const search = ref(searchInput.value);
+watch(() => route.query.q, (value) => { searchInput.value = typeof value === "string" ? value : ""; });
 const projectFilter = ref("ALL");
 const statusFilter = ref("ALL");
 
