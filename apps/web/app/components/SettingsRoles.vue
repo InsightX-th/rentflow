@@ -21,19 +21,19 @@
           <p class="text-sm text-muted">ส่วนที่ตั้งเป็น "ไม่เห็น" จะหายจากเมนู และเปิดผ่านลิงก์ตรงไม่ได้ มีผลทันทีกับคนที่ล็อกอินอยู่ เจ้าของระบบเห็นทุกส่วนเสมอ</p>
         </div>
         <ul class="divide-y divide-default">
-          <li v-for="item in data.resources" :key="item.resource" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-6">
+          <li v-for="item in data.resources" :key="item.resource" class="flex flex-col gap-2 px-4 py-3 sm:flex-row sm:py-2 sm:items-center sm:justify-between sm:px-6">
             <span :id="`section-${item.resource}`" class="font-medium">{{ t(`settings.resources.${item.resource}`) }}</span>
-            <div class="grid grid-flow-col auto-cols-fr rounded-xl bg-muted p-1 sm:w-80" role="radiogroup" :aria-labelledby="`section-${item.resource}`">
+            <div class="grid grid-flow-col auto-cols-fr rounded-lg bg-muted p-0.5 sm:w-60" role="radiogroup" :aria-labelledby="`section-${item.resource}`">
               <button
                 v-for="level in levels.filter((option) => option.value !== 'WRITE' || !item.readOnly)"
                 :key="level.value"
                 type="button"
                 role="radio"
                 :aria-checked="draft[item.resource] === level.value"
-                class="flex min-h-10 items-center justify-center gap-1.5 rounded-lg px-2 text-sm"
+                class="flex min-h-10 items-center justify-center gap-1 rounded-md px-1.5 text-xs sm:min-h-7"
                 :class="draft[item.resource] === level.value ? ['bg-panel font-semibold shadow-sm', level.tone] : 'text-muted hover:text-highlighted'"
                 @click="draft[item.resource] = level.value"
-              ><UIcon :name="level.icon" class="size-4 shrink-0" />{{ level.label }}</button>
+              ><UIcon :name="level.icon" class="size-3.5 shrink-0" />{{ level.label }}</button>
             </div>
           </li>
         </ul>
