@@ -47,3 +47,22 @@ export class RentalRulesDto {
   @IsNumber(range) @Min(0) @Max(1000) extraDayRate!: number;
   @IsInt() @Min(1) @Max(24) overtimeHours!: number;
 }
+
+const MAX_LOG_DAYS = 3650;
+
+export class LogRetentionDto {
+  /** null keeps everything; leaving the field out is an error, not "keep". */
+  @ValidateIf((_, value) => value !== null)
+  @IsInt({ message: "จำนวนวันต้องเป็นจำนวนเต็ม" })
+  @Min(1, { message: "เก็บประวัติอย่างน้อย 1 วัน" })
+  @Max(MAX_LOG_DAYS, { message: `เก็บประวัติได้ไม่เกิน ${MAX_LOG_DAYS} วัน` })
+  days!: number | null;
+}
+
+export class ExpiredLogsQuery {
+  @Type(() => Number)
+  @IsInt({ message: "จำนวนวันต้องเป็นจำนวนเต็ม" })
+  @Min(1)
+  @Max(MAX_LOG_DAYS)
+  days!: number;
+}

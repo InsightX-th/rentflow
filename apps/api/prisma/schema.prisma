@@ -664,6 +664,7 @@ model CompanyProfile {
   dayRates      Json    @default("[1,1.5,2,2.5,3,3.25,3.5]") // price multiplier for 1, 2, 3… days
   extraDayRate  Decimal @default(0.25) @db.Decimal(6, 2) // added per day beyond the list
   overtimeHours Int     @default(8) // hours a day before overtime starts
+  logRetentionDays Int? // activity and sign-in rows older than this are deleted; null = kept forever
   updatedAt DateTime @updatedAt
 
   @@map("company_profile")

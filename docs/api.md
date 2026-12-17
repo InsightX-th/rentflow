@@ -21,7 +21,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 
 ## Route ทั้งหมด
 
-149 route จาก [controllers](../apps/api/src) path ในคอลัมน์กลางต่อจาก path หลัก คอลัมน์ขวาคือส่วนที่ต้องมีสิทธิ์ใน [permissions.ts](../apps/api/src/auth/permissions.ts) โดย `GET` ต้องการระดับ `READ` และ method อื่นต้องการ `WRITE`
+152 route จาก [controllers](../apps/api/src) path ในคอลัมน์กลางต่อจาก path หลัก คอลัมน์ขวาคือส่วนที่ต้องมีสิทธิ์ใน [permissions.ts](../apps/api/src/auth/permissions.ts) โดย `GET` ต้องการระดับ `READ` และ method อื่นต้องการ `WRITE`
 
 | Path หลัก | Method และ path ย่อย | สิทธิ์ |
 | --- | --- | --- |
@@ -30,7 +30,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | `/assistant` | `GET /` · `POST /chat` | `assistant` · ถามเป็น POST จึงต้องมีสิทธิ์เขียน |
 | `/auth` | `POST /login` · `POST /logout` · `GET /me` | เข้าสู่ระบบ จำกัด 10 ครั้งต่อนาที |
 | `/catalog` | `GET, POST /categories` · `PATCH, DELETE /categories/:id` · `GET, POST /kits` · `PATCH /kits/:id` | `equipment` |
-| `/company` | `GET, PUT /` · `PUT /rules` | `OWNER` · ข้อมูลบริษัทและกฎราคาหลายวัน |
+| `/company` | `GET, PUT /` · `PUT /rules` · `GET, PUT /logs` · `GET /logs/expired` | `OWNER` · ข้อมูลบริษัท กฎราคาหลายวัน และจำนวนวันที่เก็บประวัติ |
 | `/customers` | `GET, POST /` · `GET, PATCH, DELETE /:id` · `GET /:id/summary` | `customers` |
 | `/dashboard` | `GET /operations` · `GET /overview` · `GET /revenue-trend` · `GET /stats` · `GET /upcoming` | ผู้ใช้ที่ล็อกอิน ผลกรองตามสิทธิ์ · `revenue-trend` ใช้สิทธิ์ `reports` |
 | `/equipment` | `GET, POST /` · `GET /options` · `GET, PATCH, DELETE /:id` · `POST /:id/images` · `GET, DELETE /:id/images/:imageId` · `PATCH /:id/images/:imageId/cover` | `equipment` |
