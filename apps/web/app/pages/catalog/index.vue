@@ -3,7 +3,7 @@
     <PageHeader :title="t('catalog.title')" :subtitle="t('catalog.subtitle')">
       <template #actions>
         <UButton to="/catalog/collections" color="neutral" variant="soft">หมวดและแพ็กเกจ</UButton>
-        <UButton v-if="canWrite" color="primary" icon="solar:add-linear" @click="openCreate">
+        <UButton v-if="canWrite" color="primary" icon="solar:add-linear" to="/catalog/new">
           {{ t("catalog.create") }}
         </UButton>
       </template>
@@ -54,7 +54,7 @@
       >
         {{ t("common.clearFilters") }}
       </UButton>
-      <UButton v-else-if="canWrite" color="primary" size="sm" @click="openCreate">
+      <UButton v-else-if="canWrite" color="primary" size="sm" to="/catalog/new">
         {{ t("catalog.create") }}
       </UButton>
     </EmptyState>
@@ -70,7 +70,7 @@
               <th class="px-4 py-3 font-medium">{{ t("catalog.name") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("catalog.brand") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("catalog.category") }}</th>
-              <th class="px-4 py-3 text-right font-medium">{{ t("catalog.dailyRate") }}</th>
+              <th class="px-4 py-3 text-right font-medium">ค่าเช่า</th>
               <th class="px-4 py-3 text-right font-medium">{{ t("catalog.availableQty") }}</th>
               <th class="px-4 py-3 font-medium">{{ t("common.status") }}</th>
               <th v-if="canWrite" class="px-4 py-3 text-right font-medium">{{ t("common.actions") }}</th>
@@ -85,17 +85,23 @@
             >
               <td class="px-4 py-3 font-mono text-xs text-toned sm:whitespace-nowrap">{{ item.sku }}</td>
               <td class="px-4 py-3">
-                <NuxtLink
-                  :to="`/catalog/${item.id}`"
-                  class="font-medium text-default underline-offset-2 hover:text-primary hover:underline"
-                  @click.stop
-                >
-                  {{ item.name }}
-                </NuxtLink>
+                <div class="flex items-center gap-3">
+                  <img v-if="equipmentCover(item)" :src="equipmentCover(item)!" alt="" class="size-10 shrink-0 rounded-md object-cover" loading="lazy">
+                  <div class="min-w-0">
+                    <NuxtLink
+                      :to="`/catalog/${item.id}`"
+                      class="font-medium text-default underline-offset-2 hover:text-primary hover:underline"
+                      @click.stop
+                    >
+                      {{ item.name }}
+                    </NuxtLink>
+                    <p v-if="conditionLine(item)" class="text-xs text-muted">{{ conditionLine(item) }}</p>
+                  </div>
+                </div>
               </td>
               <td class="px-4 py-3 text-toned">{{ item.brand }}</td>
               <td class="px-4 py-3 text-toned">{{ item.category }}</td>
-              <td class="px-4 py-3 text-right text-toned tabular-nums">{{ formatMoney(item.dailyRate) }}</td>
+              <td class="px-4 py-3 text-right"><PriceTag :daily-rate="item.dailyRate" :promo-rate="item.promoRate" :rate-type="item.rateType" /></td>
               <td class="px-4 py-3 text-right text-toned tabular-nums">
                 {{ item.availableQty }} / {{ item.totalQty }}
               </td>
@@ -141,13 +147,14 @@
               <p class="mt-0.5 truncate font-mono text-xs text-muted">
                 {{ item.sku }} · {{ item.brand }}
               </p>
+              <p v-if="conditionLine(item)" class="mt-0.5 text-xs text-muted">{{ conditionLine(item) }}</p>
             </div>
             <StatusBadge :status="item.status" kind="equipment" class="shrink-0" />
           </div>
           <div class="mt-3 flex items-center justify-between gap-2">
-            <p class="min-w-0 truncate text-sm text-toned">
-              {{ formatMoney(item.dailyRate) }}
-              <span class="text-muted">· {{ item.availableQty }}/{{ item.totalQty }}</span>
+            <p class="min-w-0 text-sm">
+              <PriceTag :daily-rate="item.dailyRate" :promo-rate="item.promoRate" :rate-type="item.rateType" />
+              <span class="text-muted"> · {{ item.availableQty }}/{{ item.totalQty }}</span>
             </p>
             <UDropdownMenu v-if="canWrite" :items="moreMenuItems(item)">
               <UButton
@@ -168,7 +175,6 @@
     </div>
 
     <!-- ── Create / edit modal ───────────────────────────── -->
-    <EquipmentFormModal v-model:open="modalOpen" :equipment="editingEquipment" @saved="refresh" />
 
     <!-- ── Delete confirm ────────────────────────────────── -->
     <ConfirmDialog
@@ -188,7 +194,6 @@ import type { Equipment, Paginated } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
-const { formatMoney } = useFormat();
 const api = useApi();
 const toast = useToast();
 const router = useRouter();
@@ -227,12 +232,22 @@ const query = computed(() => ({
   pageSize: PAGE_SIZE,
   search: search.value || undefined,
   status: status.value === "ALL" ? undefined : status.value,
+  rootOnly: true,
 }));
 
 const { data, pending, error, refresh } = await useFetch<Paginated<Equipment>>(
   "/api/proxy/equipment",
   { query },
 );
+
+/** Every condition of a product under its name, best first: "สภาพ 100% / สภาพ 80%". */
+const conditionLine = (item: Equipment): string =>
+  [item, ...(item.variants ?? [])]
+    .map((row) => row.conditionPercent)
+    .filter((percent): percent is number => percent != null)
+    .sort((a, b) => b - a)
+    .map((percent) => `สภาพ ${percent}%`)
+    .join(" / ");
 
 const hasActiveFilters = computed(
   () => search.value !== "" || status.value !== "ALL",
@@ -246,18 +261,7 @@ const clearFilters = () => {
 };
 
 // ── Create / edit modal ──────────────────────────────────────
-const modalOpen = ref(false);
-const editingEquipment = ref<Equipment | null>(null);
-
-const openCreate = () => {
-  editingEquipment.value = null;
-  modalOpen.value = true;
-};
-
-const openEdit = (item: Equipment) => {
-  editingEquipment.value = item;
-  modalOpen.value = true;
-};
+const openEdit = (item: Equipment) => router.push(`/catalog/edit/${item.parentId ?? item.id}`);
 
 // ── Delete ───────────────────────────────────────────────────
 const deleteTarget = ref<Equipment | null>(null);

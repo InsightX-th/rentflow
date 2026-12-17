@@ -29,11 +29,11 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | `/ai-provider` | `GET, PUT, DELETE /` · `POST /models` · `GET, POST /skills` · `PATCH, DELETE /skills/:id` | `OWNER` · ปลายทาง AI และ skill |
 | `/assistant` | `GET /` · `POST /chat` | `assistant` · ถามเป็น POST จึงต้องมีสิทธิ์เขียน |
 | `/auth` | `POST /login` · `POST /logout` · `GET /me` | เข้าสู่ระบบ จำกัด 10 ครั้งต่อนาที |
-| `/catalog` | `GET, POST /categories` · `PATCH /categories/:id` · `GET, POST /kits` · `PATCH /kits/:id` | `equipment` |
+| `/catalog` | `GET, POST /categories` · `PATCH, DELETE /categories/:id` · `GET, POST /kits` · `PATCH /kits/:id` | `equipment` |
 | `/company` | `GET, PUT /` · `PUT /rules` | `OWNER` · ข้อมูลบริษัทและกฎราคาหลายวัน |
 | `/customers` | `GET, POST /` · `GET, PATCH, DELETE /:id` · `GET /:id/summary` | `customers` |
 | `/dashboard` | `GET /operations` · `GET /overview` · `GET /revenue-trend` · `GET /stats` · `GET /upcoming` | ผู้ใช้ที่ล็อกอิน ผลกรองตามสิทธิ์ · `revenue-trend` ใช้สิทธิ์ `reports` |
-| `/equipment` | `GET, POST /` · `GET, PATCH, DELETE /:id` | `equipment` |
+| `/equipment` | `GET, POST /` · `GET /options` · `GET, PATCH, DELETE /:id` · `POST /:id/images` · `GET, DELETE /:id/images/:imageId` · `PATCH /:id/images/:imageId/cover` | `equipment` |
 | `/inspections` | `GET, POST /` | `inspections` |
 | `/inventory` | `GET /board` · `PATCH /board/:projectId` · `GET, POST /moves` · `GET /stock` · `GET, POST /warehouses` · `PATCH /warehouses/:id` | `inventory` |
 | `/inventory/units` | `GET, POST /` · `PATCH /:id` · `POST /generate-codes` · `GET /labels` | `inventory` |
@@ -74,6 +74,16 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 
 ## วันที่ รายงาน และข้อผิดพลาด
 
+- อุปกรณ์ (`/equipment`) มี `promoRate` ค่าเช่าโปรโมชันต่อวัน ต้องน้อยกว่า `dailyRate` ถ้ามีค่า การจอง ใบเสนอราคา รายงาน และชุดอุปกรณ์คิดด้วยราคานี้แทน (`rentalRate` ใน `projects/pricing.ts`) ส่ง `null` เพื่อเลิกโปร
+- สินค้าเดียวหลายสภาพ: แต่ละสภาพเป็นอุปกรณ์ 1 รุ่นที่มี `conditionPercent` ของตัวเอง (บังคับตอนสร้าง และแก้เป็น `null` ไม่ได้ ได้ 400 "กรุณาระบุสภาพสินค้า (%)") และชี้ `parentId` ไปที่สินค้าหลักได้ลึกชั้นเดียว `GET /equipment?rootOnly=true` คืนเฉพาะสินค้าหลักพร้อม `variants` และค้นหาเจอจากสภาพใดก็ได้ ลบสินค้าหลักที่ยังมีสภาพอื่นได้ 409
+- รูปสภาพสินค้า: `POST /equipment/:id/images` (multipart ช่อง `file`, PNG/JPG/WebP ตรวจจากเนื้อไฟล์ ไม่เกิน 10MB, 20 รูปต่อรุ่น), `GET /equipment/:id/images/:imageId` (ส่งไฟล์หลังตรวจ session), `PATCH .../cover` ย้ายเป็นรูปปก, `DELETE .../:imageId` เก็บใน S3 bucket ส่วนตัว ไม่มี URL สาธารณะ
+- `subcategory` หมวดหมู่ย่อยแบบข้อความ, `spec` คุณสมบัติสินค้าเป็นรายการ `[{ name, value }]` (ชื่อ ≤80 ค่า ≤200 ตัวอักษร สูงสุด 50 รายการ รูปแบบอื่นได้ 400) ฟอร์มส่งค่าเดียวกันให้ทุกสภาพ `GET /equipment/options` คืน `subcategories` แยกตามหมวด และ `attributes` ชื่อคุณสมบัติที่เคยใช้
+- `rateType` บอกวิธีคิด `dailyRate`: `DAILY` (ค่าเริ่มต้น) คิดต่อวันคูณตัวคูณวันเช่า, `FLAT` เหมาจ่ายครั้งเดียวต่อการจอง ไม่คูณวัน (`bookingPrice` ใช้ตัวคูณ 1) บรรทัดใบเสนอราคาจะเขียน "เหมาจ่าย"
+- `slug` คือชื่อสินค้าใน URL (a-z 0-9 และขีด -) ไม่ซ้ำกัน ใส่ได้เฉพาะสินค้าหลัก ใส่ที่สภาพย่อยได้ 400 ซ้ำได้ 409 ค้นหาในรายการด้วย slug ได้
+- `POST /equipment/products` (สร้าง) และ `PUT /equipment/products/:id` (แก้ทั้งชุดจากสินค้าหลัก) รับ multipart: ช่อง `product` เป็น JSON (ข้อมูลร่วม, `conditions[]` ที่มี `cover`/`gallery` เป็น `{ file: n }` หรือ `{ image: id }`, `removedConditionIds`) และช่อง `files` ไม่เกิน 60 ไฟล์ 10MB ต่อไฟล์ รวม 90MB อัปโหลดรูปก่อนแล้วเขียนทุกแถวใน transaction เดียว พังตรงไหนก็ไม่มีอะไรถูกบันทึกและรูปที่อัปโหลดถูกลบคืน รูปเดิมที่ไม่ได้ส่งกลับมาถูกลบ
+- `GET /equipment/options` คืนยี่ห้อ รุ่น และหมวดหมู่ที่ใช้อยู่ (รวมหมวดที่สร้างไว้ใน `/catalog/categories`) ให้ฟอร์มแสดงเป็นตัวเลือก
+- `DELETE /catalog/categories/:id` ลบหมวดได้เฉพาะเมื่อไม่มีอุปกรณ์ใช้ ไม่งั้นได้ 409
+- อุปกรณ์รายชิ้นมี `conditionPercent` เป็นสภาพเครื่องแบบจำนวนเต็ม 0 ถึง 100 ส่งได้ทั้งตอน `POST /inventory/units` และ `PATCH /inventory/units/:id` ส่ง `null` เมื่อยังไม่ได้ประเมิน ค่านอกช่วงหรือมีทศนิยมได้ 400
 - รายงานต้องส่ง `from` และ `to` เป็น `YYYY-MM-DD` โดยนับรวมทั้งสองวันตามเวลาไทย เช่น `GET /api/reports/revenue?from=2026-12-01&to=2026-12-31` ดู [รายชื่อรายงาน](../packages/shared/src/reports.ts) และช่วงเวลาที่แต่ละรายงานใช้
 - API จำกัด JSON ที่ 800 KB และใช้ ValidationPipe กับ DTO ที่กำหนดไว้ การเพิ่มช่องในฟอร์มต้องตรวจทั้งชนิดข้อมูลและ DTO
 - `400` ตรวจรูปแบบข้อมูล · `401` ตรวจเซสชัน · `403` ตรวจสิทธิ์ ต้นทาง หรือ Turnstile · `409` โหลดสถานะล่าสุดก่อนลองอีกครั้ง · `429` ชะลอคำขอ

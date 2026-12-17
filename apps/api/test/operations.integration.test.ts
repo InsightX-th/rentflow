@@ -82,9 +82,18 @@ test("suppliers, subrentals, QR and RFID persist", async () => {
   }, 409);
   await db.equipment.update({ where: { id: asset.id }, data: { totalQty: 2, availableQty: 2 } });
   const registered = await call("inventory/units", "WAREHOUSE", "POST", {
-    equipmentId: asset.id, warehouseId: warehouse.id, serialNumber: "extra-" + key,
+    equipmentId: asset.id, warehouseId: warehouse.id, serialNumber: "extra-" + key, conditionPercent: 90,
   }, 201);
   assert.equal(registered.warehouseId, warehouse.id);
+  assert.equal(registered.conditionPercent, 90);
+});
+test("unit condition is a whole percentage that can be updated or cleared", async () => {
+  await call("inventory/units/" + unit.id, "WAREHOUSE", "PATCH", { conditionPercent: 101 }, 400);
+  await call("inventory/units/" + unit.id, "WAREHOUSE", "PATCH", { conditionPercent: 75.5 }, 400);
+  await call("inventory/units/" + unit.id, "TECHNICIAN", "PATCH", { conditionPercent: 80 }, 403);
+  assert.equal((await call("inventory/units/" + unit.id, "WAREHOUSE", "PATCH", { conditionPercent: 75 })).conditionPercent, 75);
+  assert.equal((await call<Row[]>("inventory/units?code=qr-" + key, "TECHNICIAN"))[0].conditionPercent, 75);
+  assert.equal((await call("inventory/units/" + unit.id, "WAREHOUSE", "PATCH", { conditionPercent: null })).conditionPercent, null);
 });
 test("maintenance controls stock and inspections record their author", async () => {
   const payload = { equipmentId: asset.id, unitId: unit.id, type: "REPAIR", status: "OPEN", description: "ตรวจสาย" };

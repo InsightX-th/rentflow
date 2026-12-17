@@ -39,7 +39,7 @@
 | --- | --- |
 | ผู้ใช้และสิทธิ์ | `User`, `Session`, `RolePermission`, `ActivityLog`, `SignIn` (ประวัติเข้าสู่ระบบ ครั้งละหนึ่งแถว) |
 | ลูกค้าและคู่ค้า | `Customer`, `Supplier` |
-| อุปกรณ์และคลัง | `Category`, `Equipment`, `EquipmentUnit`, `EquipmentKit`, `EquipmentKitItem`, `Warehouse`, `StockMove` |
+| อุปกรณ์และคลัง | `Category`, `Equipment` (slug ของสินค้าที่แถวแม่, หมวดหมู่ย่อย `subcategory`, คุณสมบัติ `spec` [{name, value}], `rateType` ต่อวันหรือเหมาจ่าย, ราคาปกติ/โปร `dailyRate`/`promoRate`, สภาพ `conditionPercent`, สภาพอื่นของสินค้าเดียวกันผ่าน `parentId`), `EquipmentImage` (รูปใน S3), `EquipmentUnit` (มีสภาพเครื่อง `conditionPercent` 0–100 ต่อชิ้น), `EquipmentKit`, `EquipmentKitItem`, `Warehouse`, `StockMove` |
 | งานและการจอง | `Project`, `Reservation`, `ReservationUnit`, `Task` |
 | ทีม รถ และเวลา | `Assignment`, `Vehicle`, `TransportTrip`, `TimeLog` |
 | ซ่อม ตรวจ และเช่าช่วง | `MaintenanceLog`, `Inspection`, `Subrental` |

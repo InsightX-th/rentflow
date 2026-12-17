@@ -24,6 +24,7 @@
             <UFormField label="หมายเลขประจำเครื่อง" required><UInput v-model="registerForm.serialNumber" required maxlength="160" class="w-full" /></UFormField>
             <UFormField label="รหัส QR / บาร์โค้ด" help="เว้นว่างไว้ ระบบจะสร้างรหัสให้"><UInput v-model="registerForm.qrCode" maxlength="160" class="w-full" /></UFormField>
             <UFormField label="RFID"><UInput v-model="registerForm.rfidTag" maxlength="160" class="w-full" /></UFormField>
+            <UFormField label="สภาพ (%)" help="0–100 เว้นว่างได้ถ้ายังไม่ได้ประเมิน"><NumberInput v-model="registerForm.conditionPercent" min="0" max="100" step="1" class="w-full" /></UFormField>
             <UButton type="submit" :loading="registerBusy">ลงทะเบียน</UButton>
           </form>
         </template>
@@ -36,16 +37,17 @@
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div>
             <NuxtLink :to="`/catalog/${unit.equipment.id}`" class="font-medium text-primary">{{ unit.equipment.name }}</NuxtLink>
-            <p class="text-sm text-muted">{{ unit.serialNumber }} · {{ unit.warehouse?.name ?? "ไม่ระบุคลัง" }} · {{ operationLabels[unit.status] ?? unit.status }}</p>
+            <p class="text-sm text-muted">{{ unit.serialNumber }} · {{ unit.warehouse?.name ?? "ไม่ระบุคลัง" }} · {{ operationLabels[unit.status] ?? unit.status }} · สภาพ {{ unit.conditionPercent == null ? "ยังไม่ประเมิน" : `${unit.conditionPercent}%` }}</p>
           </div>
           <div class="flex flex-wrap gap-2">
             <UButton :to="{ path: '/scanner/labels', query: { unit: unit.id } }" variant="soft" icon="solar:printer-linear">พิมพ์ฉลาก</UButton>
-            <UButton v-if="can('inventory', 'write')" variant="soft" @click="edit(unit)">ตั้งรหัสอุปกรณ์</UButton>
+            <UButton v-if="can('inventory', 'write')" variant="soft" @click="edit(unit)">แก้รหัสและสภาพ</UButton>
           </div>
         </div>
         <form v-if="selected?.id === unit.id" class="mt-4 flex flex-wrap items-end gap-2" @submit.prevent="saveCodes">
           <UFormField label="QR"><UInput v-model="qrCode" maxlength="160" /></UFormField>
           <UFormField label="RFID"><UInput v-model="rfidTag" maxlength="160" /></UFormField>
+          <UFormField label="สภาพ (%)"><NumberInput v-model="conditionPercent" min="0" max="100" step="1" class="w-28" /></UFormField>
           <UButton type="submit" :loading="saving">บันทึก</UButton>
           <UButton type="button" variant="soft" color="neutral" @click="selected = undefined">ยกเลิก</UButton>
         </form>
@@ -69,6 +71,7 @@ interface Unit {
   status: string;
   qrCode: string | null;
   rfidTag: string | null;
+  conditionPercent: number | null;
   equipment: { id: string; name: string; sku: string };
   warehouse: { id: string; name: string } | null;
 }
@@ -86,10 +89,18 @@ const selected = ref<Unit>();
 const saving = ref(false);
 const qrCode = ref("");
 const rfidTag = ref("");
+const conditionPercent = ref("");
+/** Blank means "not assessed"; anything else must be a whole number from 0 to 100. */
+const conditionValue = (value: string | number): number | null | undefined => {
+  const text = String(value).trim();
+  if (!text) return null;
+  const number = Number(text);
+  return Number.isInteger(number) && number >= 0 && number <= 100 ? number : undefined;
+};
 const registering = ref(false);
 const registerBusy = ref(false);
 const registerError = ref("");
-const registerForm = reactive({ equipmentId: "", warehouseId: "", serialNumber: "", qrCode: "", rfidTag: "" });
+const registerForm = reactive({ equipmentId: "", warehouseId: "", serialNumber: "", qrCode: "", rfidTag: "", conditionPercent: "" });
 const equipmentOptions = ref<{ label: string; value: string }[]>([]);
 const warehouseOptions = ref<{ label: string; value: string }[]>([]);
 
@@ -126,6 +137,7 @@ const edit = (unit: Unit) => {
   selected.value = unit;
   qrCode.value = unit.qrCode ?? "";
   rfidTag.value = unit.rfidTag ?? "";
+  conditionPercent.value = unit.conditionPercent == null ? "" : String(unit.conditionPercent);
 };
 
 const openRegister = async () => {
@@ -133,6 +145,7 @@ const openRegister = async () => {
   registerForm.serialNumber = "";
   registerForm.qrCode = props.mode === "qr" ? code.value : "";
   registerForm.rfidTag = props.mode === "rfid" ? activity.value[0]?.code ?? "" : "";
+  registerForm.conditionPercent = "";
   registering.value = true;
   try {
     const [equipment, warehouses] = await Promise.all([
@@ -148,11 +161,17 @@ const openRegister = async () => {
 
 const registerUnit = async () => {
   if (registerBusy.value || !registerForm.equipmentId || !registerForm.warehouseId || !registerForm.serialNumber.trim()) return;
+  const condition = conditionValue(registerForm.conditionPercent);
+  if (condition === undefined) {
+    registerError.value = "สภาพต้องเป็นจำนวนเต็ม 0 ถึง 100";
+    return;
+  }
   registerBusy.value = true;
   registerError.value = "";
   try {
     const unit = await $fetch<Unit>("/api/proxy/inventory/units", { method: "POST", body: {
       ...registerForm, qrCode: registerForm.qrCode.trim() || null, rfidTag: registerForm.rfidTag.trim() || null,
+      conditionPercent: condition,
     } });
     matches.value = [unit];
     registering.value = false;
@@ -168,15 +187,20 @@ const registerUnit = async () => {
 const saveCodes = async () => {
   if (!selected.value || saving.value) return;
   const { id } = selected.value;
+  const condition = conditionValue(conditionPercent.value);
+  if (condition === undefined) {
+    fault.value = "สภาพต้องเป็นจำนวนเต็ม 0 ถึง 100";
+    return;
+  }
   saving.value = true;
   fault.value = "";
   try {
     const updated = await $fetch<Unit>(`/api/proxy/inventory/units/${encodeURIComponent(id)}`, {
-      method: "PATCH", body: { qrCode: qrCode.value.trim() || null, rfidTag: rfidTag.value.trim() || null },
+      method: "PATCH", body: { qrCode: qrCode.value.trim() || null, rfidTag: rfidTag.value.trim() || null, conditionPercent: condition },
     });
     matches.value = matches.value.map(unit => unit.id === id ? updated : unit);
     selected.value = undefined;
-    saved.value = "บันทึกรหัสอุปกรณ์แล้ว";
+    saved.value = "บันทึกรหัสและสภาพอุปกรณ์แล้ว";
   } catch (cause) {
     const error = cause as { statusCode?: number };
     fault.value = error.statusCode === 409 ? "รหัสนี้ถูกใช้แล้วหรือมีการแก้ไขพร้อมกัน" : "บันทึกรหัสไม่สำเร็จ";

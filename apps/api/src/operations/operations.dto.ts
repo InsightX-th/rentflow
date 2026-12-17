@@ -89,6 +89,7 @@ export class ClockInput {
 export class UnitCodesInput {
   @IsOptional() @IsString() @MinLength(1) @MaxLength(160) qrCode?: string | null;
   @IsOptional() @IsString() @MinLength(1) @MaxLength(160) rfidTag?: string | null;
+  @IsOptional() @IsInt() @Min(0) @Max(100) conditionPercent?: number | null;
 }
 
 export class RegisterUnitInput extends UnitCodesInput {

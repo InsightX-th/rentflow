@@ -19,7 +19,7 @@ beforeAll(async () => {
   await app.db.companyProfile.deleteMany();
   customer = await app.call("customers", "SALES", "POST", { name: `ลูกค้า ${key}`, creditDays: 30, creditLimit: 10000, discountPercent: 10 });
   warehouse = await app.call("inventory/warehouses", "OWNER", "POST", { name: "คลังทดสอบ", code: `T${key}`, location: "1 ถนนทดสอบ", province: "กรุงเทพฯ", manager: "สมพงษ์", phone: "02", isActive: true });
-  equipment = await app.call("equipment", "OWNER", "POST", { sku: `L-${key}`, name: `ลำโพง ${key}`, brand: "B", model: "M", category: "line-array", dailyRate: 1000, totalQty: 4 });
+  equipment = await app.call("equipment", "OWNER", "POST", { sku: `L-${key}`, name: `ลำโพง ${key}`, brand: "B", model: "M", category: "line-array", dailyRate: 1000, totalQty: 4, conditionPercent: 100 });
   project = await app.call("projects", "SALES", "POST", { code: `L-${key}`, name: `งาน ${key}`, customerId: customer.id, startDate: day(1), endDate: day(4), status: "INQUIRY" });
 });
 afterAll(() => app?.stop());

@@ -27,7 +27,10 @@
 | หัวหน้าเพจและกล่องตัวเลข | `PageHeader`, `PageKpis` (นิยามใน [kpis.ts](../apps/web/app/config/kpis.ts)), `KpiTiles` |
 | ตารางที่เรียง ซ่อนคอลัมน์ และเป็นการ์ดบนมือถือ | `DataTable` |
 | หน้ารายการพร้อมฟอร์มเพิ่ม แก้ ลบ | `OperationsTable` กับค่าใน [operations.ts](../apps/web/app/config/operations.ts) ใส่ `project-id` เพื่อใช้ในหน้าโปรเจกต์ |
-| ช่องกรอก | `NumberInput`, `DateField`, `DateRangeFilter` |
+| ช่องกรอก | `NumberInput`, `DateField`, `DateRangeFilter`, `SuggestInput` (เลือกค่าที่มีอยู่หรือพิมพ์ใหม่) |
+| ราคาเช่าปกติกับโปรโมชัน | `PriceTag` แสดงราคาโปร ขีดฆ่าราคาปกติ และ `-xx%` (คำนวณด้วย `promoPercent`) |
+| ฟอร์มสินค้า | หน้า `/catalog/new` และ `/catalog/edit/:id` ใช้ `EquipmentProductForm`: ข้อมูลสินค้าร่วมกันรวม slug (เติมจากยี่ห้อ+รุ่นจนกว่าจะพิมพ์เอง) แล้วการ์ด `EquipmentConditionCard` ต่อสภาพ (สภาพ % บังคับ, SKU, รูปปก, แกลเลอรี, ราคาปกติ/โปร, จำนวน) บันทึกทั้งชุดใน request เดียวผ่าน `api.saveProduct` (ได้ทั้งหมดหรือไม่ได้เลย) สภาพแรกเป็นแถวแม่ |
+| รูปสินค้า | `PhotoBox` เลือกรูปก่อนบันทึกแล้วอัปโหลดทีหลัง, `equipmentCover` / `equipmentImageSrc` ใน [equipment-media.ts](../apps/web/app/utils/equipment-media.ts) |
 | ตารางเวลา | `ScheduleView` กับ [useSchedule](../apps/web/app/composables/useSchedule.ts) มีแบบปฏิทิน ไทม์ไลน์ และรายวัน จำตัวเลือกแยกตามหน้า |
 | กราฟในรายงาน | `ReportChart` |
 | ป้ายสถานะ | `StatusBadge` ส่ง `kind` ให้ตรงประเภท |

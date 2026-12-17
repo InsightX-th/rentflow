@@ -118,7 +118,7 @@ export class ReportsService {
       where: { status: { not: "CANCELLED" }, startDate: { lte: range.lte }, endDate: { gte: range.gte }, project: { status: { not: "CANCELLED" } } },
       select: {
         equipmentId: true, projectId: true, qty: true, startDate: true, endDate: true,
-        equipment: { select: { name: true, category: true, dailyRate: true, categoryRef: { select: { name: true } } } },
+        equipment: { select: { name: true, category: true, dailyRate: true, promoRate: true, rateType: true, categoryRef: { select: { name: true } } } },
       },
     })]);
     return rows.map((row) => ({ ...row, value: bookingPrice(row, rules).total, days: daysInside(row, range) }));

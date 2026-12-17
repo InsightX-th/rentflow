@@ -3,6 +3,8 @@ import type {
   CustomerQuery,
   DashboardStats,
   Equipment,
+  EquipmentImage,
+  EquipmentOptions,
   EquipmentDetail,
   EquipmentQuery,
   Invoice,
@@ -60,6 +62,8 @@ export const useApi = () => {
     // ── Equipment (catalog) ────────────────────────────────────
     equipment: (params?: EquipmentQuery) =>
       request<Paginated<Equipment>>("equipment", { params }),
+    equipmentOptions: () =>
+      request<EquipmentOptions>("equipment/options"),
     equipmentDetail: (id: string) =>
       request<EquipmentDetail>(`equipment/${id}`),
     createEquipment: (body: Record<string, unknown>) =>
@@ -68,6 +72,18 @@ export const useApi = () => {
       request<Equipment>(`equipment/${id}`, { method: "PATCH", body }),
     deleteEquipment: (id: string) =>
       request<void>(`equipment/${id}`, { method: "DELETE" }),
+    /** Saves a product with all its conditions and photos at once; `rootId` is set when editing. */
+    saveProduct: (rootId: string | undefined, body: FormData) =>
+      request<{ id: string }>(rootId ? `equipment/products/${rootId}` : "equipment/products", { method: rootId ? "PUT" : "POST", body }),
+    uploadEquipmentImage: (id: string, file: File) => {
+      const body = new FormData();
+      body.append("file", file);
+      return request<EquipmentImage>(`equipment/${id}/images`, { method: "POST", body });
+    },
+    setEquipmentCover: (id: string, imageId: string) =>
+      request<EquipmentImage[]>(`equipment/${id}/images/${imageId}/cover`, { method: "PATCH" }),
+    deleteEquipmentImage: (id: string, imageId: string) =>
+      request<{ id: string }>(`equipment/${id}/images/${imageId}`, { method: "DELETE" }),
 
     // ── Inventory ──────────────────────────────────────────────
     inventoryStock: (warehouseId?: string) =>

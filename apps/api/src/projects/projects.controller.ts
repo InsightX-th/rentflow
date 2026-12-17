@@ -179,7 +179,7 @@ export class ProjectsController {
       ...(search ? { OR: [{ name: contains }, { sku: contains }, { brand: contains }] } : {}),
     };
     const [found, total] = await Promise.all([
-      this.prisma.equipment.findMany({ where, skip, take, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, sku: true, name: true, dailyRate: true } }),
+      this.prisma.equipment.findMany({ where, skip, take, orderBy: [{ name: "asc" }, { id: "asc" }], select: { id: true, sku: true, name: true, dailyRate: true, promoRate: true, rateType: true, conditionPercent: true } }),
       this.prisma.equipment.count({ where }),
     ]);
     const items = await Promise.all(found.map(async (item) => {

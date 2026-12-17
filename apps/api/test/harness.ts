@@ -47,9 +47,11 @@ export const startHarness = async ({ web = false, env: extra = {} }: { web?: boo
   const db = new PrismaClient({ datasourceUrl: databaseUrl });
   // Empty on purpose: the real keys in apps/.env would demand a solved challenge from every test.
   const turnstile = { TURNSTILE_SECRET_KEY: "", NUXT_PUBLIC_TURNSTILE_SITE_KEY: "" };
+  // Nor may tests write photos into the real bucket configured there.
+  const storage = { S3_ENDPOINT: "", S3_BUCKET: "", S3_ACCESS_KEY_ID: "", S3_SECRET_ACCESS_KEY: "" };
   // The API also loads ../.env, which on a server says NODE_ENV=production and API_HOST; those
   // would refuse logins without Turnstile and bind elsewhere, so the test run sets its own.
-  const env = { ...turnstile, NODE_ENV: "test", API_HOST: "127.0.0.1", PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin,
+  const env = { ...turnstile, ...storage, NODE_ENV: "test", API_HOST: "127.0.0.1", PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: databaseUrl, WEB_ORIGIN: origin,
     RENTFLOW_ENCRYPTION_KEY: randomBytes(32).toString("hex"), ...extra };
   const processes: ChildProcess[] = [spawn(process.execPath, [resolve("dist/src/main.js")], {
     env: { ...env, PORT: String(ports.api) }, stdio: ["ignore", "ignore", "inherit"],
@@ -67,6 +69,8 @@ export const startHarness = async ({ web = false, env: extra = {} }: { web?: boo
     const headers: Record<string, string> = { origin };
     const cookie = role && cookies.get(role);
     if (cookie) headers.cookie = cookie;
+    // FormData sets its own multipart content type with the boundary.
+    if (body instanceof FormData) return fetch(origin + path, { method, headers, body, redirect: "manual" });
     if (body !== undefined) headers["content-type"] = "application/json";
     return fetch(origin + path, { method, headers, body: body === undefined ? undefined : JSON.stringify(body), redirect: "manual" });
   };

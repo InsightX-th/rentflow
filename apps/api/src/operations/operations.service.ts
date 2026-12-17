@@ -10,7 +10,7 @@ export const assetSummary = { id: true, name: true, sku: true } satisfies Prisma
 export const projectSummary = { id: true, name: true, code: true } satisfies Prisma.ProjectSelect;
 export const personSummary = { id: true, name: true } satisfies Prisma.UserSelect;
 export const unitFields = {
-  id: true, equipmentId: true, warehouseId: true, serialNumber: true, status: true, qrCode: true, rfidTag: true,
+  id: true, equipmentId: true, warehouseId: true, serialNumber: true, status: true, qrCode: true, rfidTag: true, conditionPercent: true,
   equipment: { select: assetSummary }, warehouse: { select: { id: true, name: true } },
 } satisfies Prisma.EquipmentUnitSelect;
 

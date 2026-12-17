@@ -4,6 +4,7 @@ import { PROJECT_STATUSES } from "@rentflow/shared";
 import { canAccess, type Subject } from "../auth/permissions";
 import { billingDay, invoiceBalance } from "../invoices/balance";
 import { PrismaService } from "../prisma/prisma.service";
+import { rentalRate } from "../projects/pricing";
 import { equipmentStock, peakBooked } from "../rentals/stock";
 import { dayWindow, overlapping } from "../rentals/workflow";
 import type { ToolSpec } from "./local-model";
@@ -73,7 +74,7 @@ export class AssistantTools {
         return Promise.all(found.map(async ({ id }) => {
           const { equipment, unavailableUnits, active } = await equipmentStock(this.db, id);
           const capacity = ["MAINTENANCE", "RETIRED"].includes(equipment.status) ? 0 : equipment.totalQty - unavailableUnits;
-          return { name: equipment.name, sku: equipment.sku, total: equipment.totalQty, free: Math.max(0, capacity - peakBooked(active, period.gte, period.lte)), dailyRateBaht: Number(equipment.dailyRate) };
+          return { name: equipment.name, sku: equipment.sku, total: equipment.totalQty, free: Math.max(0, capacity - peakBooked(active, period.gte, period.lte)), dailyRateBaht: rentalRate(equipment), priceIs: equipment.rateType === "FLAT" ? "flat per booking" : "per day" };
         }));
       },
     },

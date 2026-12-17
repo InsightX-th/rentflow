@@ -150,8 +150,8 @@ export class QuotationsController {
       return tx.quotation.create({ data: {
         number: nextNumber("QT", used), projectId, customerId: project.customerId, title: project.name, total,
         validUntil: new Date(Date.now() + 15 * 86_400_000),
-        items: lines.map(({ name, sku, days, quantity, unitPrice, discountPercent }) => ({
-          description: `${name} (${days} วัน)`, detail: sku, quantity, unitPrice, discountPercent,
+        items: lines.map(({ name, sku, days, rateType, quantity, unitPrice, discountPercent }) => ({
+          description: rateType === "FLAT" ? `${name} (เหมาจ่าย ${days} วัน)` : `${name} (${days} วัน)`, detail: sku, quantity, unitPrice, discountPercent,
         })),
       } });
     });

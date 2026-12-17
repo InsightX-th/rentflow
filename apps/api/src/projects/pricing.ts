@@ -11,11 +11,17 @@ export const rentalRules = async (db: Prisma.TransactionClient): Promise<RentalR
   };
 };
 
+type Rates = { dailyRate: Prisma.Decimal; promoRate: Prisma.Decimal | null; rateType: string };
+
+/** Rate actually charged, per day or per booking: the promotional one while it is set. */
+export const rentalRate = (equipment: Rates): number => Number(equipment.promoRate ?? equipment.dailyRate);
+
 /** Price of one booking for its whole period. */
-export const bookingPrice = (row: { qty: number; startDate: Date; endDate: Date; equipment: { dailyRate: Prisma.Decimal } }, rules: RentalRules) => {
+export const bookingPrice = (row: { qty: number; startDate: Date; endDate: Date; equipment: Rates }, rules: RentalRules) => {
   const days = rentalDays(row.startDate, row.endDate);
-  const multiplier = rentalMultiplier(days, rules);
-  const unitPrice = Math.round(Number(row.equipment.dailyRate) * multiplier * 100) / 100;
+  // A flat price is paid once for the booking, however many days it runs.
+  const multiplier = row.equipment.rateType === "FLAT" ? 1 : rentalMultiplier(days, rules);
+  const unitPrice = Math.round(rentalRate(row.equipment) * multiplier * 100) / 100;
   return { days, multiplier, unitPrice, total: Math.round(unitPrice * row.qty * 100) / 100 };
 };
 
@@ -26,7 +32,7 @@ export const projectPricing = async (db: Prisma.TransactionClient, projectId: st
       customer: { select: { discountPercent: true } },
       reservations: {
         where: { status: { not: "CANCELLED" } }, orderBy: [{ startDate: "asc" }, { id: "asc" }],
-        include: { equipment: { select: { id: true, sku: true, name: true, dailyRate: true } } },
+        include: { equipment: { select: { id: true, sku: true, name: true, dailyRate: true, promoRate: true, rateType: true } } },
       },
     },
   });
@@ -43,7 +49,7 @@ export const projectPricing = async (db: Prisma.TransactionClient, projectId: st
     const { days, multiplier, unitPrice } = bookingPrice(row, rules);
     return {
       id: row.id, equipmentId: row.equipmentId, sku: row.equipment.sku, name: row.equipment.name, quantity: row.qty,
-      dailyRate: Number(row.equipment.dailyRate), days, multiplier, unitPrice, discountPercent,
+      dailyRate: rentalRate(row.equipment), rateType: row.equipment.rateType, days, multiplier, unitPrice, discountPercent,
     };
   });
   const amounts = quotationAmounts(rows, { discount: 0, shippingFee: 0, depositPercent: 0 });

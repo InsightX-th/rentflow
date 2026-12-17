@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, Patch, Post, UseFilters } from "@nestjs/common";
+import { BadRequestException, Body, ConflictException, Controller, Delete, Get, Param, Patch, Post, UseFilters } from "@nestjs/common";
 import { Type } from "class-transformer";
 import { ArrayMaxSize, ArrayMinSize, IsArray, IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength, ValidateNested } from "class-validator";
 import { PrismaService } from "../prisma/prisma.service";
@@ -22,7 +22,7 @@ class KitInput {
   items!: KitItemInput[];
 }
 
-const includeKit = { items: { include: { equipment: { select: { id: true, sku: true, name: true, dailyRate: true, availableQty: true } } } } } as const;
+const includeKit = { items: { include: { equipment: { select: { id: true, sku: true, name: true, dailyRate: true, promoRate: true, rateType: true, availableQty: true } } } } } as const;
 
 @Controller("catalog")
 @UseFilters(WorkflowErrors)
@@ -50,6 +50,18 @@ export class CatalogController {
         await tx.equipment.updateMany({ where: { OR: [{ categoryId: id }, { category: current.slug }] }, data: { category: body.slug } });
       }
       return category;
+    });
+  }
+
+  /** Only an unused category can go, so no equipment is left pointing at a missing one. */
+  @Delete("categories/:id")
+  deleteCategory(@Param("id") id: string) {
+    return this.db.$transaction(async (tx) => {
+      const current = await tx.category.findUniqueOrThrow({ where: { id }, select: { id: true, slug: true } });
+      const used = await tx.equipment.count({ where: { OR: [{ categoryId: id }, { category: current.slug }] } });
+      if (used) throw new ConflictException(`ลบหมวดไม่ได้ ยังมีอุปกรณ์ในหมวดนี้ ${used} รุ่น`);
+      await tx.category.delete({ where: { id } });
+      return { id };
     });
   }
 

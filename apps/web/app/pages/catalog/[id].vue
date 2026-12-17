@@ -8,7 +8,7 @@
           variant="outline"
           color="neutral"
           icon="solar:pen-linear"
-          @click="editOpen = true"
+          :to="`/catalog/edit/${rootId}`"
         >
           {{ t("common.edit") }}
         </UButton>
@@ -36,10 +36,24 @@
     </div>
 
     <template v-else-if="item">
+      <!-- ── Photos ───────────────────────────────────────── -->
+      <section v-if="gallery.length" class="panel p-5">
+        <h2 class="mb-4 text-sm font-semibold text-default">รูปสภาพสินค้า</h2>
+        <div class="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <a v-for="(src, index) in gallery" :key="src" :href="src" target="_blank" rel="noopener" class="block overflow-hidden rounded-lg border border-default">
+            <img :src="src" :alt="`รูปสภาพสินค้าที่ ${index + 1}`" class="aspect-square w-full object-cover" loading="lazy">
+          </a>
+        </div>
+      </section>
+
       <!-- ── Info ─────────────────────────────────────────── -->
       <section class="panel p-5">
         <h2 class="mb-4 text-sm font-semibold text-default">{{ t("common.details") }}</h2>
         <dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div v-if="item.slug || item.parent">
+            <dt class="text-xs text-muted">Slug</dt>
+            <dd class="mt-0.5 font-mono text-sm text-default">{{ item.slug ?? "ใช้ของสินค้าหลัก" }}</dd>
+          </div>
           <div>
             <dt class="text-xs text-muted">{{ t("catalog.brand") }}</dt>
             <dd class="mt-0.5 text-sm font-medium text-default">{{ item.brand }}</dd>
@@ -52,9 +66,17 @@
             <dt class="text-xs text-muted">{{ t("catalog.category") }}</dt>
             <dd class="mt-0.5 text-sm font-medium text-default">{{ item.category }}</dd>
           </div>
+          <div v-if="item.subcategory">
+            <dt class="text-xs text-muted">หมวดหมู่ย่อย</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default">{{ item.subcategory }}</dd>
+          </div>
           <div>
-            <dt class="text-xs text-muted">{{ t("catalog.dailyRate") }}</dt>
-            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ formatMoney(item.dailyRate) }}</dd>
+            <dt class="text-xs text-muted">ค่าเช่า</dt>
+            <dd class="mt-0.5 text-sm font-medium"><PriceTag :daily-rate="item.dailyRate" :promo-rate="item.promoRate" :rate-type="item.rateType" /></dd>
+          </div>
+          <div>
+            <dt class="text-xs text-muted">สภาพสินค้า</dt>
+            <dd class="mt-0.5 text-sm font-medium text-default tabular-nums">{{ item.conditionPercent == null ? "ยังไม่ระบุ" : `${item.conditionPercent}%` }}</dd>
           </div>
           <div v-if="item.weeklyRate != null">
             <dt class="text-xs text-muted">{{ t("catalog.weeklyRate") }}</dt>
@@ -79,9 +101,57 @@
             <dd class="mt-0.5 text-sm font-medium text-default">{{ item.supplier.name }}</dd>
           </div>
         </dl>
+        <div v-if="item.spec?.length" class="mt-4 border-t border-default pt-4">
+          <p class="mb-2 text-xs text-muted">คุณสมบัติสินค้า</p>
+          <dl class="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+            <div v-for="row in item.spec" :key="row.name" class="flex justify-between gap-3 border-b border-default pb-1">
+              <dt class="text-toned">{{ row.name }}</dt>
+              <dd class="font-medium text-default">{{ row.value }}</dd>
+            </div>
+          </dl>
+        </div>
         <div v-if="item.description" class="mt-4 border-t border-default pt-4">
           <p class="text-xs text-muted">{{ t("catalog.description") }}</p>
           <p class="mt-1 whitespace-pre-line text-sm text-toned">{{ item.description }}</p>
+        </div>
+      </section>
+
+      <!-- ── Conditions ───────────────────────────────────── -->
+      <section class="panel p-5">
+        <h2 class="mb-4 flex items-center justify-between gap-2 text-sm font-semibold text-default">
+          <span>สภาพสินค้าทั้งหมด</span>
+          <UButton v-if="canWrite" variant="outline" color="neutral" icon="solar:add-circle-linear" :to="`/catalog/edit/${rootId}`">เพิ่มหรือแก้ไขสภาพ</UButton>
+        </h2>
+        <div class="overflow-x-auto">
+          <table v-stack class="stack-table w-full text-sm">
+            <thead>
+              <tr class="border-b border-default bg-muted text-left text-xs text-muted">
+                <th class="px-3 py-2 font-medium">สภาพ</th>
+                <th class="px-3 py-2 font-medium">{{ t("catalog.sku") }}</th>
+                <th class="px-3 py-2 text-right font-medium">ค่าเช่า</th>
+                <th class="px-3 py-2 text-right font-medium">{{ t("catalog.availableQty") }}</th>
+                <th class="px-3 py-2 font-medium">{{ t("common.status") }}</th>
+                <th v-if="canWrite" class="px-3 py-2 text-right font-medium">{{ t("common.actions") }}</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-default">
+              <tr v-for="row in conditions" :key="row.id" :class="row.id === item.id ? 'bg-muted/50' : ''">
+                <td class="px-3 py-2.5">
+                  <NuxtLink :to="`/catalog/${row.id}`" class="flex items-center gap-2 font-medium text-default hover:text-primary">
+                    <img v-if="equipmentCover(row)" :src="equipmentCover(row)!" alt="" class="size-8 rounded object-cover" loading="lazy">
+                    {{ row.conditionPercent == null ? "ไม่ระบุสภาพ" : `สภาพ ${row.conditionPercent}%` }}
+                  </NuxtLink>
+                </td>
+                <td class="px-3 py-2.5 font-mono text-xs text-toned">{{ row.sku }}</td>
+                <td class="px-3 py-2.5 text-right"><PriceTag :daily-rate="row.dailyRate" :promo-rate="row.promoRate" :rate-type="row.rateType" /></td>
+                <td class="px-3 py-2.5 text-right tabular-nums text-toned">{{ row.availableQty }} / {{ row.totalQty }}</td>
+                <td class="px-3 py-2.5"><StatusBadge :status="row.status" kind="equipment" /></td>
+                <td v-if="canWrite" class="px-3 py-2.5 text-right">
+                  <UButton size="sm" variant="outline" color="neutral" icon="solar:pen-linear" :to="`/catalog/edit/${rootId}`">แก้ไขสภาพ</UButton>
+                </td>
+              </tr>
+            </tbody>
+          </table>
         </div>
       </section>
 
@@ -100,6 +170,7 @@
                 <th class="px-3 py-2 font-medium">{{ t("catalog.serialNumber") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("common.status") }}</th>
                 <th class="px-3 py-2 font-medium">{{ t("catalog.warehouse") }}</th>
+                <th class="px-3 py-2 font-medium">สภาพ</th>
                 <th class="px-3 py-2 font-medium">รหัส QR / บาร์โค้ด</th>
                 <th class="px-3 py-2 font-medium">ฉลาก</th>
               </tr>
@@ -111,6 +182,7 @@
                   <StatusBadge :status="unit.status" kind="equipment" />
                 </td>
                 <td class="px-3 py-2.5 text-toned">{{ unit.warehouse?.name ?? "—" }}</td>
+                <td class="px-3 py-2.5 text-toned tabular-nums">{{ unit.conditionPercent == null ? "—" : `${unit.conditionPercent}%` }}</td>
                 <td class="px-3 py-2.5 text-xs text-muted">
                   <span class="font-mono">{{ unitCode(unit) }}</span> <span v-if="unit.rfidTag">· RFID {{ unit.rfidTag }}</span>
                 </td>
@@ -160,7 +232,6 @@
     </UModal>
 
     <!-- ── Edit modal ────────────────────────────────────── -->
-    <EquipmentFormModal v-model:open="editOpen" :equipment="item" @saved="refresh" />
 
     <!-- ── Delete confirm ────────────────────────────────── -->
     <ConfirmDialog
@@ -175,7 +246,7 @@
 </template>
 
 <script setup lang="ts">
-import type { EquipmentDetail, EquipmentUnit } from "~/types/api";
+import type { EquipmentDetail, EquipmentUnit, EquipmentVariant } from "~/types/api";
 
 const { t } = useI18n();
 const { can } = useCan();
@@ -199,8 +270,26 @@ watch(id, () => refresh());
 
 const labelUnit = ref<EquipmentUnit>();
 
-// ── Edit ─────────────────────────────────────────────────────
-const editOpen = ref(false);
+const gallery = computed(() => {
+  const current = item.value;
+  if (!current) return [];
+  const uploaded = current.images.map((image) => equipmentImageSrc(current.id, image));
+  return uploaded.length ? uploaded : current.imageUrl ? [current.imageUrl] : [];
+});
+
+/** Every condition of the product: the parent first, then its variants, best condition first. */
+const conditions = computed<EquipmentVariant[]>(() => {
+  const current = item.value;
+  if (!current) return [];
+  const rows: EquipmentVariant[] = current.parent
+    ? [current.parent, ...current.parent.variants]
+    : [{ ...current, images: current.images.slice(0, 1) }, ...current.variants];
+  return rows.sort((a, b) => (b.conditionPercent ?? -1) - (a.conditionPercent ?? -1));
+});
+
+/** Products are edited as a whole, from their top-level equipment. */
+const rootId = computed(() => item.value?.parentId ?? item.value?.id ?? "");
+
 
 // ── Delete ───────────────────────────────────────────────────
 const deleteOpen = ref(false);

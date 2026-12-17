@@ -12,10 +12,21 @@
       <ul v-else class="divide-y divide-default">
         <li v-for="row in categories" :key="row.id" class="flex items-center justify-between gap-3 py-2">
           <span>{{ row.name }} <span class="text-sm text-muted">{{ row.slug }}</span></span>
-          <UButton v-if="can('equipment', 'write')" size="sm" variant="soft" color="neutral" @click="editCategory(row)">แก้ไข</UButton>
+          <div v-if="can('equipment', 'write')" class="flex gap-2">
+            <UButton size="sm" variant="soft" color="neutral" @click="editCategory(row)">แก้ไข</UButton>
+            <UButton size="sm" variant="soft" color="error" icon="solar:trash-bin-trash-linear" @click="deletingCategory = row">ลบ</UButton>
+          </div>
         </li>
       </ul>
     </UCard>
+    <ConfirmDialog
+      :open="Boolean(deletingCategory)"
+      title="ลบหมวดอุปกรณ์"
+      :message="deletingCategory ? `ลบหมวด ${deletingCategory.name}? ลบได้เฉพาะหมวดที่ไม่มีอุปกรณ์ใช้อยู่` : ''"
+      :loading="saving"
+      @confirm="removeCategory"
+      @cancel="deletingCategory = undefined"
+    />
     <UCard>
       <div class="mb-3 flex justify-between gap-2">
         <h2 class="font-semibold">แพ็กเกจอุปกรณ์</h2>
@@ -29,7 +40,7 @@
             <p v-if="row.description" class="text-sm text-muted">{{ row.description }}</p>
             <p class="text-sm">{{ row.items.map(item => `${item.equipment.name} × ${item.quantity}`).join(" · ") }}</p>
             <p class="text-sm text-muted">
-              พร้อมใช้ {{ availability(row) }} ชุด · {{ formatMoney(row.items.reduce((sum, item) => sum + Number(item.equipment.dailyRate) * item.quantity, 0)) }} ต่อวัน
+              พร้อมใช้ {{ availability(row) }} ชุด · {{ kitPrice(row) }}
             </p>
           </div>
           <UButton v-if="can('equipment', 'write')" size="sm" variant="soft" color="neutral" @click="editKit(row)">แก้ไข</UButton>
@@ -70,7 +81,7 @@
 <script setup lang="ts">
 interface CategoryRow { id: string; name: string; slug: string }
 interface KitRow { id: string; name: string; description: string | null; items: {
-  equipmentId: string; quantity: number; equipment: { name: string; availableQty: number; dailyRate: string };
+  equipmentId: string; quantity: number; equipment: { name: string; availableQty: number; dailyRate: string; promoRate: string | null; rateType: "DAILY" | "FLAT" };
 }[] }
 
 useHead({ title: "หมวดและแพ็กเกจอุปกรณ์" });
@@ -122,6 +133,37 @@ const save = async (kind: "categories" | "kits") => {
   } finally {
     saving.value = false;
   }
+};
+
+const deletingCategory = ref<CategoryRow>();
+const toast = useToast();
+const removeCategory = async () => {
+  const target = deletingCategory.value;
+  if (!target || saving.value) return;
+  saving.value = true;
+  try {
+    await request(`/api/proxy/catalog/categories/${encodeURIComponent(target.id)}`, { method: "DELETE" });
+    toast.add({ title: `ลบหมวด ${target.name} แล้ว`, color: "success", icon: "solar:check-circle-linear" });
+    deletingCategory.value = undefined;
+    await refreshCategories();
+  } catch (cause) {
+    const error = cause as { data?: { message?: string | string[] } };
+    const message = Array.isArray(error.data?.message) ? error.data.message.join(" · ") : error.data?.message ?? "ลบหมวดไม่สำเร็จ";
+    toast.add({ title: message, color: "error", icon: "solar:danger-triangle-linear" });
+  } finally {
+    saving.value = false;
+  }
+};
+
+/** Per-day items and flat-priced items are summed apart, since a flat price is not multiplied by days. */
+const kitPrice = (row: KitRow) => {
+  const sum = (type: "DAILY" | "FLAT") => row.items
+    .filter((item) => item.equipment.rateType === type)
+    .reduce((total, item) => total + Number(item.equipment.promoRate ?? item.equipment.dailyRate) * item.quantity, 0);
+  const parts = [];
+  if (row.items.some((item) => item.equipment.rateType !== "FLAT")) parts.push(`${formatMoney(sum("DAILY"))} ต่อวัน`);
+  if (row.items.some((item) => item.equipment.rateType === "FLAT")) parts.push(`${formatMoney(sum("FLAT"))} เหมาจ่าย`);
+  return parts.join(" + ");
 };
 
 const availability = (row: KitRow) => {

@@ -43,6 +43,7 @@ export default defineAppConfig({
         class: { list: "overflow-x-auto overflow-y-hidden", trigger: "shrink-0 data-[state=active]:text-(--ink-primary)" },
       }],
     },
-    modal: { slots: { content: "rounded-2xl", footer: "justify-end" } },
+    // Stock dialogs are 512px wide, which crowds two-column forms; confirmations stay narrow in ConfirmDialog.
+    modal: { slots: { content: "rounded-2xl sm:max-w-2xl", body: "sm:p-6", header: "sm:px-6", footer: "justify-end sm:px-6" } },
   },
 });

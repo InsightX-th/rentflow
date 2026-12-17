@@ -1,5 +1,5 @@
 <template>
-  <UModal :open="open" :title="title" @update:open="(v) => !v && onCancel()">
+  <UModal :open="open" :title="title" :ui="{ content: 'sm:max-w-lg' }" @update:open="(v) => !v && onCancel()">
     <template #body>
       <p class="text-sm text-muted">{{ message || t("common.deleteConfirm") }}</p>
     </template>

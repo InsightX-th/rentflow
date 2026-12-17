@@ -7,14 +7,16 @@
 ทุกส่วนรันบนเซิร์ฟเวอร์เดียวกัน มีแค่ Nuxt ที่เปิดออกภายนอกผ่าน Cloudflare Tunnel ส่วน NestJS และ PostgreSQL ฟังบน `127.0.0.1` เท่านั้น
 
 ```text
-ผู้ใช้ → Cloudflare (HTTPS) → cloudflared → Nuxt 127.0.0.1:3040 → NestJS 127.0.0.1:4300/api → PostgreSQL 127.0.0.1:35432
+ผู้ใช้ → Cloudflare (HTTPS) → cloudflared → nginx 172.16.85.251:443 → Nuxt 127.0.0.1:3040 → NestJS 127.0.0.1:4300/api → PostgreSQL 127.0.0.1:35432
 ```
 
 | ส่วน | สิ่งที่รัน | หมายเหตุ |
 | --- | --- | --- |
-| `cloudflared` | connector ของ tunnel | กำหนด route ใน Zero Trust dashboard เช่น `rentflow.insightx.dev` → `http://localhost:3040` |
+| `cloudflared` | connector ของ tunnel | กำหนด route ใน Zero Trust dashboard เช่น `rentflow.insightx.dev` → `https://172.16.85.251` |
+| nginx | vhost `rentflow.insightx.dev` ส่งต่อไป `127.0.0.1:3040` | ให้ connector ทุกตัวใน LAN เข้าถึงได้ ไม่ใช่แค่ตัวที่อยู่เครื่องนี้ `client_max_body_size 100M` ให้บันทึกสินค้าพร้อมรูปหลายรูปได้ (เพดานอัปโหลดของ Cloudflare) |
 | `rentflow-web` (systemd) | Nuxt SSR จาก `apps/web/.output` | เว็บ ตัวกลาง `/api/auth/*` และ `/api/proxy/*` |
 | `rentflow-api` (systemd) | NestJS จาก `apps/api/dist` | สิทธิ์ ธุรกรรม PDF ด้วย chromium-headless-shell และงานแจ้งเตือนตามรอบ |
+| Garage (S3) | bucket `rentflow-media` ใน Garage ของ auditech (`/etc/garage-auditech.toml`, S3 API `127.0.0.1:3920`) | รูปสภาพสินค้า ไม่เปิด website API ส่งไฟล์เองหลังตรวจ session key `rentflow` มีสิทธิ์เฉพาะ bucket นี้ |
 | PostgreSQL | container แยกของ RentFlow | ข้อมูลธุรกิจ ผู้ใช้ เซสชัน และสิทธิ์ |
 
 API ไม่ต้องมี hostname สาธารณะ เพราะเบราว์เซอร์เรียกผ่าน Nuxt เสมอ
@@ -79,8 +81,10 @@ API อาจใช้เวลาราว 1 นาทีหลังเริ�
 | --- | --- |
 | Subdomain / Domain | เช่น `rentflow` / `insightx.dev` |
 | Path | เว้นว่าง |
-| Service URL | `http://localhost:3040` |
-| Disable TLS certificate verification | ไม่ต้องเปิด origin เป็น HTTP |
+| Service URL | `https://172.16.85.251` (IP ของเครื่องใน LAN ผ่าน nginx) |
+| Disable TLS certificate verification | เปิด เพราะ nginx ใช้ cert self-signed |
+
+ห้ามใช้ `localhost` เป็น Service URL เพราะ tunnel นี้มี connector หลายเครื่อง Cloudflare กระจายคำขอไปทุกตัว ตัวที่อยู่เครื่องอื่นจะหา `localhost:3040` ไม่เจอและตอบ 502 เป็นระยะ
 
 DNS ถูกสร้างให้อัตโนมัติ ไม่ต้องแก้ config ของ `cloudflared` บนเครื่อง ถ้ากด route ก่อน service ขึ้น จะได้ 502 จนกว่า `rentflow-web` พร้อม
 

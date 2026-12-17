@@ -391,9 +391,9 @@ export class InventoryUnitsController {
 
   @Patch(":id")
   codes(@Param("id") id: string, @Body() body: UnitCodesInput) {
-    if (Object.keys(body).length === 0) throw new BadRequestException("กรุณาระบุรหัสอุปกรณ์ที่ต้องแก้ไข");
+    if (Object.keys(body).length === 0) throw new BadRequestException("กรุณาระบุข้อมูลอุปกรณ์ที่ต้องแก้ไข");
     const clean = (value: string | null | undefined) => typeof value === "string" ? cleanName(value) : value;
-    const { qrCode, rfidTag } = body;
-    return this.operations.setUnitCodes(id, { qrCode: clean(qrCode), rfidTag: clean(rfidTag) });
+    const { qrCode, rfidTag, conditionPercent } = body;
+    return this.operations.setUnitCodes(id, { qrCode: clean(qrCode), rfidTag: clean(rfidTag), conditionPercent });
   }
 }

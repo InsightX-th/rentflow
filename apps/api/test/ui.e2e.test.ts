@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import type { Browser, ElementHandle } from "puppeteer-core";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, writeFile } from "node:fs/promises";
@@ -108,18 +109,26 @@ test("catalog: category, equipment, unit with generated code, labels", async () 
   await ui.save("บันทึกหมวด");
   expect(await app.db.category.count({ where: { slug: `cat-${key}` } })).toBe(1);
 
-  await ui.go("/catalog");
-  await ui.press("เพิ่มอุปกรณ์");
-  await ui.fill("รหัส SKU", id("SKU"));
+  // A product and its first condition are saved in one request; the test API has no bucket, so the save fails whole and creates nothing.
+  await ui.go("/catalog/new");
   await ui.fill("ชื่ออุปกรณ์", id("ไมค์"));
   await ui.fill("ยี่ห้อ", "Shure");
   await ui.fill("รุ่น", "SM58");
   await ui.fill("หมวดหมู่", "microphone");
+  await ui.fill("Slug (URL สินค้า)", `mic-${key}`);
+  await ui.fill("สภาพสินค้า (%)", "100");
+  await ui.fill("รหัส SKU", id("SKU"));
+  await ui.fill("ค่าเช่าปกติ/วัน", "500");
   await ui.fill("จำนวนทั้งหมด", "5");
-  await ui.fill("ค่าเช่า/วัน", "500");
-  await ui.save();
-  const item = await app.db.equipment.findUniqueOrThrow({ where: { sku: id("SKU") } });
-  expect(item).toMatchObject({ totalQty: 5, availableQty: 5 });
+  const cover = join(tmpdir(), `cover-${key}.png`);
+  await writeFile(cover, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+  const picker = await ui.page.$("input[aria-label='รูปปกสินค้า']");
+  assert.ok(picker, "cover photo picker");
+  await (picker as ElementHandle<HTMLInputElement>).uploadFile(cover);
+  await ui.press("บันทึก");
+  await ui.sees("ยังไม่ได้ตั้งค่าที่เก็บรูปภาพ");
+  expect(await app.db.equipment.count({ where: { sku: id("SKU") } })).toBe(0);
+  const item = await app.db.equipment.create({ data: { sku: id("SKU"), slug: `mic-${key}`, name: id("ไมค์"), brand: "Shure", model: "SM58", category: "microphone", dailyRate: 500, totalQty: 5, availableQty: 5, conditionPercent: 100 } });
 
   await ui.go("/scanner");
   await ui.press("ลงทะเบียนอุปกรณ์รายชิ้น");

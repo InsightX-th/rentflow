@@ -119,13 +119,17 @@ model Category {
 model Equipment {
   id          String  @id @default(cuid())
   sku         String  @unique
+  slug        String? @unique // URL name of the product; set on its top-level equipment only
   name        String
   brand       String
   model       String
   category    String // e.g. LINE_ARRAY, SUBWOOFER, MOVING_HEAD, LED_WALL, MIXER, MIC
+  subcategory String? // finer grouping inside category
   description String?
-  spec        Json? // technical specs
+  spec        Json? // product attributes: [{ name, value }], the same on every condition of a product
   dailyRate   Decimal @db.Decimal(10, 2)
+  promoRate   Decimal? @db.Decimal(10, 2) // promotional daily rate; charged instead of dailyRate when set
+  rateType    String  @default("DAILY") // DAILY: rate per day with the day multiplier; FLAT: one price per booking
   weeklyRate  Decimal? @db.Decimal(10, 2)
   monthlyRate Decimal? @db.Decimal(10, 2)
   replacementValue Decimal? @db.Decimal(10, 2)
@@ -137,16 +141,37 @@ model Equipment {
   supplier    Supplier? @relation(fields: [supplierId], references: [id])
   categoryId  String?
   categoryRef Category? @relation(fields: [categoryId], references: [id])
+  conditionPercent Int? @db.SmallInt // condition this model is sold as, 0-100
+  // One product offered in several conditions: each condition is its own model under one parent.
+  parentId    String?
+  parent      Equipment?  @relation("EquipmentVariants", fields: [parentId], references: [id])
+  variants    Equipment[] @relation("EquipmentVariants")
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  images      EquipmentImage[]
   units       EquipmentUnit[]
   reservations Reservation[]
   maintenanceLogs MaintenanceLog[]
   inspections  Inspection[]
   kitItems     EquipmentKitItem[]
 
+  @@index([parentId])
   @@map("equipment")
+}
+
+model EquipmentImage {
+  id          String    @id @default(cuid())
+  equipmentId String
+  equipment   Equipment @relation(fields: [equipmentId], references: [id], onDelete: Cascade)
+  key         String    @unique // object key in the S3 bucket
+  contentType String
+  sizeBytes   Int
+  sortOrder   Int       @default(0) // the lowest is the cover
+  createdAt   DateTime  @default(now())
+
+  @@index([equipmentId, sortOrder])
+  @@map("equipment_images")
 }
 
 model EquipmentUnit {
@@ -159,6 +184,7 @@ model EquipmentUnit {
   warehouse   Warehouse? @relation(fields: [warehouseId], references: [id])
   qrCode      String?
   rfidTag     String?
+  conditionPercent Int? @db.SmallInt // 0-100, null = not assessed yet
   notes       String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -519,6 +545,23 @@ model Document {
   @@map("documents")
 }
 
+/// One row per sign-in attempt on an existing account. Sessions are deleted when they end; these stay.
+model SignIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  success   Boolean
+  ip        String?
+  country   String? // ISO code from Cloudflare, T1 = Tor
+  userAgent String?
+  model     String? // phone model, only sent by Chromium on Android
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("sign_ins")
+}
+
 model ActivityLog {
   id        String   @id @default(cuid())
   userId    String?
@@ -545,23 +588,6 @@ model Task {
   assigneeId  String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-/// One row per sign-in attempt on an existing account. Sessions are deleted when they end; these stay.
-model SignIn {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  success   Boolean
-  ip        String?
-  country   String? // ISO code from Cloudflare, T1 = Tor
-  userAgent String?
-  model     String? // phone model, only sent by Chromium on Android
-  createdAt DateTime @default(now())
-
-  @@index([userId])
-  @@index([createdAt])
-  @@map("sign_ins")
-}
-
   createdBy   User      @relation("TaskCreator", fields: [createdById], references: [id])
   assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
 

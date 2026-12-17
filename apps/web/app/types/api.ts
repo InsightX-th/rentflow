@@ -7,6 +7,8 @@ import type {
 
 /** Prisma Decimal fields are serialized as strings by the API. */
 export type Money = number | string;
+/** DAILY: the rate is per day with the multi-day multiplier. FLAT: one price per booking. */
+export type RateType = "DAILY" | "FLAT";
 
 export interface Customer {
   id: string;
@@ -69,6 +71,7 @@ export interface EquipmentUnit {
   warehouse?: { id: string; name: string; code: string } | null;
   qrCode: string | null;
   rfidTag: string | null;
+  conditionPercent: number | null;
   notes: string | null;
 }
 
@@ -95,12 +98,20 @@ export interface Equipment {
   model: string;
   category: string;
   description: string | null;
-  spec: unknown;
+  /** Product attributes, the same on every condition of a product. */
+  spec: EquipmentAttribute[] | null;
+  subcategory: string | null;
   dailyRate: Money;
+  promoRate: Money | null;
+  rateType: RateType;
+  /** URL name of the product, on its top-level equipment only. */
+  slug: string | null;
   weeklyRate: Money | null;
   monthlyRate: Money | null;
   replacementValue: Money | null;
   imageUrl: string | null;
+  conditionPercent: number | null;
+  parentId: string | null;
   totalQty: number;
   availableQty: number;
   status: EquipmentStatus;
@@ -110,11 +121,56 @@ export interface Equipment {
   updatedAt: string;
   supplier?: Supplier | null;
   categoryRef?: Category | null;
+  /** Cover only in lists; every photo on the detail page. */
+  images?: EquipmentImage[];
+  /** Other conditions of the product, when asked for with rootOnly or on the detail page. */
+  variants?: EquipmentVariant[];
+}
+
+export interface EquipmentAttribute {
+  name: string;
+  value: string;
+}
+
+export interface EquipmentOptions {
+  brands: string[];
+  models: string[];
+  categories: string[];
+  /** Subcategories already used, by category. */
+  subcategories: Record<string, string[]>;
+  attributes: string[];
+}
+
+export interface EquipmentImage {
+  id: string;
+  contentType: string;
+  sizeBytes: number;
+  sortOrder: number;
+}
+
+/** One condition of a product, as listed under its parent (equipment.controller `variantFields`). */
+export interface EquipmentVariant {
+  id: string;
+  sku: string;
+  name: string;
+  conditionPercent: number | null;
+  dailyRate: Money;
+  promoRate: Money | null;
+  rateType: RateType;
+  totalQty: number;
+  availableQty: number;
+  status: EquipmentStatus;
+  imageUrl: string | null;
+  images: EquipmentImage[];
 }
 
 export interface EquipmentDetail extends Equipment {
   units: EquipmentUnit[];
   maintenanceLogs: MaintenanceLog[];
+  images: EquipmentImage[];
+  /** For a condition variant: its parent with every condition of the product. */
+  parent: (EquipmentVariant & { variants: EquipmentVariant[] }) | null;
+  variants: EquipmentVariant[];
 }
 
 export interface ProjectManager {
@@ -217,7 +273,7 @@ export interface ProjectTrip {
 }
 
 export interface ProjectPricing {
-  lines: { equipmentId: string; days: number; multiplier: number; dailyRate: number; unitPrice: number; discountPercent: number; quantity: number; total: number }[];
+  lines: { equipmentId: string; days: number; multiplier: number; dailyRate: number; rateType: RateType; unitPrice: number; discountPercent: number; quantity: number; total: number }[];
   regular: number;
   total: number;
   discountPercent: number;
@@ -361,6 +417,8 @@ export interface EquipmentQuery {
   search?: string;
   category?: string;
   status?: string;
+  /** List each product once, with its other conditions under `variants`. */
+  rootOnly?: boolean;
 }
 
 export interface InvoiceQuery {
@@ -642,6 +700,7 @@ export interface UnitRecord {
   status: EquipmentStatus;
   qrCode: string | null;
   rfidTag: string | null;
+  conditionPercent: number | null;
   equipment: { id: string; sku: string; name: string };
   warehouse: { id: string; name: string } | null;
 }

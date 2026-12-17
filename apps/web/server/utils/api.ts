@@ -106,6 +106,32 @@ export const proxyApi = async (
   }
 };
 
+/**
+ * Forward a multipart upload unchanged. readBody would try to parse it, so the raw
+ * bytes and their boundary-bearing content type go through as they are.
+ */
+export const proxyUpload = async (
+  event: H3Event,
+  path: string,
+): Promise<{ status: number; data: unknown }> => {
+  const url = buildApiUrl(path, getQuery(event) as Record<string, unknown>);
+  const body = await readRawBody(event, false);
+  try {
+    const res = await $fetch.raw(url, {
+      method: getMethod(event) as "POST",
+      headers: {
+        ...sessionHeaders(getSessionToken(event)), ...mutationHeaders(event),
+        "content-type": getRequestHeader(event, "content-type") ?? "",
+      },
+      body: body ?? undefined,
+      ignoreResponseError: true,
+    });
+    return { status: res.status, data: res._data };
+  } catch {
+    return { status: 502, data: { statusCode: 502, message: "เชื่อมต่อเซิร์ฟเวอร์หลักไม่ได้ ลองใหม่อีกครั้งครับ" } };
+  }
+};
+
 /** Copy Set-Cookie headers from an API response onto the Nuxt response. */
 export const forwardSetCookies = (event: H3Event, headers: Headers): void => {
   const getSetCookie = (headers as Headers & { getSetCookie?: () => string[] })

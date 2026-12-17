@@ -31,7 +31,7 @@ beforeAll(async () => {
   key = app.key;
   warehouse = await prisma.warehouse.create({ data: { code: `WH-${key}`, name: "Workflow warehouse" } });
   customer = await request("/customers", "POST", { name: "Test customer", type: "COMPANY" }, 201);
-  const equipmentInput = { sku: key, name: "Test mic", brand: "Brand", model: "Model", category: "microphone", dailyRate: "500.00", totalQty: 2 };
+  const equipmentInput = { sku: key, name: "Test mic", brand: "Brand", model: "Model", category: "microphone", dailyRate: "500.00", totalQty: 2, conditionPercent: 100 };
   await request("/equipment", "POST", { ...equipmentInput, totalQty: -1 }, 400);
   equipment = await request("/equipment", "POST", equipmentInput, 201);
   serial = await prisma.equipmentUnit.create({
@@ -184,7 +184,7 @@ test("the API prices a quotation itself and prints it", async () => {
 
 test("scanning moves exactly the scanned pieces and keeps the rest", async () => {
   const item = await request("/equipment", "POST", {
-    sku: key + "-scan", name: "Scan mic", brand: "B", model: "M", category: "mic", dailyRate: "10", totalQty: 5,
+    sku: key + "-scan", name: "Scan mic", brand: "B", model: "M", category: "mic", dailyRate: "10", totalQty: 5, conditionPercent: 90,
   }, 201);
   const units: Row[] = [];
   for (const n of [1, 2, 3]) units.push(await prisma.equipmentUnit.create({ data: { equipmentId: item.id, warehouseId: warehouse.id, serialNumber: `SCAN-${n}-${key}` } }));

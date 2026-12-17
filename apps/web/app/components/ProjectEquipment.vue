@@ -11,8 +11,8 @@
       <ul v-else class="divide-y divide-default" :class="status === 'pending' && 'opacity-60'">
         <li v-for="item in catalogue.items" :key="item.id" class="flex items-center gap-2 p-3">
           <div class="min-w-0 flex-1">
-            <p class="text-sm font-medium leading-snug">{{ item.name }}</p>
-            <p class="text-xs text-muted"><b :class="item.free ? 'text-success' : 'text-error'">ว่าง {{ item.free }}</b> / {{ item.total }} · {{ formatMoney(item.dailyRate) }}/วัน</p>
+            <p class="text-sm font-medium leading-snug">{{ item.name }}<span v-if="item.conditionPercent != null" class="ml-1 text-xs font-normal text-muted">สภาพ {{ item.conditionPercent }}%</span></p>
+            <p class="text-xs text-muted"><b :class="item.free ? 'text-success' : 'text-error'">ว่าง {{ item.free }}</b> / {{ item.total }} · <PriceTag :daily-rate="item.dailyRate" :promo-rate="item.promoRate" :rate-type="item.rateType" /></p>
           </div>
           <NumberInput :model-value="amounts[item.id] ?? '1'" min="1" :max="item.free" step="1" :aria-label="`จำนวน ${item.name}`" class="w-16 shrink-0" :disabled="!item.free" @update:model-value="amounts[item.id] = String($event)" />
           <UButton icon="solar:add-linear" :aria-label="`เพิ่ม ${item.name}`" :disabled="!item.free" :loading="busy === item.id" @click="add(item)" />
@@ -39,7 +39,7 @@
                 <NumberInput v-if="row.status === 'RESERVED' && can('rentals', 'write')" :model-value="String(row.qty)" min="1" step="1" :aria-label="`จำนวน ${row.equipment.name} ที่จอง`" class="w-20" @change="(event: Event) => setQuantity(row, event)" />
                 <template v-else>{{ row.qty }}</template>
               </td>
-              <td class="px-3 py-2.5 text-xs tabular-nums"><template v-if="row.price">{{ formatMoney(row.price.dailyRate) }} × {{ row.price.multiplier }}<span class="block text-muted">{{ row.price.days }} วัน<template v-if="row.price.discountPercent"> · ลด {{ row.price.discountPercent }}%</template></span></template></td>
+              <td class="px-3 py-2.5 text-xs tabular-nums"><template v-if="row.price">{{ formatMoney(row.price.dailyRate) }}{{ row.price.rateType === "FLAT" ? " เหมาจ่าย" : ` × ${row.price.multiplier}` }}<span class="block text-muted">{{ row.price.days }} วัน<template v-if="row.price.discountPercent"> · ลด {{ row.price.discountPercent }}%</template></span></template></td>
               <td class="px-3 py-2.5 text-right font-semibold tabular-nums">{{ row.price ? formatMoney(row.price.unitPrice * row.qty * (100 - row.price.discountPercent) / 100) : "—" }}</td>
               <td class="px-3 py-1.5 text-right">
                 <UButton v-if="row.status === 'RESERVED' && can('rentals', 'write')" variant="ghost" color="error" icon="solar:trash-bin-minimalistic-linear" :aria-label="`เอา ${row.equipment.name} ออก`" :loading="busy === row.id" @click="remove(row)" />
@@ -56,9 +56,9 @@
 
 <script setup lang="ts">
 import { rentalDays } from "@rentflow/shared";
-import type { Category, Money, Paginated, ProjectDetail, ProjectPricing, Reservation } from "~/types/api";
+import type { Category, Money, Paginated, ProjectDetail, ProjectPricing, RateType, Reservation } from "~/types/api";
 
-interface Pick { id: string; sku: string; name: string; dailyRate: Money; total: number; free: number }
+interface Pick { id: string; sku: string; name: string; dailyRate: Money; promoRate: Money | null; rateType: RateType; conditionPercent: number | null; total: number; free: number }
 
 const props = defineProps<{ project: ProjectDetail }>();
 const emit = defineEmits<{ changed: []; quoted: [] }>();
