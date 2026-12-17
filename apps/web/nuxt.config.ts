@@ -32,8 +32,10 @@ export default defineNuxtConfig({
     ],
   },
 
-  // Old addresses kept for bookmarks.
   routeRules: {
+    // Android Chrome only tells its phone model to sites that ask; the sign-in history shows it.
+    "/**": { headers: { "accept-ch": "Sec-CH-UA-Model" } },
+    // Old addresses kept for bookmarks.
     "/rentals/quotations": { redirect: "/quotations" },
     "/rentals/contracts": { redirect: "/contracts" },
     "/guide/index.html": { redirect: "/guide" },

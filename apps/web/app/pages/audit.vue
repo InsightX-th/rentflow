@@ -1,10 +1,22 @@
 <template>
-  <OperationsTable :config="config" />
+  <!-- The sign-in history holds addresses and devices, so only an OWNER has the second tab. -->
+  <div v-if="can(operations.signIns!.resource)" class="space-y-5">
+    <PageHeader :title="config.title" :subtitle="config.subtitle" />
+    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
+    <OperationsTable v-if="tab === 'activity'" :config="config" embedded />
+    <OperationsTable v-else :config="operations.signIns!" embedded />
+  </div>
+  <OperationsTable v-else :config="config" />
 </template>
 
 <script setup lang="ts">
 import { operations } from "~/config/operations";
 
 const config = operations.audit!;
+const { can } = useCan();
+const { tab, tabs } = useTabs([
+  { label: "กิจกรรม", value: "activity", icon: "solar:history-linear" },
+  { label: "การเข้าสู่ระบบ", value: "sign-ins", icon: "solar:login-3-linear" },
+]);
 useHead({ title: config.title });
 </script>

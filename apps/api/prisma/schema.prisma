@@ -32,6 +32,7 @@ model User {
   activityLogs      ActivityLog[]
   assignments       Assignment[]
   sessions          Session[]
+  signIns           SignIn[]
   createdTasks      Task[] @relation("TaskCreator")
   assignedTasks     Task[] @relation("TaskAssignee")
   mailedAlerts      MailedAlert[]
@@ -544,6 +545,23 @@ model Task {
   assigneeId  String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+/// One row per sign-in attempt on an existing account. Sessions are deleted when they end; these stay.
+model SignIn {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  success   Boolean
+  ip        String?
+  country   String? // ISO code from Cloudflare, T1 = Tor
+  userAgent String?
+  model     String? // phone model, only sent by Chromium on Android
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("sign_ins")
+}
+
   createdBy   User      @relation("TaskCreator", fields: [createdById], references: [id])
   assignee    User?     @relation("TaskAssignee", fields: [assigneeId], references: [id])
 

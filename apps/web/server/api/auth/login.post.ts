@@ -5,7 +5,7 @@ export default defineEventHandler(async (event) => {
   try {
     const res = await $fetch.raw(buildApiUrl("auth/login"), {
       method: "POST",
-      headers: mutationHeaders(event),
+      headers: { ...mutationHeaders(event), ...clientHeaders(event) },
       body: body as BodyInit,
       ignoreResponseError: true,
     });

@@ -6,6 +6,7 @@
 
 - [AuthService](../apps/api/src/auth/auth.service.ts) ตรวจรหัสผ่านด้วย bcrypt และสร้างเซสชันอายุ 8 ชั่วโมง เก็บค่าแฮชของโทเคนใน PostgreSQL เมื่อเปลี่ยนรหัสผ่านหรือปิดบัญชี [UsersController](../apps/api/src/users/users.controller.ts) ลบเซสชันของผู้ใช้
 - [AuthController](../apps/api/src/auth/auth.controller.ts) กำหนดคุกกี้ `rentflow_session` เป็น HttpOnly และ SameSite=Lax พร้อม Secure ใน production การเข้าสู่ระบบมีตัวจำกัดคำขอและ [Turnstile](../apps/api/src/auth/turnstile.ts)
+- ทุกครั้งที่เข้าสู่ระบบด้วยบัญชีที่มีอยู่ ทั้งสำเร็จและไม่สำเร็จ บันทึกหนึ่งแถวใน `SignIn` พร้อม IP ประเทศ และอุปกรณ์ ซึ่งเป็นข้อมูลส่วนบุคคล จึงดูได้เฉพาะ `OWNER` ที่แท็บ “การเข้าสู่ระบบ” ของหน้าประวัติกิจกรรม เว็บส่ง IP จาก `cf-connecting-ip` หรือ `x-real-ip` ต่อให้ API และ [client.ts](../apps/api/src/auth/client.ts) เชื่อค่านี้เฉพาะคำขอจากเครื่องเดียวกัน ชื่ออุปกรณ์มาจากเบราว์เซอร์และปลอมได้ ใช้ประกอบการตรวจเท่านั้น ระบบยังไม่ลบแถวเก่าอัตโนมัติ
 - [SessionGuard](../apps/api/src/auth/session.guard.ts) ตรวจ Origin บนคำขอเปลี่ยนข้อมูลที่ส่ง Origin มา ตรวจเซสชันและเรียก `canAccess` ตาม path กับ HTTP method
 - บทบาทมี `OWNER`, `PROJECT_MANAGER`, `SALES`, `WAREHOUSE`, `TECHNICIAN`, `FINANCE` และ `CREW` ใช้ระดับ `NONE`, `READ`, `WRITE` ตรวจค่าเริ่มต้นและข้อยกเว้นจาก [permissions.ts](../apps/api/src/auth/permissions.ts) เจ้าของปรับสิทธิ์ส่วนงานได้จากหน้าตั้งค่า
 

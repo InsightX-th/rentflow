@@ -37,7 +37,7 @@
 
 | กลุ่ม | Model |
 | --- | --- |
-| ผู้ใช้และสิทธิ์ | `User`, `Session`, `RolePermission`, `ActivityLog` |
+| ผู้ใช้และสิทธิ์ | `User`, `Session`, `RolePermission`, `ActivityLog`, `SignIn` (ประวัติเข้าสู่ระบบ ครั้งละหนึ่งแถว) |
 | ลูกค้าและคู่ค้า | `Customer`, `Supplier` |
 | อุปกรณ์และคลัง | `Category`, `Equipment`, `EquipmentUnit`, `EquipmentKit`, `EquipmentKitItem`, `Warehouse`, `StockMove` |
 | งานและการจอง | `Project`, `Reservation`, `ReservationUnit`, `Task` |

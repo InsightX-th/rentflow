@@ -46,6 +46,21 @@ export const mutationHeaders = (event: H3Event): Record<string, string> => {
 };
 
 /**
+ * Who is signing in, for the sign-in history. The API sees only this server, so the visitor's
+ * address has to be passed on. Behind the tunnel nginx sees a connector, not the visitor:
+ * Cloudflare's header comes first and nginx's is for visits from the local network.
+ */
+export const clientHeaders = (event: H3Event): Record<string, string> => {
+  const headers = {
+    "x-client-ip": getRequestHeader(event, "cf-connecting-ip") ?? getRequestHeader(event, "x-real-ip") ?? getRequestIP(event),
+    "x-client-country": getRequestHeader(event, "cf-ipcountry"),
+    "user-agent": getRequestHeader(event, "user-agent"),
+    "sec-ch-ua-model": getRequestHeader(event, "sec-ch-ua-model"),
+  };
+  return Object.fromEntries(Object.entries(headers).filter((entry): entry is [string, string] => Boolean(entry[1])));
+};
+
+/**
  * Forward a request to the NestJS API, preserving method, query, body and the
  * session cookie. Returns the API status code and parsed body.
  */

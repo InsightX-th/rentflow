@@ -1,8 +1,9 @@
 import { createHash, randomBytes } from "node:crypto";
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { Prisma, type User } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
+import type { ClientInfo } from "./client";
 import { isRole, resolvePermissions, type PermissionMap, type Role } from "./permissions";
 
 export const SESSION_COOKIE = "rentflow_session";
@@ -18,6 +19,7 @@ const tokenHash = (token: string) => {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly dummyHash = bcrypt.hash(randomBytes(32).toString("hex"), 12);
 
   constructor(private readonly prisma: PrismaService) {}
@@ -28,14 +30,21 @@ export class AuthService {
     return resolvePermissions(role, overrides);
   }
 
-  async login(email: string, password: string) {
+  async login(email: string, password: string, client: ClientInfo) {
     if (Buffer.byteLength(password, "utf8") > 72) return null;
     const user = await this.prisma.user.findUnique({
       where: { email: email.trim().toLowerCase() },
       select: { ...publicUser, passwordHash: true, isActive: true },
     });
     const matched = await bcrypt.compare(password, user ? user.passwordHash : await this.dummyHash);
-    if (!matched || !user?.isActive || !isRole(user.role)) return null;
+    if (!matched || !user?.isActive || !isRole(user.role)) {
+      // Not awaited: a slower answer would reveal which addresses have an account.
+      if (user) {
+        this.prisma.signIn.create({ data: { ...client, userId: user.id, success: false } })
+          .catch(() => this.logger.error("Could not record a failed sign-in"));
+      }
+      return null;
+    }
 
     const token = randomBytes(32).toString("base64url");
     const now = new Date();
@@ -44,6 +53,7 @@ export class AuthService {
       this.prisma.session.create({
         data: { tokenHash: tokenHash(token), userId: user.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
       }),
+      this.prisma.signIn.create({ data: { ...client, userId: user.id, success: true } }),
     ]);
     const { id, email: address, name, role } = user;
     return { token, user: { id, email: address, name, role, permissions: await this.permissions(user.role) } };

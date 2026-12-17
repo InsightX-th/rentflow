@@ -134,7 +134,7 @@ test("date filters use whole days in Thailand on every list", async () => {
   expect(await found("from=2031-05-11&to=2031-05-20")).toEqual([project.id]);
   expect(await found("from=2031-05-12&to=2031-05-20")).toEqual([]);
 
-  for (const path of ["projects", "rentals", "rentals/quotations", "rentals/contracts", "invoices", "invoices/payments", "tasks", "subrentals", "maintenance", "inspections", "team", "transport", "time", "activity"]) {
+  for (const path of ["projects", "rentals", "rentals/quotations", "rentals/contracts", "invoices", "invoices/payments", "tasks", "subrentals", "maintenance", "inspections", "team", "transport", "time", "activity", "sign-ins"]) {
     await app.call(`${path}?from=2031-05-01&to=2031-05-31`);
     for (const bad of ["from=2031-05-01", "from=2031-05-31&to=2031-05-01", "from=2031-13-01&to=2031-13-02"]) {
       await app.call(`${path}?${bad}`, "OWNER", "GET", undefined, 400);

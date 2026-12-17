@@ -1,7 +1,8 @@
 import { Body, Controller, ForbiddenException, Get, HttpCode, Post, Req, Res, UnauthorizedException } from "@nestjs/common";
 import { Throttle } from "@nestjs/throttler";
-import type { Response } from "express";
+import type { Request, Response } from "express";
 import { AuthService, SESSION_COOKIE, SESSION_DURATION_MS } from "./auth.service";
+import { clientInfo } from "./client";
 import { Public } from "./public.decorator";
 import { passedTurnstile } from "./turnstile";
 import { LoginDto } from "./dto/login.dto";
@@ -19,9 +20,9 @@ export class AuthController {
   @Throttle({ default: { ttl: 60_000, limit: 10 } })
   @Post("login")
   @HttpCode(200)
-  async login(@Body() dto: LoginDto, @Res({ passthrough: true }) response: Response) {
+  async login(@Body() dto: LoginDto, @Req() request: Request, @Res({ passthrough: true }) response: Response) {
     if (!await passedTurnstile(dto.turnstileToken)) throw new ForbiddenException("ยืนยันตัวตนไม่สำเร็จ กรุณาลองใหม่");
-    const result = await this.auth.login(dto.email, dto.password);
+    const result = await this.auth.login(dto.email, dto.password, clientInfo(request));
     if (!result) throw new UnauthorizedException("อีเมลหรือรหัสผ่านไม่ถูกต้อง");
     response.cookie(SESSION_COOKIE, result.token, { ...cookieOptions(), maxAge: SESSION_DURATION_MS });
     response.setHeader("Cache-Control", "no-store");
