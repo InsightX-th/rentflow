@@ -3,11 +3,12 @@ import { fileURLToPath } from "node:url";
 import { parseEnv } from "node:util";
 import { defineNuxtConfig } from "nuxt/config";
 
-// Both Turnstile keys live in apps/.env. Only the public one is read here: the rest of
-// that file (database, API port) must not reach the web app.
-const envFile = fileURLToPath(new URL("../.env", import.meta.url));
-const siteKey = process.env.NUXT_PUBLIC_TURNSTILE_SITE_KEY
-  || (existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")).NUXT_PUBLIC_TURNSTILE_SITE_KEY : "") || "";
+// The whole repository shares the .env at its root. Only these two values are read here:
+// the rest of that file (database, secrets) must not reach the web app.
+const envFile = fileURLToPath(new URL("../../.env", import.meta.url));
+const shared = existsSync(envFile) ? parseEnv(readFileSync(envFile, "utf8")) : {};
+const setting = (name: "NUXT_PUBLIC_TURNSTILE_SITE_KEY" | "NUXT_API_BASE") => process.env[name] || shared[name] || "";
+const siteKey = setting("NUXT_PUBLIC_TURNSTILE_SITE_KEY");
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -54,7 +55,7 @@ export default defineNuxtConfig({
   },
 
   runtimeConfig: {
-    apiBase: process.env.NUXT_API_BASE || "http://127.0.0.1:4300/api",
+    apiBase: setting("NUXT_API_BASE") || "http://127.0.0.1:4300/api",
     public: {
       appName: "RentFlow",
     },

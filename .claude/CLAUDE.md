@@ -35,8 +35,8 @@ pnpm --filter @rentflow/api test:e2e
 
 ## ห้ามทำ
 
-- ห้ามพิมพ์ คัดลอก หรือ commit ค่าใน `apps/.env` และไฟล์ใน `.data/` (ฐานข้อมูลกับสำเนาสำรอง)
-- ห้ามลบ `RENTFLOW_OWNER_EMAIL` และ `RENTFLOW_OWNER_PASSWORD` ออกจาก `apps/.env` ในเครื่องพัฒนา เจ้าของโปรเจกต์ให้คงไว้
+- ห้ามพิมพ์ คัดลอก หรือ commit ค่าใน `.env` ที่ root และไฟล์ใน `.data/` (ฐานข้อมูลกับสำเนาสำรอง)
+- ห้ามลบ `RENTFLOW_OWNER_EMAIL` และ `RENTFLOW_OWNER_PASSWORD` ออกจาก `.env` ที่ root ในเครื่องพัฒนา เจ้าของโปรเจกต์ให้คงไว้
 - ห้ามแก้ migration ที่ลงฐานแล้ว ให้เพิ่มโฟลเดอร์ใหม่ใน `apps/api/prisma/migrations`
 - ห้ามลบหรือสร้างฐานพัฒนาใหม่โดยไม่ได้สำรองไว้ใน `.data/` และทดลองกู้คืนก่อน
 - ห้ามรันชุด integration กับ e2e พร้อมกัน ทั้งสองชุดลบและสร้างฐาน `rentflow_workflow_test` เดียวกัน
@@ -106,7 +106,7 @@ ESLint บังคับ 5 ข้อแรก
 | route หรือ DTO | `docs/api.md` |
 | component, composable, theme | `docs/web.md` |
 | ตารางหรือวงจรงาน | `docs/architecture.md` |
-| ตัวแปรแวดล้อม | `docs/environment.md` และ `apps/.env.example` |
+| ตัวแปรแวดล้อม | `docs/environment.md` และ `.env.example` |
 | สิทธิ์หรือข้อมูลที่ส่งออกนอกระบบ | `docs/security.md` |
 | คำสั่งหรือความสามารถหลัก | `README.md` |
 | กติกาที่ต้องรู้ทุก session | ไฟล์นี้ |

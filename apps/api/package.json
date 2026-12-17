@@ -12,12 +12,12 @@
     "prisma:generate": "prisma generate",
     "postinstall": "pnpm run pdf:browser",
     "pdf:browser": "[ -n \"$CI\" ] || PLAYWRIGHT_BROWSERS_PATH=0 playwright-core install chromium-headless-shell",
-    "credentials:protect": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/protect-credentials.ts",
-    "prisma:migrate": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate dev",
-    "prisma:seed": "node --env-file-if-exists=../.env --env-file-if-exists=.env -r ts-node/register prisma/seed.ts",
+    "credentials:protect": "node --env-file-if-exists=../../.env -r ts-node/register prisma/protect-credentials.ts",
+    "prisma:migrate": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate dev",
+    "prisma:seed": "node --env-file-if-exists=../../.env -r ts-node/register prisma/seed.ts",
     "test:integration": "vitest run --project integration",
     "test": "vitest run --project unit",
-    "prisma:deploy": "node --env-file-if-exists=../.env --env-file-if-exists=.env node_modules/prisma/build/index.js migrate deploy",
+    "prisma:deploy": "node --env-file-if-exists=../../.env node_modules/prisma/build/index.js migrate deploy",
     "test:e2e": "vitest run --project e2e"
   },
   "dependencies": {

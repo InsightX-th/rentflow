@@ -22,7 +22,7 @@ import { OperationsModule } from "./operations/operations.module";
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true, envFilePath: [".env", "../.env"] }),
+    ConfigModule.forRoot({ isGlobal: true, envFilePath: "../../.env" }),
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 300 }]),
     PrismaModule,
     AuthModule,

@@ -23,7 +23,7 @@ API ไม่ต้องมี hostname สาธารณะ เพราะ�
 
 ## 1. ตั้งค่า environment
 
-ใช้ไฟล์ `.env` ที่ root เพียงไฟล์เดียว สร้างจาก [`.env.example`](../.env.example) ให้ `apps/.env` เป็น symlink ไป `../.env` เพื่อให้ NestJS และ Nuxt ตอน build อ่านค่าชุดเดียวกัน สิทธิ์ไฟล์ 600 ตาม [Environment](environment.md) อย่างน้อยต้องมี
+ใช้ไฟล์ `.env` ที่ root เพียงไฟล์เดียว สร้างจาก [`.env.example`](../.env.example) NestJS และ Nuxt ตอน build อ่านไฟล์นี้โดยตรง ไม่ต้องมี `apps/.env` สิทธิ์ไฟล์ 600 ตาม [Environment](environment.md) อย่างน้อยต้องมี
 
 - `DATABASE_URL`, `RENTFLOW_ENCRYPTION_KEY`, `TURNSTILE_SECRET_KEY`, `NUXT_PUBLIC_TURNSTILE_SITE_KEY`
 - `NODE_ENV=production`, `API_HOST=127.0.0.1`, `PORT=4300`

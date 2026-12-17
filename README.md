@@ -37,10 +37,10 @@
 
 ```bash
 pnpm install --frozen-lockfile
-test -f apps/.env || cp apps/.env.example apps/.env
+test -f .env || cp .env.example .env
 ```
 
-สร้างฐานข้อมูลสำหรับพัฒนา เช่น `rentflow_dev` แล้วกรอก `DATABASE_URL`, `RENTFLOW_OWNER_EMAIL` และ `RENTFLOW_OWNER_PASSWORD` ใน `apps/.env` รหัสผ่านเริ่มต้นต้องยาว 12–72 ไบต์ ดู [ตัวอย่างและค่าที่ใช้แต่ละฝั่ง](docs/environment.md)
+สร้างฐานข้อมูลสำหรับพัฒนา เช่น `rentflow_dev` แล้วกรอก `DATABASE_URL`, `RENTFLOW_OWNER_EMAIL` และ `RENTFLOW_OWNER_PASSWORD` ใน `.env` ที่ root รหัสผ่านเริ่มต้นต้องยาว 12–72 ไบต์ ดู [ตัวอย่างและค่าที่ใช้แต่ละฝั่ง](docs/environment.md)
 
 ### 2. เตรียมฐานข้อมูล
 

@@ -4,8 +4,7 @@ import { defineConfig } from "vitest/config";
 
 // The test database sits on the same server as DATABASE_URL but never is that database.
 if (!process.env.TEST_DATABASE_URL) {
-  const file = [".env", "../.env"].find((path) => existsSync(path));
-  if (file) loadEnvFile(file);
+  if (existsSync("../../.env")) loadEnvFile("../../.env");
   if (process.env.DATABASE_URL) {
     const url = new URL(process.env.DATABASE_URL);
     url.pathname = "/rentflow_workflow_test";

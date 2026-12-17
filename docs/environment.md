@@ -4,7 +4,7 @@
 
 ## พัฒนาในเครื่อง
 
-เริ่มจาก [apps/.env.example](../apps/.env.example) คัดลอกเป็น `apps/.env` เมื่อยังไม่มีไฟล์นี้ ปรับชื่อฐาน พอร์ต และบัญชีให้ตรงกับเครื่อง ตัวอย่างด้านล่างเป็นโครงสำหรับกรอกค่าเอง
+เริ่มจาก [.env.example](../.env.example) คัดลอกเป็น `.env` ที่ root เมื่อยังไม่มีไฟล์นี้ ถ้ามี `apps/.env` จากรุ่นก่อน ให้ย้ายด้วย `mv apps/.env .env` ปรับชื่อฐาน พอร์ต และบัญชีให้ตรงกับเครื่อง ตัวอย่างด้านล่างเป็นโครงสำหรับกรอกค่าเอง
 
 ```dotenv
 DATABASE_URL=postgresql://USER:PASSWORD@127.0.0.1:5432/rentflow_dev
@@ -16,7 +16,7 @@ RENTFLOW_OWNER_PASSWORD=
 
 อย่าใช้ค่า `USER` และ `PASSWORD` ตามตัวอย่าง หากใช้คลัสเตอร์ของ `pnpm db:start` ให้เปลี่ยนพอร์ตใน URL เป็น 55432 และสร้างฐานพัฒนาไว้ก่อน
 
-NestJS โหลด `.env` และ `../.env` เมื่อรันจาก `apps/api` ส่วน Nuxt อ่านจาก `apps/.env` โดยตรงเฉพาะ public site key ของ Turnstile หากเปลี่ยน API URL ให้ตั้ง `NUXT_API_BASE` ใน environment ของ Web หรือใน `apps/web/.env` ตอนพัฒนา แล้วเริ่ม Web ใหม่
+ทั้งโปรเจกต์อ่าน `.env` ที่ root ไฟล์เดียว NestJS, migration, seed และชุดทดสอบโหลดทั้งไฟล์ ส่วน Nuxt หยิบเฉพาะ `NUXT_PUBLIC_TURNSTILE_SITE_KEY` และ `NUXT_API_BASE` ค่าใน environment มาก่อนค่าในไฟล์ แก้ค่าแล้วให้เริ่มโปรแกรมใหม่
 
 ## Web (Nuxt)
 
