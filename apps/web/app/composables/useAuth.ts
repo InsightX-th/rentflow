@@ -19,8 +19,8 @@ const SESSION_COOKIE = "rentflow_session";
  * The session token lives in an HttpOnly cookie (`rentflow_session`) set by the
  * NestJS API through the Nuxt server proxy, so client JS can never read it.
  *
- * - SSR: the cookie is read from the incoming request and validated by calling
- *   the API directly, so protected pages render with the user already present.
+ * - SSR: the incoming request's cookie is validated through the same proxy, so
+ *   protected pages render with the user already present.
  * - Client: the browser sends the cookie to the Nuxt proxy automatically.
  */
 export const useAuth = () => {
@@ -30,29 +30,12 @@ export const useAuth = () => {
   const fetchMe = async (): Promise<AuthUser | null> => {
     if (initialized.value) return user.value;
 
-    if (import.meta.server) {
-      const token = useCookie<string>(SESSION_COOKIE).value;
-      if (!token) {
-        user.value = null;
-        initialized.value = true;
-        return null;
-      }
-      try {
-        const { apiBase } = useRuntimeConfig();
-        const data = await $fetch<AuthUser>(`${apiBase}/auth/me`, {
-          headers: { cookie: `${SESSION_COOKIE}=${token}` },
-        });
-        user.value = data;
-      } catch {
-        user.value = null;
-      }
-    } else {
-      try {
-        const data = await $fetch<AuthUser>("/api/auth/me");
-        user.value = data;
-      } catch {
-        user.value = null;
-      }
+    // While rendering, this passes on the visitor's cookie and address.
+    const request = useRequestFetch();
+    try {
+      user.value = import.meta.server && !useCookie(SESSION_COOKIE).value ? null : await request<AuthUser>("/api/auth/me");
+    } catch {
+      user.value = null;
     }
 
     initialized.value = true;

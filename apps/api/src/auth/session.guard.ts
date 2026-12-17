@@ -31,7 +31,7 @@ export class SessionGuard implements CanActivate {
     if (this.reflector.getAllAndOverride<boolean>(IS_PUBLIC_KEY, [context.getHandler(), context.getClass()])) return true;
 
     const token = readCookie(request.headers.cookie) ?? request.get("authorization")?.match(/^Bearer ([A-Za-z0-9_-]+)$/i)?.[1];
-    // The page render asks /auth/me without a visitor behind it; only requests that name one say where the session is used.
+    // Only a request that names its visitor says where the session is used.
     const user = token ? await this.auth.getUser(token, request.get("x-client-ip") ? clientInfo(request) : undefined) : null;
     if (!token || !user || !isRole(user.role)) throw new UnauthorizedException("กรุณาเข้าสู่ระบบ");
 

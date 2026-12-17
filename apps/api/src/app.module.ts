@@ -1,8 +1,9 @@
 import { Module } from "@nestjs/common";
 import { ConfigModule } from "@nestjs/config";
 import { APP_GUARD } from "@nestjs/core";
-import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
+import { ThrottlerModule } from "@nestjs/throttler";
 import { CleanTextGuard } from "./common/clean-text.guard";
+import { ClientThrottlerGuard } from "./common/client-throttler.guard";
 import { PrismaModule } from "./prisma/prisma.module";
 import { AuthModule } from "./auth/auth.module";
 import { SessionGuard } from "./auth/session.guard";
@@ -41,7 +42,7 @@ import { OperationsModule } from "./operations/operations.module";
   providers: [
     {
       provide: APP_GUARD,
-      useClass: ThrottlerGuard,
+      useClass: ClientThrottlerGuard,
     },
     {
       provide: APP_GUARD,

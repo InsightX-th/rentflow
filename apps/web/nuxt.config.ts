@@ -33,8 +33,20 @@ export default defineNuxtConfig({
   },
 
   routeRules: {
-    // Android Chrome only tells its phone model to sites that ask; the sign-in history shows it.
-    "/**": { headers: { "accept-ch": "Sec-CH-UA-Model" } },
+    "/**": {
+      headers: {
+        // Android Chrome only tells its phone model to sites that ask; the sign-in history shows it.
+        "accept-ch": "Sec-CH-UA-Model",
+        // No other site may frame us. Browsers ignore HSTS over plain HTTP, so development is unaffected.
+        "content-security-policy": "frame-ancestors 'self'",
+        "x-frame-options": "SAMEORIGIN",
+        "x-content-type-options": "nosniff",
+        "referrer-policy": "strict-origin-when-cross-origin",
+        "strict-transport-security": "max-age=15552000",
+      },
+    },
+    // Keeps other sites from showing our photos and files even in an <img>.
+    "/api/**": { headers: { "cross-origin-resource-policy": "same-origin" } },
     // Old addresses kept for bookmarks.
     "/rentals/quotations": { redirect: "/quotations" },
     "/rentals/contracts": { redirect: "/contracts" },

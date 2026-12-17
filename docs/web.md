@@ -8,7 +8,7 @@
 | --- | --- |
 | หน้าจอหลัก | [pages](../apps/web/app/pages) และ [layouts](../apps/web/app/layouts) |
 | เมนูและสิทธิ์ | [navigation.ts](../apps/web/app/config/navigation.ts), [auth.global.ts](../apps/web/app/middleware/auth.global.ts), [useCan.ts](../apps/web/app/composables/useCan.ts) |
-| การเรียก API | [useApi.ts](../apps/web/app/composables/useApi.ts), [ชนิดผลลัพธ์](../apps/web/app/types/api.ts) และ [server](../apps/web/server) |
+| การเรียก API | [useApi.ts](../apps/web/app/composables/useApi.ts), [ชนิดผลลัพธ์](../apps/web/app/types/api.ts) และ [server](../apps/web/server) ซึ่งปัดคำขอจากเว็บอื่นด้วย [same-origin.ts](../apps/web/server/middleware/same-origin.ts) |
 | ข้อความไทยและอังกฤษ | [dictionaries.ts](../apps/web/app/i18n/dictionaries.ts) และ [useI18n.ts](../apps/web/app/composables/useI18n.ts) |
 | หน้าตาและฟอร์ม | [components](../apps/web/app/components), [main.css](../apps/web/app/assets/css/main.css) และ [app.config.ts](../apps/web/app/app.config.ts) |
 

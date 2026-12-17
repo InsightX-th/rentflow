@@ -10,6 +10,13 @@
 - [SessionGuard](../apps/api/src/auth/session.guard.ts) ตรวจ Origin บนคำขอเปลี่ยนข้อมูลที่ส่ง Origin มา ตรวจเซสชันและเรียก `canAccess` ตาม path กับ HTTP method
 - บทบาทมี `OWNER`, `PROJECT_MANAGER`, `SALES`, `WAREHOUSE`, `TECHNICIAN`, `FINANCE` และ `CREW` ใช้ระดับ `NONE`, `READ`, `WRITE` ตรวจค่าเริ่มต้นและข้อยกเว้นจาก [permissions.ts](../apps/api/src/auth/permissions.ts) เจ้าของปรับสิทธิ์ส่วนงานได้จากหน้าตั้งค่า
 
+## เว็บอื่นเรียก API
+
+- API ไม่เปิด CORS เบราว์เซอร์จึงไม่ให้เว็บอื่นอ่านผลลัพธ์ และ [same-origin.ts](../apps/web/server/middleware/same-origin.ts) ตอบ `403` เมื่อ `Sec-Fetch-Site` เป็น `cross-site` หรือ `same-site` รวมถึงเว็บย่อยอื่นในโดเมนเดียวกัน ยกเว้นการเปิดลิงก์ เช่น PDF ห้ามเพิ่ม `Access-Control-Allow-Origin`
+- โปรแกรมนอกเบราว์เซอร์ไม่ส่ง header นี้ ตัวกันคือเซสชันและสิทธิ์ ผู้ที่มีบัญชียังเขียนโปรแกรมเรียกด้วยเซสชันของตัวเองได้ตามสิทธิ์ที่มี
+- [ClientThrottlerGuard](../apps/api/src/common/client-throttler.guard.ts) จำกัดคำขอแยกตาม IP ผู้ใช้ (300 ครั้งต่อนาทีต่อ route, เข้าสู่ระบบ 10 ครั้งต่อนาที) คนที่ออกอินเทอร์เน็ตด้วย IP เดียวกันใช้โควตาร่วมกัน route ใหม่ฝั่งเว็บที่เรียก API ต้องส่ง `clientHeaders(event)` ไม่เช่นนั้นผู้ใช้ทุกคนจะถูกนับรวมกัน
+- header ห้ามฝังหน้า, `nosniff` และ HSTS กำหนดใน `routeRules` ของ [nuxt.config.ts](../apps/web/nuxt.config.ts)
+
 ## ข้อมูลที่ออกจากระบบ
 
 | ช่องทาง | จุดควบคุมที่ต้องทบทวนเมื่อเพิ่มฟีเจอร์ |
