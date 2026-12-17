@@ -1,5 +1,5 @@
 <template>
-  <div class="space-y-6">
+  <div class="space-y-4">
     <PageHeader :title="t('documents.title')" :subtitle="t('documents.subtitle')">
       <template #actions>
         <UButton
@@ -26,17 +26,6 @@
       />
     </div>
 
-    <div class="flex justify-end">
-      <UButton
-        :to="manageLink"
-        variant="soft"
-        color="neutral"
-        size="sm"
-        trailing-icon="solar:alt-arrow-right-linear"
-        :label="manageLabel"
-      />
-    </div>
-
     <!-- Toolbar -->
     <div class="flex flex-wrap items-center gap-2">
       <UInput
@@ -58,6 +47,14 @@
         icon="solar:refresh-linear"
         :aria-label="t('common.clearFilters')"
         @click="clearFilters"
+      />
+      <UButton
+        :to="manageLink"
+        variant="soft"
+        color="neutral"
+        trailing-icon="solar:alt-arrow-right-linear"
+        :label="manageLabel"
+        class="sm:ml-auto"
       />
     </div>
 
