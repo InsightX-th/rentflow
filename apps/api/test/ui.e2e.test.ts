@@ -59,6 +59,18 @@ test("sign-in explains what is missing and refuses a wrong password", async () =
   await guest.page.close();
 });
 
+test("guide: opens without an account, and from the book button", async () => {
+  const guest = await Screen.open(browser, app);
+  await guest.go("/guide/index.html");
+  expect(new URL(guest.page.url()).pathname).toBe("/guide");
+  await guest.sees("เริ่มใช้ RentFlow");
+  await guest.page.click("[aria-label^='ขยายภาพ']");
+  await guest.page.waitForSelector("[role=dialog] img");
+  await guest.page.close();
+  await ui.go("/dashboard");
+  expect(await ui.page.$eval("[aria-label='คู่มือเริ่มต้น']", (link) => link.getAttribute("href"))).toBe("/guide");
+});
+
 test("customers: create, reject bad words, edit, delete", async () => {
   await ui.go("/customers");
   await ui.press("เพิ่มลูกค้า");

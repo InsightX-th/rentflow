@@ -36,6 +36,7 @@ export default defineNuxtConfig({
   routeRules: {
     "/rentals/quotations": { redirect: "/quotations" },
     "/rentals/contracts": { redirect: "/contracts" },
+    "/guide/index.html": { redirect: "/guide" },
   },
 
   runtimeConfig: {

@@ -5,13 +5,13 @@ import { maySee, navItemFor } from "~/config/navigation";
  *
  * Ensures the session is resolved before rendering (on the server via the
  * HttpOnly cookie, on the client via the payload), then redirects unauthenticated
- * visitors to /login and authenticated visitors away from /login.
+ * visitors to /login (pages with `public: true` in their meta stay open) and authenticated visitors away from /login.
  */
 export default defineNuxtRouteMiddleware(async (to) => {
   const { user, fetchMe } = useAuth();
   await fetchMe();
 
-  if (!user.value && to.path !== "/login") {
+  if (!user.value && to.path !== "/login" && !to.meta.public) {
     return navigateTo(`/login?redirect=${encodeURIComponent(to.fullPath)}`);
   }
 

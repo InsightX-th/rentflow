@@ -39,6 +39,8 @@
 
 แถบบนของทุกหน้าอยู่ใน [layouts/default.vue](../apps/web/app/layouts/default.vue) ประกอบด้วย `CompanyMenu`, `GlobalSearch`, `AlertsMenu`, `AssistantPanel` และ `UserMenu`
 
+ปุ่มหนังสือบนแถบบนเปิดคู่มือผู้ใช้ที่ `/guide` เนื้อหาแต่ละบทอยู่ใน [components/guide/chapter](../apps/web/app/components/guide/chapter) ส่วนสารบัญ ขั้นตอน บทบาท และรายการแก้ปัญหาอยู่ใน [config/guide.ts](../apps/web/app/config/guide.ts) เพิ่มภาพด้วย `GuideFigure` (ไฟล์อยู่ใน `public/guide/img`) และลำดับหมายเลขในภาพด้วย `GuideSteps` แก้ภาพเดิมให้เปลี่ยนชื่อไฟล์ด้วย เพราะ Cloudflare เก็บแคชตามชื่อ หน้านี้ใส่ `public: true` ใน `definePageMeta` จึงเปิดได้โดยไม่ต้องเข้าสู่ระบบ ห้ามใส่ข้อมูลจริง เมื่อหน้าจอเปลี่ยนให้แก้คู่มือด้วย
+
 ## Theme
 
 สีและขนาดตัวอักษรกำหนดใน [main.css](../apps/web/app/assets/css/main.css) ค่าเริ่มต้นของ Nuxt UI อยู่ใน [app.config.ts](../apps/web/app/app.config.ts)
