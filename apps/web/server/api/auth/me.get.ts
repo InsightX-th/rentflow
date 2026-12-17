@@ -7,7 +7,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const res = await $fetch.raw(buildApiUrl("auth/me"), {
-      headers: sessionHeaders(token),
+      headers: { ...sessionHeaders(token), ...clientHeaders(event) },
       ignoreResponseError: true,
     });
     setResponseStatus(event, res.status);

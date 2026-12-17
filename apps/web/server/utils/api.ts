@@ -46,7 +46,7 @@ export const mutationHeaders = (event: H3Event): Record<string, string> => {
 };
 
 /**
- * Who is signing in, for the sign-in history. The API sees only this server, so the visitor's
+ * Who is asking, for the sign-in history and the list of people signed in. The API sees only this server, so the visitor's
  * address has to be passed on. Behind the tunnel nginx sees a connector, not the visitor:
  * Cloudflare's header comes first and nginx's is for visits from the local network.
  */
@@ -85,7 +85,7 @@ export const proxyApi = async (
   try {
     const res = await $fetch.raw(url, {
       method: m as "GET",
-      headers: { ...sessionHeaders(token), ...mutationHeaders(event) },
+      headers: { ...sessionHeaders(token), ...mutationHeaders(event), ...clientHeaders(event) },
       body: body as BodyInit,
       ignoreResponseError: true,
     });

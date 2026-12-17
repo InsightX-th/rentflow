@@ -47,7 +47,7 @@ export const operationLabels: Record<string, string> = {
   projects: "โปรเจกต์", rentals: "การจองและเอกสารเช่า", invoices: "การเงิน", team: "ทีมงาน", tasks: "งาน", customers: "ลูกค้า", equipment: "อุปกรณ์",
   inventory: "คลัง", catalog: "แคตตาล็อก", suppliers: "ซัพพลายเออร์", subrentals: "เช่าช่วง", maintenance: "ซ่อมบำรุง", inspections: "ตรวจสภาพ", transport: "ขนส่ง",
   time: "เวลาทำงาน", role_permissions: "สิทธิ์ของบทบาท", company: "ข้อมูลบริษัท", rental_rules: "กฎการเช่า", log_retention: "การเก็บประวัติ", ai_provider: "ผู้ช่วย AI", mail_settings: "ตั้งค่าอีเมล",
-  CREATE: "สร้าง", UPDATE: "แก้ไข", DELETE: "ลบ", USER: "ผู้ใช้", SIGNED_IN: "เข้าสำเร็จ", SIGN_IN_FAILED: "เข้าไม่สำเร็จ",
+  CREATE: "สร้าง", UPDATE: "แก้ไข", DELETE: "ลบ", USER: "ผู้ใช้", IN_USE: "กำลังใช้งาน", IDLE: "ไม่ได้ใช้ช่วงนี้", SIGNED_IN: "เข้าสำเร็จ", SIGN_IN_FAILED: "เข้าไม่สำเร็จ",
 };
 
 const choices = (...values: string[]): OperationOption[] => values.map(value => ({ value, label: operationLabels[value] ?? value }));
@@ -135,8 +135,12 @@ export const operations: Record<string, OperationConfig> = {
     dateFilter: "วันที่", title: "ประวัติกิจกรรมและบันทึกการตรวจสอบ", subtitle: "บันทึกทุกการเปลี่ยนแปลงข้อมูลในระบบ — ใครทำอะไร เมื่อไร", kpis: "activity", resource: "activity", endpoint: "activity",
     columns: [{ key: "createdAt", label: "เวลา", type: "date" }, { key: "user.name", label: "ผู้ทำรายการ" }, { key: "action", label: "การกระทำ", type: "status" }, { key: "entity", label: "ประเภทข้อมูล", type: "status" }, { key: "entityId", label: "รหัสรายการ" }],
   },
+  activeSessions: {
+    title: "กำลังใช้งาน", resource: "sign-ins", endpoint: "sign-ins/active",
+    columns: [{ key: "user.name", label: "บัญชี" }, { key: "user.email", label: "อีเมล" }, { key: "status", label: "สถานะ", type: "status" }, { key: "lastSeenAt", label: "ใช้ล่าสุด", type: "date" }, { key: "ip", label: "IP" }, { key: "country", label: "ประเทศ" }, { key: "device", label: "อุปกรณ์" }, { key: "browser", label: "เบราว์เซอร์" }],
+  },
   signIns: {
-    dateFilter: "วันที่", title: "การเข้าสู่ระบบ", resource: "sign-ins", endpoint: "sign-ins",
+    dateFilter: "วันที่", title: "ประวัติย้อนหลัง", resource: "sign-ins", endpoint: "sign-ins",
     columns: [{ key: "user.name", label: "บัญชี" }, { key: "user.email", label: "อีเมล" }, { key: "createdAt", label: "เวลา", type: "date" }, { key: "status", label: "ผล", type: "status" }, { key: "ip", label: "IP" }, { key: "country", label: "ประเทศ" }, { key: "device", label: "อุปกรณ์" }, { key: "browser", label: "เบราว์เซอร์" }],
   },
   time: {

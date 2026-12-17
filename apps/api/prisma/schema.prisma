@@ -46,6 +46,12 @@ model Session {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   expiresAt DateTime
   createdAt DateTime @default(now())
+  // Where it is being used from now; refreshed at most once a minute.
+  ip         String?
+  country    String?
+  userAgent  String?
+  model      String?
+  lastSeenAt DateTime @default(now())
 
   @@index([userId])
   @@index([expiresAt])

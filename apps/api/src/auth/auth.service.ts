@@ -8,6 +8,7 @@ import { isRole, resolvePermissions, type PermissionMap, type Role } from "./per
 
 export const SESSION_COOKIE = "rentflow_session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
+const SEEN_EVERY_MS = 60_000;
 export const publicUser = {
   id: true, email: true, name: true, role: true,
 } satisfies Prisma.UserSelect;
@@ -51,7 +52,7 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.session.deleteMany({ where: { userId: user.id, expiresAt: { lte: now } } }),
       this.prisma.session.create({
-        data: { tokenHash: tokenHash(token), userId: user.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
+        data: { ...client, tokenHash: tokenHash(token), userId: user.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
       }),
       this.prisma.signIn.create({ data: { ...client, userId: user.id, success: true } }),
     ]);
@@ -59,13 +60,19 @@ export class AuthService {
     return { token, user: { id, email: address, name, role, permissions: await this.permissions(user.role) } };
   }
 
-  async getUser(token: string) {
+  async getUser(token: string, client?: ClientInfo) {
     if (!/^[A-Za-z0-9_-]{43}$/.test(token)) return null;
     const session = await this.prisma.session.findUnique({
       where: { tokenHash: tokenHash(token) },
-      select: { expiresAt: true, user: { select: { ...publicUser, isActive: true } } },
+      select: { expiresAt: true, ip: true, lastSeenAt: true, user: { select: { ...publicUser, isActive: true } } },
     });
     if (!session || session.expiresAt <= new Date() || !session.user.isActive || !isRole(session.user.role)) return null;
+    if (client && (session.ip !== client.ip || Date.now() - session.lastSeenAt.getTime() > SEEN_EVERY_MS)) {
+      // updateMany: the session may be signed out in the meantime, which is not an error. Not worth delaying the request for.
+      this.prisma.session.updateMany({
+        where: { tokenHash: tokenHash(token) }, data: { ...client, model: client.model ?? undefined, lastSeenAt: new Date() },
+      }).catch(() => this.logger.error("Could not record where a session is used"));
+    }
     const { id, email, name, role } = session.user;
     return { id, email, name, role, permissions: await this.permissions(session.user.role) };
   }

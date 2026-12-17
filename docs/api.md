@@ -21,7 +21,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 
 ## Route ทั้งหมด
 
-152 route จาก [controllers](../apps/api/src) path ในคอลัมน์กลางต่อจาก path หลัก คอลัมน์ขวาคือส่วนที่ต้องมีสิทธิ์ใน [permissions.ts](../apps/api/src/auth/permissions.ts) โดย `GET` ต้องการระดับ `READ` และ method อื่นต้องการ `WRITE`
+153 route จาก [controllers](../apps/api/src) path ในคอลัมน์กลางต่อจาก path หลัก คอลัมน์ขวาคือส่วนที่ต้องมีสิทธิ์ใน [permissions.ts](../apps/api/src/auth/permissions.ts) โดย `GET` ต้องการระดับ `READ` และ method อื่นต้องการ `WRITE`
 
 | Path หลัก | Method และ path ย่อย | สิทธิ์ |
 | --- | --- | --- |
@@ -47,7 +47,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | `/rentals/quotations` | `GET, POST /` · `GET, PATCH /:id` · `GET /:id/pdf` · `POST /from-project/:projectId` | `rentals` |
 | `/reports` | `GET /:name` · `GET /:name/pdf` | `reports` อ่านอย่างเดียว |
 | `/roles` | `GET /` · `PUT /:role` | `OWNER` |
-| `/sign-ins` | `GET /` | `OWNER` · ประวัติเข้าสู่ระบบ: บัญชี เวลา ผล IP ประเทศ อุปกรณ์ เบราว์เซอร์ |
+| `/sign-ins` | `GET /` · `GET /active` | `OWNER` · คนที่ล็อกอินอยู่ตอนนี้ (หนึ่งแถวต่อบัญชี IP และอุปกรณ์) และประวัติเข้าสู่ระบบ: บัญชี เวลา ผล IP ประเทศ อุปกรณ์ เบราว์เซอร์ |
 | `/subrentals` | `GET, POST /` · `PATCH /:id` | `subrentals` |
 | `/suppliers` | `GET, POST /` · `PATCH, DELETE /:id` | `suppliers` |
 | `/tasks` | `GET, POST /` · `PATCH, DELETE /:id` · `GET /assignees` | `tasks` |
