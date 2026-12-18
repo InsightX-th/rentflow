@@ -48,16 +48,27 @@ export class AuthService {
     }
 
     const token = randomBytes(32).toString("base64url");
-    const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.session.deleteMany({ where: { userId: user.id, expiresAt: { lte: now } } }),
-      this.prisma.session.create({
-        data: { ...client, tokenHash: tokenHash(token), userId: user.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
-      }),
-      this.prisma.signIn.create({ data: { ...client, userId: user.id, success: true } }),
-    ]);
-    const { id, email: address, name, role } = user;
-    return { token, user: { id, email: address, name, role, permissions: await this.permissions(user.role) } };
+    const signedIn = await this.prisma.$transaction(async (tx) => {
+      // The account update takes the same row lock before it deletes sessions.
+      // Recheck the hash under that lock without keeping it held during bcrypt.
+      const [current] = await tx.$queryRaw<Pick<User, keyof typeof publicUser>[]>`
+        SELECT "id", "email", "name", "role" FROM "users"
+        WHERE "id" = ${user.id} AND "email" = ${user.email}
+          AND "passwordHash" = ${user.passwordHash} AND "isActive" = true
+        FOR UPDATE
+      `;
+      if (!current || !isRole(current.role)) return null;
+
+      const now = new Date();
+      await tx.session.deleteMany({ where: { userId: current.id, expiresAt: { lte: now } } });
+      await tx.session.create({
+        data: { ...client, tokenHash: tokenHash(token), userId: current.id, expiresAt: new Date(now.getTime() + SESSION_DURATION_MS) },
+      });
+      await tx.signIn.create({ data: { ...client, userId: current.id, success: true } });
+      return { ...current, role: current.role };
+    });
+    if (!signedIn) return null;
+    return { token, user: { ...signedIn, permissions: await this.permissions(signedIn.role) } };
   }
 
   async getUser(token: string, client?: ClientInfo) {

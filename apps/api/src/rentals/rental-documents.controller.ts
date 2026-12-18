@@ -5,7 +5,7 @@ import type { Response } from "express";
 import type { SessionRequest } from "../auth/session.guard";
 import { PrismaService } from "../prisma/prisma.service";
 import { quotationAmounts } from "@rentflow/shared";
-import { contractDocument, pricedLines, quotationDocument } from "../documents/document-data";
+import { contractDocument, documentCustomer, pricedLines, quotationDocument } from "../documents/document-data";
 import { PdfService } from "./pdf.service";
 import { sendPdf } from "./send-pdf";
 import { projectPricing } from "../projects/pricing";
@@ -112,13 +112,14 @@ export class QuotationsController {
   }
 
   @Get(":id/pdf")
-  async pdf(@Param("id") id: string, @Res() response: Response) {
+  async pdf(@Param("id") id: string, @Req() req: SessionRequest, @Res() response: Response) {
     const quotation = await this.prisma.quotation.findUniqueOrThrow({
       where: { id },
       include: { project: true, customer: true },
     });
     const company = await this.prisma.companyProfile.findFirst();
-    sendPdf(response, `quotation-${quotation.number}`, await this.pdfService.render(quotationDocument(company, quotation)));
+    const customer = documentCustomer(quotation.customer, req.user);
+    sendPdf(response, `quotation-${quotation.number}`, await this.pdfService.render(quotationDocument(company, { ...quotation, customer })));
   }
 
   @Post()
@@ -213,13 +214,14 @@ export class ContractsController {
   }
 
   @Get(":id/pdf")
-  async pdf(@Param("id") id: string, @Res() response: Response) {
+  async pdf(@Param("id") id: string, @Req() req: SessionRequest, @Res() response: Response) {
     const contract = await this.prisma.contract.findUniqueOrThrow({
       where: { id },
       include: { project: { include: { customer: true } } },
     });
     const company = await this.prisma.companyProfile.findFirst();
-    sendPdf(response, `contract-${contract.number}`, await this.pdfService.render(contractDocument(company, contract)));
+    const project = { ...contract.project, customer: documentCustomer(contract.project.customer, req.user) };
+    sendPdf(response, `contract-${contract.number}`, await this.pdfService.render(contractDocument(company, { ...contract, project })));
   }
 
   @Post()

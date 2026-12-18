@@ -77,7 +77,6 @@ export const canAccess = (subject: Subject, pathname: string, method: string): b
   if (prefix !== "api" || !resource) return false;
   if (resource === "auth") return action === "me" || action === "logout";
   if (subject.role === "OWNER" || resource === OWN) return true;
-  if (resource === "dashboard" && action === "revenue-trend") return canAccess(subject, "/api/reports", "GET");
   if (alwaysReadable.has(resource)) return isReadMethod(method);
   // Resources outside the map (users, roles, company) stay OWNER-only and cannot be granted.
   const key = aliases[resource] ?? resource;

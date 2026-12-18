@@ -16,7 +16,7 @@ import {
   UseFilters,
 } from "@nestjs/common";
 import type { Response } from "express";
-import { checklistDocument } from "../documents/document-data";
+import { checklistDocument, documentCustomer } from "../documents/document-data";
 import { PdfService } from "../rentals/pdf.service";
 import { sendPdf } from "../rentals/send-pdf";
 import { PrismaService } from "../prisma/prisma.service";
@@ -124,9 +124,7 @@ export class ProjectsController {
       },
     });
     const company = await this.prisma.companyProfile.findFirst();
-    // Contact details follow the same rule as the project page.
-    const customer = mayRead(req, "customers") ? project.customer
-      : { ...project.customer, address: null, province: null, phone: null, email: null, taxId: null };
+    const customer = documentCustomer(project.customer, req.user);
     sendPdf(response, `checklist-${project.code}`, await this.pdfService.render(checklistDocument(company, { ...project, customer })));
   }
 

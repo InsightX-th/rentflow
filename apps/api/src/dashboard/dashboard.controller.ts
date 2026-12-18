@@ -1,4 +1,4 @@
-import { Controller, Get, Req } from "@nestjs/common";
+import { Controller, ForbiddenException, Get, Req } from "@nestjs/common";
 import { PROJECT_STAGES } from "@rentflow/shared";
 import { canAccess } from "../auth/permissions";
 import { invoiceBalance, overdueInvoices } from "../invoices/balance";
@@ -156,7 +156,8 @@ export class DashboardController {
   }
 
   @Get("revenue-trend")
-  async revenueTrend() {
+  async revenueTrend(@Req() request: SessionRequest) {
+    if (!canAccess(request.user, "/api/reports", "GET")) throw new ForbiddenException();
     const months: { month: string; value: number; paid: number }[] = [];
     const now = new Date();
     for (let i = 5; i >= 0; i--) {

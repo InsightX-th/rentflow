@@ -43,6 +43,26 @@ test("role changes, sign-out and deactivation apply to live sessions", async () 
   expect(await app.db.session.count({ where: { userId: staff.id } })).toBe(0);
 });
 
+test("password changes revoke existing sessions and require the new password", async () => {
+  const email = `password-change-${app.key}@example.test`;
+  const password = randomBytes(24).toString("base64url");
+  const newPassword = randomBytes(24).toString("base64url");
+  const user = await app.call("users", "OWNER", "POST", { email, name: "Password Change Test", password, role: "CREW" });
+  const login = (password: string) => fetch(`${app.origin}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-client-ip": "192.0.2.10" },
+    body: JSON.stringify({ email, password }),
+  });
+  const session = await login(password);
+  expect(session.status).toBe(200);
+  const cookie = session.headers.get("set-cookie")!.split(";")[0];
+
+  await app.call(`users/${user.id}`, "OWNER", "PATCH", { password: newPassword });
+  expect((await fetch(`${app.origin}/api/auth/me`, { headers: { cookie } })).status).toBe(401);
+  expect((await login(password)).status).toBe(401);
+  expect((await login(newPassword)).status).toBe(200);
+});
+
 test("the owner decides what a role can see, and nobody else can", async () => {
   const save = (level: string, resource = "customers") => ({ permissions: [{ resource, level }] });
   try {
@@ -94,6 +114,17 @@ test("revoking invoice access updates search, alerts and dashboard in the same s
     await app.db.rolePermission.deleteMany({ where: { role: "FINANCE", resource: "invoices" } });
     await app.db.invoice.delete({ where: { id: invoice.id } });
     await app.db.customer.delete({ where: { id: customer.id } });
+  }
+});
+
+test("revenue trends require reports access, including after permission changes", async () => {
+  await app.call("dashboard/revenue-trend", "CREW", "GET", undefined, 403);
+  expect(await app.call<unknown[]>("dashboard/revenue-trend", "FINANCE")).toHaveLength(6);
+  try {
+    await app.call("roles/FINANCE", "OWNER", "PUT", { permissions: [{ resource: "reports", level: "NONE" }] });
+    await app.call("dashboard/revenue-trend", "FINANCE", "GET", undefined, 403);
+  } finally {
+    await app.db.rolePermission.deleteMany({ where: { role: "FINANCE", resource: "reports" } });
   }
 });
 

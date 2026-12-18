@@ -1,7 +1,10 @@
 import type { H3Event } from "h3";
+import { Readable } from "node:stream";
 
 /** Name of the HttpOnly session cookie set by the NestJS API. */
 export const SESSION_COOKIE = "rentflow_session";
+// Matches the nginx request-body limit for product photo uploads.
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
 
 /** Base URL of the NestJS API (server-side only, from runtimeConfig). */
 export const getApiBase = (): string => {
@@ -107,28 +110,52 @@ export const proxyApi = async (
 };
 
 /**
- * Forward a multipart upload unchanged. readBody would try to parse it, so the raw
- * bytes and their boundary-bearing content type go through as they are.
+ * Forward multipart bytes with backpressure so Nuxt never buffers the whole upload.
  */
 export const proxyUpload = async (
   event: H3Event,
   path: string,
 ): Promise<{ status: number; data: unknown }> => {
+  assertMethod(event, ["POST", "PATCH", "PUT", "DELETE"]);
+  const token = getSessionToken(event);
+  if (!token || !/^[A-Za-z0-9_-]{43}$/.test(token)) {
+    throw createError({ statusCode: 401, message: "กรุณาเข้าสู่ระบบ" });
+  }
   const url = buildApiUrl(path, getQuery(event) as Record<string, unknown>);
-  const body = await readRawBody(event, false);
+  const tooLarge = () => createError({ statusCode: 413, message: "ข้อมูลอัปโหลดต้องไม่เกิน 100 MB" });
+  if (Number(getRequestHeader(event, "content-length")) > MAX_UPLOAD_BYTES) throw tooLarge();
+
+  let limitExceeded = false;
+  const request = event.node.req;
+  const body = Readable.from((async function* () {
+    let size = 0;
+    for await (const chunk of request.iterator({ destroyOnReturn: false }) as AsyncIterable<Buffer>) {
+      size += chunk.length;
+      if (size > MAX_UPLOAD_BYTES) {
+        limitExceeded = true;
+        throw tooLarge();
+      }
+      yield chunk;
+    }
+  })());
   try {
     const res = await $fetch.raw(url, {
       method: getMethod(event) as "POST",
       headers: {
-        ...sessionHeaders(getSessionToken(event)), ...mutationHeaders(event), ...clientHeaders(event),
+        ...sessionHeaders(token), ...mutationHeaders(event), ...clientHeaders(event),
         "content-type": getRequestHeader(event, "content-type") ?? "",
       },
-      body: body ?? undefined,
+      body: body as unknown as BodyInit,
       ignoreResponseError: true,
+      retry: false,
+      redirect: "error",
     });
     return { status: res.status, data: res._data };
   } catch {
+    if (limitExceeded) throw tooLarge();
     return { status: 502, data: { statusCode: 502, message: "เชื่อมต่อเซิร์ฟเวอร์หลักไม่ได้ ลองใหม่อีกครั้งครับ" } };
+  } finally {
+    body.destroy();
   }
 };
 

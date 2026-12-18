@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
+import type { Customer } from "@prisma/client";
 import { canAccess, resolvePermissions } from "../src/auth/permissions";
 import { bahtText } from "../src/documents/baht-text";
+import { documentCustomer } from "../src/documents/document-data";
 import { reportHtml } from "../src/documents/report.html";
 import { rentalQuotationHtml, toParagraphs } from "../src/documents/rental-quotation.html";
 import { assetCode, SCANNABLE, unitCode } from "../src/operations/unit-code";
@@ -17,6 +19,22 @@ describe("bahtText", () => {
 });
 
 describe("PDF template", () => {
+  test("customer contact fields in rental documents follow the current permission", () => {
+    const details = {
+      address: "Test address", province: "Test province", phone: "020000000",
+      email: "customer@example.test", taxId: "0000000000000",
+    };
+    const customer = { name: "Test customer", ...details } as Customer;
+    const viewer = (level: "NONE" | "READ") => ({
+      role: "SALES", permissions: resolvePermissions("SALES", [{ resource: "customers", level }]),
+    });
+
+    expect(documentCustomer(customer, viewer("NONE"))).toEqual({
+      name: "Test customer", address: null, province: null, phone: null, email: null, taxId: null,
+    });
+    expect(documentCustomer(customer, viewer("READ"))).toBe(customer);
+  });
+
   test("long text keeps every character", () => {
     const text = `${"ก".repeat(1600)}\n\n${"ข ".repeat(700)}`;
     const blocks = toParagraphs(text);

@@ -1,5 +1,6 @@
 import { Prisma, type CompanyProfile, type Customer } from "@prisma/client";
 import { quotationAmounts, VAT_PERCENT } from "@rentflow/shared";
+import { canAccess, type Subject } from "../auth/permissions";
 import { unitCode } from "../operations/unit-code";
 import { bahtText } from "./baht-text";
 import { toParagraphs, type RentalQuotationDocument } from "./rental-quotation.html";
@@ -54,6 +55,10 @@ export const letterhead = (company: CompanyProfile | null) => ({
   },
   logo: company?.logo ?? null,
 });
+
+export const documentCustomer = (customer: Customer, viewer: Subject): Customer =>
+  canAccess(viewer, "/api/customers", "GET") ? customer
+    : { ...customer, address: null, province: null, phone: null, email: null, taxId: null };
 
 const base = (company: CompanyProfile | null, customer: Customer) => ({
   ...letterhead(company),
