@@ -4,7 +4,7 @@ import { Prisma, type User } from "@prisma/client";
 import * as bcrypt from "bcryptjs";
 import { PrismaService } from "../prisma/prisma.service";
 import type { ClientInfo } from "./client";
-import { isRole, resolvePermissions, type PermissionMap, type Role } from "./permissions";
+import { type AgentScope, isRole, resolvePermissions, type PermissionMap, type Role } from "./permissions";
 
 export const SESSION_COOKIE = "rentflow_session";
 export const SESSION_DURATION_MS = 8 * 60 * 60 * 1000;
@@ -13,8 +13,13 @@ export const publicUser = {
   id: true, email: true, name: true, role: true,
 } satisfies Prisma.UserSelect;
 export type PublicUser = Pick<User, keyof typeof publicUser> & { permissions: PermissionMap };
+/** An app the person connected over OAuth, acting for them. */
+export interface Agent { grantId: string; clientName: string; scope: AgentScope }
+/** Access tokens of connected apps carry a prefix, so they can never be mistaken for a session. */
+export const ACCESS_PREFIX = "rfa_";
+export const REFRESH_PREFIX = "rfr_";
 
-const tokenHash = (token: string) => {
+export const tokenHash = (token: string) => {
   return createHash("sha256").update(token).digest("hex");
 };
 
@@ -86,6 +91,27 @@ export class AuthService {
     }
     const { id, email, name, role } = session.user;
     return { id, email, name, role, permissions: await this.permissions(session.user.role) };
+  }
+
+  /** The person behind a connected app's access token, and what the app may do for them. */
+  async getAgentUser(token: string): Promise<(PublicUser & { agent: Agent }) | null> {
+    if (!new RegExp(`^${ACCESS_PREFIX}[A-Za-z0-9_-]{43}$`).test(token)) return null;
+    const found = await this.prisma.oAuthToken.findUnique({
+      where: { tokenHash: tokenHash(token) },
+      select: {
+        kind: true, expiresAt: true,
+        grant: { select: { id: true, scope: true, lastUsedAt: true, client: { select: { name: true } }, user: { select: { ...publicUser, isActive: true } } } },
+      },
+    });
+    if (!found || found.kind !== "ACCESS" || found.expiresAt <= new Date()) return null;
+    const { grant } = found;
+    if (!grant.user.isActive || !isRole(grant.user.role) || (grant.scope !== "read" && grant.scope !== "write")) return null;
+    if (!grant.lastUsedAt || Date.now() - grant.lastUsedAt.getTime() > SEEN_EVERY_MS) {
+      this.prisma.oAuthGrant.updateMany({ where: { id: grant.id }, data: { lastUsedAt: new Date() } })
+        .catch(() => this.logger.error("Could not record when a connected app was used"));
+    }
+    const { id, email, name, role } = grant.user;
+    return { id, email, name, role, permissions: await this.permissions(grant.user.role), agent: { grantId: grant.id, clientName: grant.client.name, scope: grant.scope } };
   }
 
   async logout(token: string) {

@@ -8,6 +8,7 @@
 
 ```text
 ผู้ใช้ → Cloudflare (HTTPS) → cloudflared → nginx 172.16.85.251:443 → Nuxt 127.0.0.1:3040 → NestJS 127.0.0.1:4300/api → PostgreSQL 127.0.0.1:35432
+แอป MCP → Cloudflare (HTTPS) → cloudflared → nginx 172.16.85.251:443 → NestJS 127.0.0.1:4300 (/mcp, /oauth/*, /.well-known/oauth-*)
 ```
 
 | ส่วน | สิ่งที่รัน | หมายเหตุ |
@@ -19,7 +20,21 @@
 | Garage (S3) | bucket `rentflow-media` ใน Garage ของ auditech (`/etc/garage-auditech.toml`, S3 API `127.0.0.1:3920`) | รูปสภาพสินค้า ไม่เปิด website API ส่งไฟล์เองหลังตรวจ session key `rentflow` มีสิทธิ์เฉพาะ bucket นี้ |
 | PostgreSQL | container แยกของ RentFlow | ข้อมูลธุรกิจ ผู้ใช้ เซสชัน และสิทธิ์ |
 
-API ไม่ต้องมี hostname สาธารณะ เพราะเบราว์เซอร์เรียกผ่าน Nuxt เสมอ
+API ไม่ต้องมี hostname สาธารณะ เบราว์เซอร์เรียกผ่าน Nuxt เสมอ ยกเว้น MCP และ OAuth ที่ nginx ส่งตรงไป API ด้วย location ด้านล่าง ซึ่งต้องอยู่ใน vhost เดียวกันก่อน `location /` และส่ง IP จริงต่อเป็น `x-client-ip` ให้ตัวจำกัดคำขอนับแยกคน:
+
+```nginx
+location ~ ^/(mcp|oauth/|\.well-known/oauth-) {
+    proxy_pass http://127.0.0.1:4300;
+    proxy_http_version 1.1;
+    proxy_set_header Host               $host;
+    proxy_set_header X-Client-IP        $http_cf_connecting_ip;
+    proxy_set_header X-Client-Country   $http_cf_ipcountry;
+    proxy_set_header X-Forwarded-Proto  https;
+    proxy_read_timeout                  300;
+}
+```
+
+ที่อยู่ใน metadata ของ OAuth มาจากค่าแรกของ `WEB_ORIGIN` จึงต้องเป็นที่อยู่ที่ผู้ใช้เปิดจริง เช่น `https://rentflow.insightx.dev`
 
 ## 1. ตั้งค่า environment
 

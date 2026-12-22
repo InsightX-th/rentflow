@@ -151,7 +151,7 @@ const display = (value: unknown, type?: string) => {
 
 const statusTone: Record<string, "success" | "warning" | "error" | "info" | "neutral" | "primary"> = {
   OPEN: "warning", IN_PROGRESS: "primary", DONE: "success", ACTIVE: "primary", RETURNED: "success", CANCELLED: "neutral",
-  SCHEDULED: "warning", PENDING: "warning", ACCEPTED: "success", DECLINED: "error", HIGH: "error", NORMAL: "neutral", LOW: "neutral", PASS: "success", FAIL: "error", NOTE: "warning", CREATE: "success", UPDATE: "primary", DELETE: "error", ASSISTANT: "primary", IN_USE: "success", IDLE: "neutral", SIGNED_IN: "success", SIGN_IN_FAILED: "error",
+  SCHEDULED: "warning", PENDING: "warning", ACCEPTED: "success", DECLINED: "error", HIGH: "error", NORMAL: "neutral", LOW: "neutral", PASS: "success", FAIL: "error", NOTE: "warning", CREATE: "success", UPDATE: "primary", DELETE: "error", ASSISTANT: "primary", MCP: "info", IN_USE: "success", IDLE: "neutral", SIGNED_IN: "success", SIGN_IN_FAILED: "error",
 };
 const columns = computed<DataColumn<OperationRecord>[]>(() => props.config.columns.filter((column) => !(props.projectId && column.key.startsWith("project."))).map((column) => ({
   key: column.key, label: column.label, value: (row) => display(getValue(row, column.key), column.type),

@@ -46,6 +46,7 @@
 | เอกสารและการเงิน | `Quotation`, `Contract`, `Invoice`, `Payment`, `Expense` |
 | การตั้งค่า (แถวเดียว) | `CompanyProfile`, `AiProvider`, `MailSettings` |
 | AI และอีเมล | `AiSkill`, `AssistantAction` (ข้อเสนอแก้ข้อมูลของ AI ที่รอคนยืนยัน), `MailedAlert` |
+| แอปที่เชื่อมต่อ (MCP) | `OAuthClient` (แอปที่ลงทะเบียนเอง), `OAuthRequest` (คำขอที่รอคนอนุญาตและ code), `OAuthGrant` (แอปที่คนอนุญาตพร้อม scope), `OAuthToken` (hash ของ access และ refresh token) |
 
 `BookingRequest` เก็บคำขอจองออนไลน์เดิมไว้ ฟีเจอร์นี้ปิดอยู่จึงไม่มีโค้ดอ่านหรือเขียน และ `Document` ยังไม่มีหน้าจอใช้งาน
 

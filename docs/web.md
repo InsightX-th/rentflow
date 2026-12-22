@@ -40,7 +40,9 @@
 | รูปแบบเงินและวันที่ | [useFormat](../apps/web/app/composables/useFormat.ts) |
 | รหัส QR และบาร์โค้ด | [unit-code.ts](../apps/web/app/utils/unit-code.ts) และ `UnitLabel` ทั้งสองแบบใช้ค่าเดียวกัน |
 
-แถบบนของทุกหน้าอยู่ใน [layouts/default.vue](../apps/web/app/layouts/default.vue) ประกอบด้วย `CompanyMenu`, `GlobalSearch`, `AlertsMenu`, `AssistantPanel` (ข้อเสนอแก้ข้อมูลของ AI แสดงด้วย `AssistantActionCard` ให้กดยืนยันหรือยกเลิก), `ThemeToggle` (ปุ่มไอคอนสลับสว่าง/มืด) และ `UserMenu`
+แถบบนของทุกหน้าอยู่ใน [layouts/default.vue](../apps/web/app/layouts/default.vue) ประกอบด้วย `CompanyMenu`, `GlobalSearch`, `AlertsMenu`, `AssistantPanel` (ข้อเสนอแก้ข้อมูลของ AI แสดงด้วย `AssistantActionCard` ให้กดยืนยันหรือยกเลิก), `ThemeToggle` (ปุ่มไอคอนสลับสว่าง/มืด) และ `UserMenu` (มี “แอปที่เชื่อมต่อ” เปิด `ConnectedApps` ซึ่งแสดงคำสั่งเชื่อมต่อ Claude Code และ Codex พร้อมรายการแอปให้เพิกถอน)
+
+หน้า `/connect` ([connect.vue](../apps/web/app/pages/connect.vue)) ใช้ layout `auth` เป็นหน้าที่แอป MCP พามาหลังลงทะเบียน ต้องล็อกอินก่อน (middleware พากลับมาด้วย `?redirect=`) ให้เลือก “อ่านอย่างเดียว” หรือ “อ่านและแก้ไข” แล้วพาเบราว์เซอร์ไปที่อยู่ของแอปพร้อม code
 
 ปุ่มหนังสือบนแถบบนเปิดคู่มือผู้ใช้ที่ `/guide` เนื้อหาแต่ละบทอยู่ใน [components/guide/chapter](../apps/web/app/components/guide/chapter) ส่วนสารบัญ ขั้นตอน บทบาท และรายการแก้ปัญหาอยู่ใน [config/guide.ts](../apps/web/app/config/guide.ts) เพิ่มภาพด้วย `GuideFigure` (ไฟล์อยู่ใน `public/guide/img`) และลำดับหมายเลขในภาพด้วย `GuideSteps` แก้ภาพเดิมให้เปลี่ยนชื่อไฟล์ด้วย เพราะ Cloudflare เก็บแคชตามชื่อ หน้านี้ใส่ `public: true` ใน `definePageMeta` จึงเปิดได้โดยไม่ต้องเข้าสู่ระบบ ห้ามใส่ข้อมูลจริง เมื่อหน้าจอเปลี่ยนให้แก้คู่มือด้วย
 

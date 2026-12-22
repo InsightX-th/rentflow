@@ -31,6 +31,8 @@ model User {
   timeLogs          TimeLog[]
   activityLogs      ActivityLog[]
   assistantActions  AssistantAction[]
+  oauthRequests     OAuthRequest[]
+  oauthGrants       OAuthGrant[]
   assignments       Assignment[]
   sessions          Session[]
   signIns           SignIn[]
@@ -745,4 +747,65 @@ model AssistantAction {
 
   @@index([userId, status])
   @@map("assistant_actions")
+}
+
+/// An MCP client (Claude Code, Codex, ...) that registered itself. It gets nothing until a person approves it.
+model OAuthClient {
+  id           String         @id @default(cuid())
+  name         String
+  redirectUris Json // string[], matched exactly
+  createdAt    DateTime       @default(now())
+  requests     OAuthRequest[]
+  grants       OAuthGrant[]
+
+  @@map("oauth_clients")
+}
+
+/// One sign-in from a client: waits for a person, then holds a one-time code.
+model OAuthRequest {
+  id            String      @id @default(cuid())
+  clientId      String
+  client        OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  redirectUri   String
+  codeChallenge String // PKCE S256
+  state         String?
+  resource      String?
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  scope         String?
+  codeHash      String?     @unique
+  status        String      @default("PENDING") // PENDING, APPROVED, DENIED, USED
+  expiresAt     DateTime
+  createdAt     DateTime    @default(now())
+
+  @@map("oauth_requests")
+}
+
+/// A client a person allowed to act for them, with what it may do. Removing it ends every token.
+model OAuthGrant {
+  id         String       @id @default(cuid())
+  userId     String
+  user       User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId   String
+  client     OAuthClient  @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  scope      String // read or write
+  createdAt  DateTime     @default(now())
+  lastUsedAt DateTime?
+  tokens     OAuthToken[]
+
+  @@unique([userId, clientId])
+  @@map("oauth_grants")
+}
+
+/// Only the hash is kept, as for sessions.
+model OAuthToken {
+  tokenHash String     @id
+  grantId   String
+  grant     OAuthGrant @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  kind      String // ACCESS or REFRESH
+  expiresAt DateTime
+  createdAt DateTime   @default(now())
+
+  @@index([grantId])
+  @@map("oauth_tokens")
 }

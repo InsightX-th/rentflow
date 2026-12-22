@@ -10,6 +10,14 @@
 - [SessionGuard](../apps/api/src/auth/session.guard.ts) ตรวจ Origin บนคำขอเปลี่ยนข้อมูลที่ส่ง Origin มา ตรวจเซสชันและเรียก `canAccess` ตาม path กับ HTTP method
 - บทบาทมี `OWNER`, `PROJECT_MANAGER`, `SALES`, `WAREHOUSE`, `TECHNICIAN`, `FINANCE` และ `CREW` ใช้ระดับ `NONE`, `READ`, `WRITE` ตรวจค่าเริ่มต้นและข้อยกเว้นจาก [permissions.ts](../apps/api/src/auth/permissions.ts) เจ้าของปรับสิทธิ์ส่วนงานได้จากหน้าตั้งค่า
 
+## แอปที่เชื่อมต่อผ่าน MCP
+
+- Claude Code, Codex หรือ client MCP อื่นเชื่อมต่อด้วย OAuth 2.1 ([oauth.service.ts](../apps/api/src/oauth/oauth.service.ts)): ลงทะเบียนเองได้ แต่ได้ token ก็ต่อเมื่อคนล็อกอินแล้วกดอนุญาตบนหน้า `/connect` หน้านั้นแสดงที่อยู่ที่จะพากลับ และเตือนเมื่อไม่ใช่ localhost เพราะชื่อแอปเป็นข้อความที่แอปตั้งเอง
+- บังคับ PKCE `S256`, `redirect_uri` ต้องตรงทุกตัวอักษร, code ใช้ครั้งเดียวอายุ 60 วินาที, refresh token หมุนทุกครั้ง เก็บแค่ hash ของ token ทุกตัวแบบเดียวกับเซสชัน ลบผู้ใช้หรือปิดบัญชีแล้ว token ใช้ไม่ได้
+- Token ได้สิทธิ์ไม่เกินบทบาทของคน และ `SessionGuard` ตัดเพิ่มด้วย `agentMay`: scope `read` อ่านได้อย่างเดียว และ `AGENT_DENIED` (`auth`, `users`, `roles`, `company`, `ai-provider`, `mail-settings`, `me`, `assistant`, `sign-ins`, `oauth`, `mcp`, `.well-known`) ใช้ไม่ได้แม้เป็น OWNER ชุดเดียวกับที่ผู้ช่วย AI ในระบบใช้ แอปจึงเพิกถอนหรือขยายสิทธิ์ตัวเองไม่ได้
+- MCP ไม่รันโค้ดที่ AI เขียน รับแค่ method, path และ body แล้วเรียก API เส้นเดิม จึงผ่าน DTO, `CleanTextGuard` และ `$transaction` ตามปกติ `execute` ตั้ง `destructiveHint` ให้ client ถามคนก่อนเรียก และทุกการแก้บันทึก `activityLog` action `MCP` พร้อมชื่อแอป
+- คนดูและเพิกถอนแอปของตัวเองได้ที่เมนูผู้ใช้ “แอปที่เชื่อมต่อ” การอนุญาตและเพิกถอนบันทึกในประวัติเป็น entity `oauth_app`
+
 ## เว็บอื่นเรียก API
 
 - API ไม่เปิด CORS เบราว์เซอร์จึงไม่ให้เว็บอื่นอ่านผลลัพธ์ และ [same-origin.ts](../apps/web/server/middleware/same-origin.ts) ตอบ `403` เมื่อ `Sec-Fetch-Site` เป็น `cross-site` หรือ `same-site` รวมถึงเว็บย่อยอื่นในโดเมนเดียวกัน ยกเว้นการเปิดลิงก์ เช่น PDF ห้ามเพิ่ม `Access-Control-Allow-Origin`
@@ -24,7 +32,8 @@
 | ค้นหาและแดชบอร์ด | กรองข้อมูลแต่ละส่วนตามสิทธิ์ของผู้ใช้ รวมถึงยอดเงินและรายละเอียดลูกค้า |
 | PDF และ CSV | ตรวจสิทธิ์ก่อนดึงข้อมูล แปลงข้อความก่อนใส่ HTML และส่งเซลล์ผ่านตัวจัดรูปแบบ CSV |
 | AI | ตรวจสิทธิ์ทั้งตอนเลือกเครื่องมือและตอนเรียกจริง รวมข้อมูลที่แนบอัตโนมัติใน [AssistantTools](../apps/api/src/assistant/assistant.tools.ts) ให้เจ้าของอนุมัติปลายทางและนโยบายเก็บข้อมูล |
-| AI อ่านและแก้ข้อมูล | [AssistantApi](../apps/api/src/assistant/assistant-api.ts) สร้างรายการ route จากโค้ดตอน start และให้ AI เรียก API เส้นเดิมภายในเครื่องด้วยเซสชันของคนถาม จึงผ่าน `SessionGuard`, `canAccess`, DTO, `CleanTextGuard` เหมือนใช้หน้าจอ — AI ไม่บันทึกเอง: `propose_change` ตรวจสิทธิ์เขียนและ DTO แล้วเก็บเป็น `AssistantAction` ให้คนกดยืนยันบนการ์ด (ลบต้องกดสองครั้ง) ใช้ได้ครั้งเดียว หมดอายุ 10 นาที ตรวจสิทธิ์ซ้ำตอนยืนยัน ไม่เกิน 3 ข้อเสนอต่อคำถาม และบันทึก `activityLog` action `ASSISTANT` — `DENIED` (`auth`, `users`, `roles`, `company`, `ai-provider`, `mail-settings`, `me`, `assistant`, `sign-ins`) ไม่อยู่ในรายการแม้เป็น OWNER, เส้นอัปโหลดไฟล์และ PDF ถูกตัดออก และ path ที่มี `..` ถูกปฏิเสธก่อน parse |
+| AI อ่านและแก้ข้อมูล | [AssistantApi](../apps/api/src/assistant/assistant-api.ts) สร้างรายการ route จากโค้ดตอน start และให้ AI เรียก API เส้นเดิมภายในเครื่องด้วยเซสชันของคนถาม จึงผ่าน `SessionGuard`, `canAccess`, DTO, `CleanTextGuard` เหมือนใช้หน้าจอ — AI ไม่บันทึกเอง: `propose_change` ตรวจสิทธิ์เขียนและ DTO แล้วเก็บเป็น `AssistantAction` ให้คนกดยืนยันบนการ์ด (ลบต้องกดสองครั้ง) ใช้ได้ครั้งเดียว หมดอายุ 10 นาที ตรวจสิทธิ์ซ้ำตอนยืนยัน ไม่เกิน 3 ข้อเสนอต่อคำถาม และบันทึก `activityLog` action `ASSISTANT` — `AGENT_DENIED` ใน [permissions.ts](../apps/api/src/auth/permissions.ts) ไม่อยู่ในรายการแม้เป็น OWNER, เส้นอัปโหลดไฟล์และ PDF ถูกตัดออก และ path ที่มี `..` ถูกปฏิเสธก่อน parse |
+| MCP | แอปที่คนอนุญาตเห็นข้อมูลเท่าที่คนนั้นเห็น และข้อมูลไปถึงผู้ให้บริการ AI ที่แอปใช้ เช่น Anthropic หรือ OpenAI ไม่ใช่ Local AI ของระบบ |
 | อีเมล | ใช้ผู้รับที่ตั้งไว้กับบัญชีที่ยังเปิดใช้งาน ส่งเฉพาะรายการที่บทบาทนั้นเห็นได้ ตรวจ [MailService](../apps/api/src/mail/mail.service.ts) เมื่อแก้กฎแจ้งเตือน |
 
 ## ก่อนเปิดใช้งานจริง

@@ -6,23 +6,18 @@ import { plainToInstance } from "class-transformer";
 import { getMetadataStorage, validate, type ValidationError } from "class-validator";
 import type { AddressInfo } from "node:net";
 import { SESSION_COOKIE } from "../auth/auth.service";
-import { canAccess } from "../auth/permissions";
+import { AGENT_DENIED as DENIED, canAccess } from "../auth/permissions";
 import { PrismaService } from "../prisma/prisma.service";
 import type { Asker } from "./assistant.tools";
 import type { ToolSpec } from "./local-model";
 
 type Dto = new () => object;
 export interface Route { method: string; path: string; resource: string; pattern: RegExp; dto?: Dto; fields: string }
-/** Who is asking, and how to reach the API as them. */
-export interface Caller { asker: Asker; token: string; headers: Record<string, string> }
+/** Who is asking, and how to reach the API as them: with their session cookie, or with the token of a connected app. */
+export interface Caller { asker: Asker; token: string; headers: Record<string, string>; bearer?: boolean }
 export interface Proposal { id: string; method: string; path: string; summary: string; body: unknown; expiresAt: Date }
 
-/**
- * Never offered to the assistant, not even to an OWNER: sign-in, people and their rights, keys and the assistant itself.
- * A new route that touches any of these must be listed here.
- */
-export const DENIED = new Set(["auth", "users", "roles", "company", "ai-provider", "mail-settings", "me", "assistant", "sign-ins"]);
-const WRITES = ["POST", "PUT", "PATCH", "DELETE"];
+export const WRITES = ["POST", "PUT", "PATCH", "DELETE"];
 const PROPOSAL_MINUTES = 10;
 const READ_LIMIT = 12_000;
 const SEGMENT = /^[A-Za-z0-9._~%-]+$/;
@@ -183,12 +178,12 @@ export class AssistantApi implements OnApplicationBootstrap {
   }
 
   /** Calls this API on this machine as the person, so every guard runs as if they used the screen. */
-  async send(method: string, path: string, body: unknown, { token, headers }: Caller) {
+  async send(method: string, path: string, body: unknown, { token, headers, bearer }: Caller) {
     const address = this.adapter.httpAdapter.getHttpServer().address() as AddressInfo;
     const host = ["::", "0.0.0.0"].includes(address.address) ? "127.0.0.1" : address.family === "IPv6" ? `[${address.address}]` : address.address;
     const response = await fetch(`http://${host}:${address.port}${path}`, {
       method, redirect: "error", signal: AbortSignal.timeout(30_000),
-      headers: { ...headers, cookie: `${SESSION_COOKIE}=${token}`, ...(body === undefined ? {} : { "content-type": "application/json" }) },
+      headers: { ...headers, ...(bearer ? { authorization: `Bearer ${token}` } : { cookie: `${SESSION_COOKIE}=${token}` }), ...(body === undefined ? {} : { "content-type": "application/json" }) },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const text = await response.text();

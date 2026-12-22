@@ -18,6 +18,7 @@ const { user, logout } = useAuth();
 const { t, locale, toggleLocale } = useI18n();
 const router = useRouter();
 const mailPreferences = useState("mail-preferences", () => false);
+const connectedApps = useState("connected-apps", () => false);
 
 const roleLabel = computed(() => user.value ? t(`roles.${user.value.role}`) : "");
 const initials = computed(() => (user.value?.name.trim().split(/\s+/).slice(0, 2).map((part) => [...part].find((char) => !/[เแโใไ]/.test(char)) ?? "").join("")) || "?");
@@ -29,7 +30,10 @@ const onLogout = async () => {
 
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: "label", label: user.value?.name ?? "" }, { type: "label", label: roleLabel.value }],
-  [{ label: "แจ้งเตือนทางอีเมล", icon: "solar:letter-linear", onSelect: () => { mailPreferences.value = true; } }],
+  [
+    { label: "แจ้งเตือนทางอีเมล", icon: "solar:letter-linear", onSelect: () => { mailPreferences.value = true; } },
+    { label: "แอปที่เชื่อมต่อ", icon: "solar:plug-circle-linear", onSelect: () => { connectedApps.value = true; } },
+  ],
   [{ label: locale.value === "th" ? "English" : "ภาษาไทย", icon: "solar:global-linear", onSelect: toggleLocale }],
   [{ label: t("auth.logout"), icon: "solar:logout-2-linear", color: "error", onSelect: onLogout }],
 ]);

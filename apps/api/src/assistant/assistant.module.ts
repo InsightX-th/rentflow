@@ -6,5 +6,5 @@ import { AssistantApi } from "./assistant-api";
 import { AssistantController } from "./assistant.controller";
 import { AssistantTools } from "./assistant.tools";
 
-@Module({ imports: [DiscoveryModule], controllers: [AssistantController, AiProviderController], providers: [AssistantTools, AiProviderService, AssistantApi] })
+@Module({ imports: [DiscoveryModule], controllers: [AssistantController, AiProviderController], providers: [AssistantTools, AiProviderService, AssistantApi], exports: [AssistantApi] })
 export class AssistantModule {}

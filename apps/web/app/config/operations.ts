@@ -47,7 +47,7 @@ export const operationLabels: Record<string, string> = {
   projects: "โปรเจกต์", rentals: "การจองและเอกสารเช่า", invoices: "การเงิน", team: "ทีมงาน", tasks: "งาน", customers: "ลูกค้า", equipment: "อุปกรณ์",
   inventory: "คลัง", catalog: "แคตตาล็อก", suppliers: "ซัพพลายเออร์", subrentals: "เช่าช่วง", maintenance: "ซ่อมบำรุง", inspections: "ตรวจสภาพ", transport: "ขนส่ง",
   time: "เวลาทำงาน", role_permissions: "สิทธิ์ของบทบาท", company: "ข้อมูลบริษัท", rental_rules: "กฎการเช่า", log_retention: "การเก็บประวัติ", ai_provider: "ผู้ช่วย AI", mail_settings: "ตั้งค่าอีเมล",
-  CREATE: "สร้าง", UPDATE: "แก้ไข", DELETE: "ลบ", ASSISTANT: "ผ่านผู้ช่วย AI", USER: "ผู้ใช้", IN_USE: "กำลังใช้งาน", IDLE: "ไม่ได้ใช้ช่วงนี้", SIGNED_IN: "เข้าสำเร็จ", SIGN_IN_FAILED: "เข้าไม่สำเร็จ",
+  CREATE: "สร้าง", UPDATE: "แก้ไข", DELETE: "ลบ", ASSISTANT: "ผ่านผู้ช่วย AI", MCP: "ผ่านแอปที่เชื่อมต่อ", oauth_app: "แอปที่เชื่อมต่อ", USER: "ผู้ใช้", IN_USE: "กำลังใช้งาน", IDLE: "ไม่ได้ใช้ช่วงนี้", SIGNED_IN: "เข้าสำเร็จ", SIGN_IN_FAILED: "เข้าไม่สำเร็จ",
 };
 
 const choices = (...values: string[]): OperationOption[] => values.map(value => ({ value, label: operationLabels[value] ?? value }));

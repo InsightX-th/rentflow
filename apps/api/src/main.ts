@@ -1,7 +1,8 @@
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { RequestMethod, ValidationPipe } from "@nestjs/common";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { AppModule } from "./app.module";
+import { OAUTH_PATHS } from "./oauth/oauth.controller";
 
 const bootstrap = async () => {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
@@ -9,7 +10,8 @@ const bootstrap = async () => {
   app.useBodyParser("json", { limit: "800kb" });
 
   app.enableShutdownHooks();
-  app.setGlobalPrefix("api");
+  // MCP clients look for the MCP endpoint and OAuth at the root of the address they were given.
+  app.setGlobalPrefix("api", { exclude: [{ path: "mcp", method: RequestMethod.ALL }, ...OAUTH_PATHS.map((path) => ({ path, method: RequestMethod.ALL }))] });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

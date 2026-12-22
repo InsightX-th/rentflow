@@ -72,6 +72,19 @@ export const resolvePermissions = (role: Role, overrides: readonly { resource: s
 
 export const isReadMethod = (method: string) => method === "GET" || method === "HEAD" || method === "OPTIONS";
 
+/**
+ * Never open to an AI acting for someone, neither the built-in assistant nor an app connected over MCP, not even for an OWNER:
+ * sign-in, people and their rights, keys, settings of the system and of the person. A new route that touches any of these must be listed here.
+ */
+export const AGENT_DENIED = new Set(["auth", "users", "roles", "company", "ai-provider", "mail-settings", "me", "assistant", "sign-ins", "oauth", "mcp", ".well-known"]);
+export type AgentScope = "read" | "write";
+
+/** What a connected app may do on top of the person's own rights: never the sections above, and with "read" nothing but reading. */
+export const agentMay = (pathname: string, method: string, scope: AgentScope) => {
+  const [, prefix, resource] = pathname.split("/");
+  return prefix === "api" && Boolean(resource) && !AGENT_DENIED.has(resource) && (scope === "write" || isReadMethod(method));
+};
+
 export const canAccess = (subject: Subject, pathname: string, method: string): boolean => {
   const [, prefix, resource, action] = pathname.split("/");
   if (prefix !== "api" || !resource) return false;

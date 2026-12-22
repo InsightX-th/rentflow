@@ -18,6 +18,29 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | การเงิน | `GET /invoices/summary`, `POST /invoices/:id/payments`, `GET /invoices/payments/:id/pdf` | [Invoices](../apps/api/src/invoices/invoices.controller.ts) |
 | รายงาน | `GET /reports/:name`, `GET /reports/:name/pdf` | [Reports](../apps/api/src/reports/reports.controller.ts) |
 | ผู้ช่วยและอีเมล | `POST /assistant/chat`, `PUT /ai-provider`, `PUT /mail-settings`, `PUT /me/mail` | [Assistant](../apps/api/src/assistant), [Mail](../apps/api/src/mail) |
+| MCP และแอปที่เชื่อมต่อ | `POST /mcp`, `GET /oauth/authorize`, `POST /oauth/token`, `GET /me/apps` | [OAuth](../apps/api/src/oauth) |
+
+## MCP และ OAuth (ไม่มี `/api` นำหน้า)
+
+RentFlow เป็น remote MCP server แบบ Streamable HTTP ที่ `<WEB_ORIGIN แรก>/mcp` ให้ Claude Code, Codex หรือ client MCP อื่นเชื่อมต่อด้วย OAuth 2.1 ([oauth.controller.ts](../apps/api/src/oauth/oauth.controller.ts), [mcp.controller.ts](../apps/api/src/oauth/mcp.controller.ts)) nginx ต้องส่ง path เหล่านี้ไปที่ API ตรง ดู [Deployment](deployment.md)
+
+| Method และ path | หน้าที่ |
+| --- | --- |
+| `GET /.well-known/oauth-protected-resource` (และ `/mcp` ต่อท้าย) | RFC 9728 บอกว่า `/mcp` ใช้ token จาก server นี้ |
+| `GET /.well-known/oauth-authorization-server` | RFC 8414 ที่อยู่ของ endpoint ด้านล่าง |
+| `POST /oauth/register` | RFC 7591 ลงทะเบียน client สาธารณะ (`token_endpoint_auth_method: none`) รับ `redirect_uris` เฉพาะ `https://` หรือ `http://localhost`/`127.0.0.1` ไม่มี fragment จำกัด 10 ครั้งต่อนาที client ที่ไม่มีใครอนุญาตภายใน 24 ชั่วโมงถูกลบ |
+| `GET /oauth/authorize` | ต้องมี `redirect_uri` ตรงกับที่ลงทะเบียนทุกตัวอักษร, PKCE `S256`, `resource` (ถ้าส่ง) ต้องเป็น `/mcp` ของระบบนี้ แล้วพาไปหน้าเว็บ `/connect?request=<id>` อายุ 10 นาที |
+| `POST /oauth/token` | `authorization_code` (code ใช้ครั้งเดียว อายุ 60 วินาที ใช้กับ verifier ผิดแล้วเสียทันที) หรือ `refresh_token` (ใช้ครั้งเดียว หมุนใหม่ทุกครั้ง) ได้ access token `rfa_…` อายุ 1 ชั่วโมง และ refresh token `rfr_…` อายุ 30 วัน |
+| `POST /oauth/revoke` | RFC 7009 ตอบ 200 เสมอ |
+| `POST /mcp` | JSON-RPC ของ MCP แบบ stateless ไม่มี token ตอบ 401 พร้อม `WWW-Authenticate: Bearer … resource_metadata=…` จำกัด 120 ครั้งต่อนาที method อื่นตอบ 405 |
+
+Tool ของ MCP มี 3 ตัว ทั้งหมดผ่าน [AssistantApi](../apps/api/src/assistant/assistant-api.ts) และเรียก API เส้นเดิมด้วย access token ของแอป:
+
+- `whoami`: คนที่แอปทำแทน บทบาท และ scope
+- `search`: หา route ที่ใช้ได้พร้อมช่องของ body (กรองตามสิทธิ์ของคนและ scope)
+- `execute`: เรียก route ด้วย method, path และ body ผลยาวเกิน 24,000 ตัวอักษรถูกตัดพร้อม `--- TRUNCATED ---` ทุกครั้งที่ไม่ใช่ GET บันทึก `activityLog` action `MCP`
+
+Access token ของแอปใช้กับ route ใต้ `/api` ได้เหมือนเซสชัน แต่ [SessionGuard](../apps/api/src/auth/session.guard.ts) จำกัดเพิ่มด้วย `agentMay`: scope `read` ใช้ได้แค่ GET และไม่มีสิทธิ์ใน `AGENT_DENIED` ของ [permissions.ts](../apps/api/src/auth/permissions.ts) แม้เป็น OWNER (403 "แอปที่เชื่อมต่อไม่มีสิทธิ์ทำรายการนี้")
 
 ## Route ทั้งหมด
 
@@ -41,6 +64,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | `/mail-settings` | `GET, PUT /` · `POST /test` | `OWNER` · Resend |
 | `/maintenance` | `GET, POST /` · `PATCH /:id` | `maintenance` |
 | `/me/mail` | `GET, PUT /` | ผู้ใช้ที่ล็อกอิน เฉพาะของตัวเอง |
+| `/me` (แอปที่เชื่อมต่อ) | `GET /apps` · `DELETE /apps/:id` · `GET /oauth/requests/:id` · `POST /oauth/requests/:id/approve` · `POST /oauth/requests/:id/deny` | ผู้ใช้ที่ล็อกอิน เฉพาะของตัวเอง ใช้ด้วย token ของแอปไม่ได้ · `approve` รับ `{ scope: "read" \| "write" }` ตอบ `{ redirect }` ที่มี code; คำขอหมดอายุหรือใช้แล้วตอบ 404/409; เพิกถอนแล้ว token ทุกตัวของแอปนั้นใช้ไม่ได้ทันที |
 | `/projects` | `GET, POST /` · `GET, PATCH, DELETE /:id` · `GET /:id/activity` · `GET /:id/checklist/pdf` · `GET /:id/equipment` · `PUT /:id/milestones` · `GET /:id/pricing` · `GET /managers` | `projects` |
 | `/rentals` | `GET, POST /` · `GET, PATCH /:id` · `POST /:id/cancel` · `POST /:id/checkout` · `POST /:id/return` · `GET /availability` · `POST /kits` · `POST /scan` | `rentals` |
 | `/rentals/contracts` | `GET, POST /` · `GET, PATCH /:id` · `POST /:id/acceptance` · `GET /:id/pdf` | `rentals` |

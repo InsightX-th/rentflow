@@ -19,6 +19,7 @@ import { SettingsModule } from "./settings/settings.module";
 import { AssistantModule } from "./assistant/assistant.module";
 import { ReportsModule } from "./reports/reports.module";
 import { OperationsModule } from "./operations/operations.module";
+import { OAuthModule } from "./oauth/oauth.module";
 
 @Module({
   imports: [
@@ -38,6 +39,7 @@ import { OperationsModule } from "./operations/operations.module";
     SettingsModule,
     ReportsModule,
     AssistantModule,
+    OAuthModule,
   ],
   providers: [
     {
