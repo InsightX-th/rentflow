@@ -26,7 +26,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | Path หลัก | Method และ path ย่อย | สิทธิ์ |
 | --- | --- | --- |
 | `/activity` | `GET /` | `activity` อ่านอย่างเดียว |
-| `/ai-provider` | `GET, PUT, DELETE /` · `POST /models` · `GET, POST /skills` · `PATCH, DELETE /skills/:id` | `OWNER` · ปลายทาง AI และ skill |
+| `/ai-provider` | `GET, PUT, DELETE /` · `POST /models` · `GET, POST /skills` · `PATCH, DELETE /skills/:id` | `OWNER` · ปลายทาง AI และ skill — `POST /models` ให้ API บนเซิร์ฟเวอร์ถามรายชื่อโมเดล (ไม่ใช่เบราว์เซอร์) ต่อไม่ได้ภายใน 8 วินาทีตอบ 422 พร้อมที่อยู่ที่ติดต่อไม่ได้ (ไม่ใช้ 5xx เพราะ Cloudflare อาจแทนเนื้อหาจนข้อความหาย) |
 | `/assistant` | `GET /` · `POST /chat` | `assistant` · ถามเป็น POST จึงต้องมีสิทธิ์เขียน |
 | `/auth` | `POST /login` · `POST /logout` · `GET /me` | เข้าสู่ระบบ จำกัด 10 ครั้งต่อนาที |
 | `/catalog` | `GET, POST /categories` · `PATCH, DELETE /categories/:id` · `GET, POST /kits` · `PATCH /kits/:id` | `equipment` |

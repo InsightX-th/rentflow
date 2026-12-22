@@ -1,4 +1,4 @@
-import { BadGatewayException, GatewayTimeoutException } from "@nestjs/common";
+import { BadGatewayException, GatewayTimeoutException, type HttpException, UnprocessableEntityException } from "@nestjs/common";
 
 /**
  * Client for any server with the OpenAI chat API: Ollama, LM Studio, llama.cpp, vLLM…
@@ -23,7 +23,8 @@ const endpoint = (base: string, path: string) => {
   return `${url.href.replace(/\/+$/, "")}/${path}`;
 };
 
-const call = async ({ baseUrl, apiKey, headers }: Connection, path: string, timeout: number, body?: object) => {
+/** `unreachable` replaces the usual errors when only the connection is being checked. */
+const call = async ({ baseUrl, apiKey, headers }: Connection, path: string, timeout: number, body?: object, unreachable?: () => HttpException) => {
   try {
     return await fetch(endpoint(baseUrl, path), {
       method: body ? "POST" : "GET", signal: AbortSignal.timeout(timeout), redirect: "error",
@@ -34,6 +35,7 @@ const call = async ({ baseUrl, apiKey, headers }: Connection, path: string, time
       body: body && JSON.stringify(body),
     });
   } catch (error) {
+    if (unreachable) throw unreachable();
     if (error instanceof Error && error.name === "TimeoutError") throw new GatewayTimeoutException("AI ใช้เวลานานเกินไป ลองใช้ model ที่เล็กลง หรือถามให้สั้นลง");
     throw new BadGatewayException("ติดต่อ AI ไม่ได้ ตรวจว่าโปรแกรม AI เปิดอยู่และที่อยู่ถูกต้อง");
   }
@@ -48,7 +50,10 @@ const read = async (response: Response): Promise<Record<string, unknown>> => {
 const refused = (status: number) => [401, 403].includes(status) ? new BadGatewayException("AI ไม่รับคีย์นี้ ตรวจคีย์ API อีกครั้ง") : null;
 
 export const listModels = async (connection: Connection): Promise<string[]> => {
-  const response = await call(connection, "models", 8_000);
+  // A 4xx, because Cloudflare may swap the body of a 502/504 and the reason would be lost.
+  const response = await call(connection, "models", 8_000, undefined, () => new UnprocessableEntityException(
+    `เซิร์ฟเวอร์ RentFlow ติดต่อ ${new URL(connection.baseUrl).origin} ไม่ได้ ตรวจว่าโปรแกรม AI เปิดอยู่ รับการเชื่อมต่อจากเครื่องอื่น (ไม่ใช่แค่ 127.0.0.1) และไฟร์วอลล์อนุญาต`,
+  ));
   if (!response.ok) throw refused(response.status) ?? new BadGatewayException(`AI ตอบกลับด้วยรหัส ${response.status}`);
   return list((await read(response)).data).flatMap((model) => typeof model.id === "string" ? [model.id] : []).sort();
 };
