@@ -1,7 +1,7 @@
 <template>
   <div class="space-y-5">
     <PageHeader title="ตั้งค่าและสิทธิ์" subtitle="ข้อมูลบริษัท คลัง กฎราคา ผู้ใช้ สิทธิ์ อีเมล การเก็บประวัติ และผู้ช่วย AI" />
-    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" />
+    <UTabs v-model="tab" :items="tabs" :content="false" variant="link" class="w-full" :ui="{ trigger: 'cursor-pointer' }" />
     <SettingsCompany v-if="tab === 'company'" />
     <SettingsWarehouses v-else-if="tab === 'warehouses'" />
     <SettingsRules v-else-if="tab === 'rules'" />
