@@ -35,6 +35,8 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   server?.close();
+  // Other files share this database and expect no AI to be set up.
+  await app?.db.aiProvider.deleteMany();
   await app?.stop();
 });
 

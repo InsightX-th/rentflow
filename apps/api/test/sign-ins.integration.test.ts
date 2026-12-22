@@ -3,7 +3,11 @@ import { startHarness, type Harness, type Row } from "./harness";
 
 // Its own file: the API allows 10 sign-ins a minute and the harness already uses 7.
 let app: Harness;
-beforeAll(async () => { app = await startHarness(); });
+beforeAll(async () => {
+  app = await startHarness();
+  // Earlier files leave their people signed in, and the list shows 50 places a page: an idle place here would fall off it.
+  await app.db.session.deleteMany({ where: { userId: { notIn: [...app.ids.values()] } } });
+});
 afterAll(() => app?.stop());
 
 test("every sign-in is kept with its address and device, for the owner only", async () => {
