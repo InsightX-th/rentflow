@@ -877,11 +877,13 @@ test("search, theme and language", async () => {
   await ui.page.setViewport({ width: 1440, height: 1000 });
 
   await ui.go("/dashboard");
-  for (const [label, dark] of [["มืด", true], ["สว่าง", false]] as const) {
-    await ui.press("เมนูผู้ใช้");
-    await ui.press(label);
-    expect(await ui.page.evaluate(() => document.documentElement.classList.contains("dark"))).toBe(dark);
+  const isDark = () => ui.page.evaluate(() => document.documentElement.classList.contains("dark"));
+  for (let turn = 0; turn < 2; turn++) {
+    const dark = await isDark();
+    await ui.press(dark ? "เปลี่ยนเป็นโหมดสว่าง" : "เปลี่ยนเป็นโหมดมืด");
+    expect(await isDark()).toBe(!dark);
     await ui.go("/dashboard");
+    expect(await isDark(), "the choice survives a reload").toBe(!dark);
   }
   await ui.press("เมนูผู้ใช้");
   await ui.press("English");

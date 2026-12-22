@@ -12,7 +12,11 @@
         <div class="grid gap-4 sm:grid-cols-2">
           <UFormField label="ชื่อที่แสดง" name="name"><UInput v-model="form.name" maxlength="100" placeholder="Local AI" class="w-full" /></UFormField>
           <UFormField label="URL ฐาน" name="baseUrl"><UInput v-model="form.baseUrl" inputmode="url" maxlength="300" placeholder="http://127.0.0.1:11434/v1" class="w-full" /></UFormField>
-          <UFormField label="คีย์ API" name="apiKey" :help="keyHelp"><UInput v-model="form.apiKey" type="password" autocomplete="new-password" maxlength="500" class="w-full" /></UFormField>
+          <UFormField label="คีย์ API" name="apiKey" :help="keyHelp"><UInput v-model="form.apiKey" :type="showKey ? 'text' : 'password'" autocomplete="new-password" maxlength="500" class="w-full" :ui="{ base: 'pe-10' }">
+            <template #trailing>
+              <UButton :icon="showKey ? 'solar:eye-closed-linear' : 'solar:eye-linear'" variant="ghost" color="neutral" size="xs" :aria-label="showKey ? 'ซ่อนคีย์' : 'แสดงคีย์'" :aria-pressed="showKey" @click="showKey = !showKey" />
+            </template>
+          </UInput></UFormField>
         </div>
         <UAlert v-if="outside" color="warning" variant="subtle" icon="solar:shield-warning-linear" title="ที่อยู่นี้อยู่นอกเครือข่ายของคุณ" description="คำถามและข้อมูลงาน ลูกค้า และยอดเงินที่ AI ใช้ตอบ จะถูกส่งไปที่นั่น" />
 
@@ -70,6 +74,8 @@ const { data, error, refresh } = await useFetch<Saved>("/api/proxy/ai-provider")
 /** The select cannot hold an empty value. */
 const AUTO = "default";
 const efforts = [{ label: "ค่าเริ่มต้น", value: AUTO }, { label: "ต่ำ", value: "low" }, { label: "กลาง", value: "medium" }, { label: "สูง", value: "high" }];
+/** Only what is typed now can be shown; the saved key never comes back from the API. */
+const showKey = ref(false);
 const form = reactive({
   name: "", baseUrl: "", apiKey: "", headers: [] as { name: string; value: string; saved: boolean }[],
   models: [] as { id: string; name: string; contextWindow: string; maxOutput: string; effort: string }[],

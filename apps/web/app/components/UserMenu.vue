@@ -16,7 +16,6 @@ import type { DropdownMenuItem } from "@nuxt/ui";
 
 const { user, logout } = useAuth();
 const { t, locale, toggleLocale } = useI18n();
-const colorMode = useColorMode();
 const router = useRouter();
 const mailPreferences = useState("mail-preferences", () => false);
 
@@ -28,18 +27,8 @@ const onLogout = async () => {
   await router.push("/login");
 };
 
-const theme = (label: string, value: string, icon: string): DropdownMenuItem => ({
-  label, icon, type: "checkbox", checked: colorMode.preference === value,
-  onSelect: () => { colorMode.preference = value; },
-});
-
 const items = computed<DropdownMenuItem[][]>(() => [
   [{ type: "label", label: user.value?.name ?? "" }, { type: "label", label: roleLabel.value }],
-  [
-    theme(t("theme.light"), "light", "solar:sun-2-linear"),
-    theme(t("theme.dark"), "dark", "solar:moon-linear"),
-    theme("ตามระบบ", "system", "solar:monitor-linear"),
-  ],
   [{ label: "แจ้งเตือนทางอีเมล", icon: "solar:letter-linear", onSelect: () => { mailPreferences.value = true; } }],
   [{ label: locale.value === "th" ? "English" : "ภาษาไทย", icon: "solar:global-linear", onSelect: toggleLocale }],
   [{ label: t("auth.logout"), icon: "solar:logout-2-linear", color: "error", onSelect: onLogout }],

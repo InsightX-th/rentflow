@@ -29,6 +29,7 @@
         <AppLogo collapsed class="lg:hidden" />
         <CompanyMenu />
         <WorkspaceTools class="min-w-0 flex-1" />
+        <ThemeToggle />
         <UserMenu />
       </header>
 
