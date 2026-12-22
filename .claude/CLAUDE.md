@@ -71,6 +71,7 @@ ESLint บังคับ 5 ข้อแรก
 - เงินใช้ `Prisma.Decimal` ยอดค้างใช้ `invoiceBalance` และเกินกำหนดใช้ `overdueInvoices` จาก `invoices/balance.ts`
 - วันและช่วงวันที่ยึดเวลาไทย ใช้ `dayWindow` และ `billingDay` ไม่เทียบกับ `new Date()` ตรง ๆ
 - คีย์ของบริการภายนอกเข้ารหัสด้วย `common/credentials.ts` และไม่ส่งกลับทาง API ส่งได้แค่ `hasKey`
+- ผู้ช่วย AI ใช้ทุก route ที่คนถามมีสิทธิ์ผ่าน `assistant/assistant-api.ts` และแก้ข้อมูลได้แค่ผ่านการ์ดที่คนกดยืนยัน — route ใหม่ที่แตะผู้ใช้ สิทธิ์ กุญแจ หรือการตั้งค่าระบบต้องอยู่ใต้ resource ใน `DENIED`
 - `CleanTextGuard` ตรวจคำไม่เหมาะสมทุกคำขอ field ที่เป็นรหัสหรือ URL ให้เพิ่มใน `skipped`
 - การรับเงินต้องรองรับ `requestId` เดิมโดยไม่เพิ่มงวดซ้ำ
 

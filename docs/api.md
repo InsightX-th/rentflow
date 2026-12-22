@@ -27,7 +27,7 @@ NestJS ใช้ prefix `/api` ค่าเริ่มต้นในเคร�
 | --- | --- | --- |
 | `/activity` | `GET /` | `activity` อ่านอย่างเดียว |
 | `/ai-provider` | `GET, PUT, DELETE /` · `POST /models` · `GET, POST /skills` · `PATCH, DELETE /skills/:id` | `OWNER` · ปลายทาง AI และ skill — `POST /models` ให้ API บนเซิร์ฟเวอร์ถามรายชื่อโมเดล (ไม่ใช่เบราว์เซอร์) ต่อไม่ได้ภายใน 8 วินาทีตอบ 422 พร้อมที่อยู่ที่ติดต่อไม่ได้ (ไม่ใช้ 5xx เพราะ Cloudflare อาจแทนเนื้อหาจนข้อความหาย) |
-| `/assistant` | `GET /` · `POST /chat` | `assistant` · ถามเป็น POST จึงต้องมีสิทธิ์เขียน |
+| `/assistant` | `GET /` · `POST /chat` · `POST /actions/:id/confirm` · `POST /actions/:id/reject` | `assistant` · ถามเป็น POST จึงต้องมีสิทธิ์เขียน; `chat` ตอบ `{ reply, actions }` โดย `actions` คือข้อเสนอแก้ข้อมูลที่ยังไม่บันทึก — `confirm` ทำได้เฉพาะเจ้าของข้อเสนอ ครั้งเดียว ภายใน 10 นาที (404 ไม่ใช่ของตัวเอง, 403 ไม่มีสิทธิ์แล้ว, 409 ทำไปแล้ว ยกเลิก หรือหมดอายุ, 422 เส้นปลายทางปฏิเสธพร้อมข้อความของเส้นนั้น) |
 | `/auth` | `POST /login` · `POST /logout` · `GET /me` | เข้าสู่ระบบ จำกัด 10 ครั้งต่อนาที |
 | `/catalog` | `GET, POST /categories` · `PATCH, DELETE /categories/:id` · `GET, POST /kits` · `PATCH /kits/:id` | `equipment` |
 | `/company` | `GET, PUT /` · `PUT /rules` · `GET, PUT /logs` · `GET /logs/expired` | `OWNER` · ข้อมูลบริษัท กฎราคาหลายวัน และจำนวนวันที่เก็บประวัติ |

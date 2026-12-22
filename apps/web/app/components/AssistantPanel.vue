@@ -18,8 +18,9 @@
           <p class="text-center text-sm text-muted">ลองถาม</p>
           <button v-for="example in examples" :key="example" type="button" class="rounded-xl border border-default bg-muted px-4 py-3 text-left text-sm hover:border-accented" @click="ask(example)">{{ example }}</button>
         </div>
-        <div v-for="(turn, index) in turns" :key="index" class="flex" :class="turn.role === 'user' && 'justify-end'">
-          <p class="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed" :class="turn.role === 'user' ? 'rounded-br-md bg-primary text-white' : 'rounded-bl-md bg-elevated'">{{ turn.content }}</p>
+        <div v-for="(turn, index) in turns" :key="index" class="flex flex-col gap-2" :class="turn.role === 'user' && 'items-end'">
+          <p v-if="turn.content" class="max-w-[90%] whitespace-pre-wrap break-words rounded-2xl px-4 py-2.5 text-sm leading-relaxed" :class="turn.role === 'user' ? 'rounded-br-md bg-primary text-white' : 'rounded-bl-md bg-elevated'">{{ turn.content }}</p>
+          <AssistantActionCard v-for="(_, at) in turn.actions ?? []" :key="turn.actions?.[at]?.id" v-model="turn.actions![at]!" class="max-w-[90%]" />
         </div>
         <p v-if="waiting" class="flex items-center gap-2 text-sm text-muted" role="status"><UIcon name="solar:refresh-linear" class="size-4 animate-spin" />กำลังค้นข้อมูลและคิดคำตอบ…</p>
         <UAlert v-if="fault" color="error" variant="subtle" :title="fault" :actions="[{ label: 'ลองอีกครั้ง', onClick: () => { void send(); } }]" />
@@ -29,16 +30,18 @@
         <UButton v-if="skill" size="sm" variant="soft" trailing-icon="solar:close-circle-linear" :aria-label="`เลิกใช้ skill ${skill}`" @click="skill = undefined">{{ skill }}</UButton>
       </div>
       <form class="flex items-end gap-2" :class="data.skills.length ? 'p-3' : 'border-t border-default p-3'" @submit.prevent="ask(text)">
-        <UTextarea v-model="text" :rows="1" autoresize :maxrows="5" maxlength="4000" size="lg" placeholder="ถามอะไรก็ได้เกี่ยวกับงานในระบบ" aria-label="คำถาม" class="flex-1" @keydown.enter.exact="submit" />
+        <UTextarea v-model="text" :rows="1" autoresize :maxrows="5" maxlength="4000" size="lg" placeholder="ถามหรือสั่งให้สร้าง แก้ไข ลบข้อมูลในระบบ" aria-label="คำถาม" class="flex-1" @keydown.enter.exact="submit" />
         <UButton type="submit" size="lg" icon="solar:plain-linear" aria-label="ส่งคำถาม" :disabled="!text.trim() || waiting" />
       </form>
       <USelect v-if="data.models.length > 1" v-model="model" :items="data.models.map(({ id, name }) => ({ label: name, value: id }))" aria-label="โมเดล" size="sm" class="mx-3 -mt-1 mb-2" />
-      <p class="px-3 pb-3 text-center text-xs text-muted">AI ตอบผิดได้ ตรวจตัวเลขสำคัญในระบบก่อนใช้</p>
+      <p class="px-3 pb-3 text-center text-xs text-muted">AI ตอบผิดได้ และจะไม่บันทึกอะไรจนกว่าคุณกดยืนยัน</p>
     </template>
   </section>
 </template>
 
 <script setup lang="ts">
+import type { AssistantProposal } from "~/composables/useAssistant";
+
 const { user } = useAuth();
 const { can } = useCan();
 const { open, turns, waiting, fault } = useAssistant();
@@ -65,8 +68,9 @@ const send = async () => {
   waiting.value = true;
   fault.value = "";
   try {
-    const { reply } = await $fetch<{ reply: string }>("/api/proxy/assistant/chat", { method: "POST", body: { model: model.value, skill: skill.value, messages: turns.value.slice(-19) } });
-    turns.value.push({ role: "assistant", content: reply.slice(0, 8000) });
+    const messages = turns.value.slice(-19).map(({ role, content }) => ({ role, content: content || "(เสนอรายการให้ยืนยัน)" }));
+    const { reply, actions } = await $fetch<{ reply: string; actions?: AssistantProposal[] }>("/api/proxy/assistant/chat", { method: "POST", body: { model: model.value, skill: skill.value, messages } });
+    turns.value.push({ role: "assistant", content: reply.slice(0, 8000), actions: actions?.length ? actions : undefined });
     skill.value = undefined;
   } catch (cause) {
     fault.value = apiError(cause, "AI ไม่ตอบกลับ กรุณาลองใหม่");

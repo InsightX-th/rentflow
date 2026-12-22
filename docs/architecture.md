@@ -45,7 +45,7 @@
 | ซ่อม ตรวจ และเช่าช่วง | `MaintenanceLog`, `Inspection`, `Subrental` |
 | เอกสารและการเงิน | `Quotation`, `Contract`, `Invoice`, `Payment`, `Expense` |
 | การตั้งค่า (แถวเดียว) | `CompanyProfile`, `AiProvider`, `MailSettings` |
-| AI และอีเมล | `AiSkill`, `MailedAlert` |
+| AI และอีเมล | `AiSkill`, `AssistantAction` (ข้อเสนอแก้ข้อมูลของ AI ที่รอคนยืนยัน), `MailedAlert` |
 
 `BookingRequest` เก็บคำขอจองออนไลน์เดิมไว้ ฟีเจอร์นี้ปิดอยู่จึงไม่มีโค้ดอ่านหรือเขียน และ `Document` ยังไม่มีหน้าจอใช้งาน
 
